@@ -4,6 +4,7 @@ import { confirmDialog } from '../store/dialog';
 import { useSettingsStore } from '../store/settings';
 import { toast } from '../store/toast';
 import { toStudyDay } from '../lib/studyDay';
+import { clearProgress, setProgress } from '../store/progress';
 
 /** UI akce sdílené více stránkami (dialog + DB + toast). */
 
@@ -61,17 +62,31 @@ export async function runContentSync(): Promise<void> {
 
 /* ---------- Záloha ---------- */
 
-/** Stáhne zálohu všech dat a uloží datum poslední zálohy. */
+/** Stáhne zálohu všech dat jako ZIP (včetně obrázků) a uloží datum poslední zálohy. */
 export async function downloadBackup(silent = false): Promise<void> {
-  const [{ exportAllData }, { backupFileName, createBackup }, { downloadTextFile }] = await Promise.all([
+  const [{ exportAllData, loadImageBytes }, { createBackup }, { backupZipFileName, createBackupZip }, { downloadBlob }] = await Promise.all([
     import('../db/repo/backup'),
     import('../lib/backup'),
+    import('../lib/backupZip'),
     import('./browser'),
   ]);
   const now = Date.now();
-  // Datum zálohy uložíme před exportem, ať je i v záloze samotné.
-  await useSettingsStore.getState().update({ lastBackupAt: now });
-  const data = await exportAllData(db);
-  downloadTextFile(backupFileName(now), JSON.stringify(createBackup(data, now), null, 1));
-  if (!silent) toast('Záloha byla stažena.', 'success');
+  try {
+    setProgress('Balím zálohu…', 0);
+    // Datum zálohy uložíme před exportem, ať je i v záloze samotné.
+    await useSettingsStore.getState().update({ lastBackupAt: now });
+    const data = await exportAllData(db);
+    const chunks = await createBackupZip(
+      createBackup(data, now),
+      (id) => loadImageBytes(db, id),
+      (p) => setProgress('Balím zálohu…', p),
+    );
+    downloadBlob(backupZipFileName(now), new Blob(chunks as BlobPart[], { type: 'application/zip' }));
+    if (!silent) toast('Záloha byla stažena.', 'success');
+  } catch (e) {
+    toast(`Zálohu se nepodařilo vytvořit: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    throw e;
+  } finally {
+    clearProgress();
+  }
 }

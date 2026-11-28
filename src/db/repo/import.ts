@@ -4,6 +4,7 @@ import type { ExistingData, MergePlan, PlanCounts } from '../../lib/import/merge
 import type { Card, Note, Subject, Topic } from '../../lib/model';
 import { PALETTE_KEYS, type PaletteKey } from '../../lib/palette';
 import { buildCard } from './content';
+import { collectImageRefs } from '../../lib/images';
 
 /** Načte data potřebná pro sestavení plánu sloučení. */
 export async function loadExistingForMerge(db: AppDB): Promise<ExistingData> {
@@ -63,6 +64,8 @@ export async function applyMergePlan(
           title: np.title,
           content: np.content,
           sourceKey: np.sourceKey,
+          source: np.source ?? existing?.source,
+          imageRefs: collectImageRefs(np.content),
           updatedAt: now,
         };
         await db.notes.put(note);

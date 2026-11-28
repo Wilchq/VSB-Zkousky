@@ -15,7 +15,17 @@ const GROUPS: Group[] = [
       [['1', '2', '3', '4'], 'Hodnocení Znovu / Těžké / Dobré / Snadné'],
       [['1–9'], 'Výběr možnosti (výběr z možností, pravda/nepravda)'],
       [['Enter'], 'Po správné odpovědi = Dobré, po chybné = Pokračovat'],
+      [['O'], 'Otevřít obrázek u otázky'],
       [['Esc'], 'Ukončit sezení (s potvrzením)'],
+    ],
+  },
+  {
+    title: 'Prohlížeč obrázků',
+    items: [
+      [['+', '−'], 'Přiblížit / oddálit (také kolečko myši, dvojklik)'],
+      [['0'], 'Přizpůsobit oknu'],
+      [['←', '→'], 'Předchozí / další obrázek'],
+      [['Esc'], 'Zavřít'],
     ],
   },
   {
@@ -28,7 +38,13 @@ const GROUPS: Group[] = [
       [['Esc'], 'Přerušit kvíz'],
     ],
   },
-  { title: 'Import', items: [[['Ctrl', 'V'], 'Vložit JSON ze schránky (mimo textové pole)']] },
+  {
+    title: 'Import a editory',
+    items: [
+      [['Ctrl', 'V'], 'Import: vložit JSON ze schránky (mimo textové pole)'],
+      [['Ctrl', 'V'], 'Editor poznámky a karty: vložit obrázek ze schránky'],
+    ],
+  },
 ];
 
 function isTyping(target: EventTarget | null): boolean {

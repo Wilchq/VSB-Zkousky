@@ -2,7 +2,10 @@ import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { BarChart3, BookOpen, GraduationCap, LayoutDashboard, Settings, Upload, type LucideIcon } from 'lucide-react';
 import { ConfirmHost } from './ConfirmHost';
+import { PromptHost } from './PromptHost';
+import { ProgressHost } from './ProgressHost';
 import { ShortcutsHost } from './ShortcutsDialog';
+import { ImageViewerHost } from './images/ImageViewer';
 import { ToastHost } from './ToastHost';
 import { UpdateBanner } from './UpdateBanner';
 
@@ -51,7 +54,10 @@ export function FocusLayout() {
       <UpdateBanner />
       <ToastHost />
       <ConfirmHost />
+      <PromptHost />
+      <ProgressHost />
       <ShortcutsHost />
+      <ImageViewerHost />
     </div>
   );
 }
@@ -110,7 +116,10 @@ export function Layout() {
       <UpdateBanner />
       <ToastHost />
       <ConfirmHost />
+      <PromptHost />
+      <ProgressHost />
       <ShortcutsHost />
+      <ImageViewerHost />
     </div>
   );
 }

@@ -13,7 +13,10 @@ import { createCard, deleteCard, resetCardProgress, setCardStarred, updateCard }
 import { cardStatus } from '../lib/cardStatus';
 import { MCQ_MAX_OPTIONS, MCQ_MIN_OPTIONS, parseTags, validateCardContent } from '../lib/cardValidation';
 import { formatDay } from '../lib/format';
-import { CARD_TYPE_LABELS, type Card, type CardContent, type CardType } from '../lib/model';
+import { CARD_TYPE_LABELS, type Card, type CardContent, type CardImage, type CardType } from '../lib/model';
+import { CardImageField } from '../components/images/CardImageField';
+import { ImageTextarea } from '../components/images/ImageTextarea';
+import { StoredImage } from '../components/images/StoredImage';
 import { subjectColorStyle } from '../lib/palette';
 import { confirmDialog } from '../store/dialog';
 import { toast } from '../store/toast';
@@ -29,6 +32,8 @@ interface FormState {
   correctBool: boolean;
   explanation: string;
   tags: string;
+  source: string;
+  image?: CardImage;
 }
 
 function initialForm(card?: Card): FormState {
@@ -41,11 +46,19 @@ function initialForm(card?: Card): FormState {
     correctBool: card?.type === 'truefalse' ? card.correctBool : true,
     explanation: card?.explanation ?? '',
     tags: card?.tags.join(', ') ?? '',
+    source: card?.source ?? '',
+    image: card?.image,
   };
 }
 
 function toContent(f: FormState): CardContent {
-  const common = { question: f.question.trim(), explanation: f.explanation.trim() || undefined, tags: parseTags(f.tags) };
+  const common = {
+    question: f.question.trim(),
+    explanation: f.explanation.trim() || undefined,
+    tags: parseTags(f.tags),
+    source: f.source.trim() || undefined,
+    image: f.image ? { imageId: f.image.imageId, alt: f.image.alt.trim() || 'Obrázek k otázce' } : undefined,
+  };
   switch (f.type) {
     case 'flashcard':
     case 'open':
@@ -210,15 +223,17 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
           <label htmlFor="card-question" className={labelClass}>
             {form.type === 'truefalse' ? 'Tvrzení' : 'Otázka'}
           </label>
-          <textarea id="card-question" rows={3} className={inputClass} value={form.question} onChange={(e) => set('question', e.target.value)} />
+          <ImageTextarea id="card-question" rows={3} className={inputClass} value={form.question} onValueChange={(v) => set('question', v)} />
         </div>
+
+        <CardImageField value={form.image} onChange={(image) => setForm((f) => ({ ...f, image }))} />
 
         {(form.type === 'flashcard' || form.type === 'open') && (
           <div>
             <label htmlFor="card-answer" className={labelClass}>
               {form.type === 'open' ? 'Vzorová odpověď' : 'Odpověď'}
             </label>
-            <textarea id="card-answer" rows={3} className={inputClass} value={form.answer} onChange={(e) => set('answer', e.target.value)} />
+            <ImageTextarea id="card-answer" rows={3} className={inputClass} value={form.answer} onValueChange={(v) => set('answer', v)} />
           </div>
         )}
 
@@ -294,13 +309,14 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
           <label htmlFor="card-explanation" className={labelClass}>
             Vysvětlení <span className="font-normal text-muted">(nepovinné)</span>
           </label>
-          <textarea
-            id="card-explanation"
-            rows={2}
-            className={inputClass}
-            value={form.explanation}
-            onChange={(e) => set('explanation', e.target.value)}
-          />
+          <ImageTextarea id="card-explanation" rows={2} className={inputClass} value={form.explanation} onValueChange={(v) => set('explanation', v)} />
+        </div>
+
+        <div>
+          <label htmlFor="card-source" className={labelClass}>
+            Zdroj <span className="font-normal text-muted">(nepovinné, např. „Přednáška 3, str. 12“)</span>
+          </label>
+          <input id="card-source" className={inputClass} value={form.source} onChange={(e) => set('source', e.target.value)} />
         </div>
 
         <div>
@@ -345,6 +361,7 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
 function CardPreview({ content }: { content: CardContent }) {
   return (
     <div className={`${cardClass} mt-2 space-y-3 p-4`}>
+      {content.image && <StoredImage imageId={content.image.imageId} alt={content.image.alt} maxHeight="45vh" className="mx-auto" />}
       <Markdown className="text-xl font-semibold">{content.question || '…'}</Markdown>
       <hr className="border-border" />
       {(content.type === 'flashcard' || content.type === 'open') && <Markdown>{content.answer || '…'}</Markdown>}

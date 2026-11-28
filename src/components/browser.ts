@@ -52,3 +52,20 @@ export async function readClipboard(): Promise<string | null> {
 export async function readFileBytes(file: File): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer());
 }
+
+export function downloadBlob(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/** Bajty → „340 kB“, „12,5 MB“. */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${new Intl.NumberFormat('cs-CZ').format(Math.max(1, Math.round(bytes / 1024)))} kB`;
+  return `${new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
+}

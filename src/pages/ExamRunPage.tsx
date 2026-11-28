@@ -7,6 +7,7 @@ import { PageFallback } from '../components/Layout';
 import { Markdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
 import { MistakeList } from '../components/practice/MistakeList';
+import { CardQuestionImage } from '../components/images/CardQuestionImage';
 import { OptionButton } from '../components/practice/OptionButton';
 import { useNow } from '../components/practice/useNow';
 import { buttonClass, cardClass, inputClass } from '../components/styles';
@@ -286,6 +287,7 @@ function ExamQuestion({
       <p className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">
         {card.type === 'flashcard' ? 'Otevřená otázka' : CARD_TYPE_LABELS[card.type]}
       </p>
+      <CardQuestionImage card={card} />
       <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{card.question}</Markdown>
       {card.type === 'mcq' || card.type === 'truefalse' ? (
         <div role="radiogroup" aria-label="Možnosti odpovědi" className={`mt-5 grid gap-2 ${card.type === 'truefalse' ? 'grid-cols-2' : ''}`}>

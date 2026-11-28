@@ -1,6 +1,8 @@
 import type { AppDB } from '../db';
 import { newId } from '../db';
+import { collectCardImageRefs, collectImageRefs } from '../../lib/images';
 import type { Card, CardContent, Note, Subject, Topic } from '../../lib/model';
+import { deleteUnusedImages, imageTables } from './images';
 import type { PaletteKey } from '../../lib/palette';
 
 /* ---------- Předměty ---------- */
@@ -73,20 +75,43 @@ export async function moveTopic(db: AppDB, id: string, direction: -1 | 1): Promi
 
 export async function saveNote(
   db: AppDB,
-  input: { id?: string; topicId: string; title: string; content: string },
+  input: { id?: string; topicId: string; title: string; content: string; source?: string },
   now: number,
 ): Promise<string> {
-  if (input.id) {
-    await db.notes.update(input.id, { title: input.title.trim(), content: input.content, updatedAt: now });
-    return input.id;
-  }
-  const note: Note = { id: newId(), topicId: input.topicId, title: input.title.trim(), content: input.content, updatedAt: now };
-  await db.notes.add(note);
-  return note.id;
+  const imageRefs = collectImageRefs(input.content);
+  return db.transaction('rw', imageTables(db), async () => {
+    if (input.id) {
+      const before = await db.notes.get(input.id);
+      await db.notes.update(input.id, {
+        title: input.title.trim(),
+        content: input.content,
+        source: input.source?.trim() || undefined,
+        imageRefs,
+        updatedAt: now,
+      });
+      await deleteUnusedImages(db, before?.imageRefs ?? []);
+      return input.id;
+    }
+    const note: Note = {
+      id: newId(),
+      topicId: input.topicId,
+      title: input.title.trim(),
+      content: input.content,
+      source: input.source?.trim() || undefined,
+      imageRefs,
+      updatedAt: now,
+    };
+    await db.notes.add(note);
+    return note.id;
+  });
 }
 
 export async function deleteNote(db: AppDB, id: string): Promise<void> {
-  await db.notes.delete(id);
+  await db.transaction('rw', imageTables(db), async () => {
+    const note = await db.notes.get(id);
+    await db.notes.delete(id);
+    await deleteUnusedImages(db, note?.imageRefs ?? []);
+  });
 }
 
 /* ---------- Karty ---------- */
@@ -105,6 +130,9 @@ export function buildCard(
     tags: content.tags,
     starred: base.starred,
     sourceKey: base.sourceKey,
+    source: content.source?.trim() ? content.source.trim() : undefined,
+    image: content.image,
+    imageRefs: collectCardImageRefs(content),
     createdAt: base.createdAt,
     updatedAt: now,
   };
@@ -128,10 +156,11 @@ export async function createCard(db: AppDB, topicId: string, content: CardConten
 
 /** Úprava karty – postup učení (ReviewState, záznamy) zůstává. */
 export async function updateCard(db: AppDB, id: string, content: CardContent, now: number): Promise<void> {
-  await db.transaction('rw', db.cards, async () => {
+  await db.transaction('rw', imageTables(db), async () => {
     const existing = await db.cards.get(id);
     if (!existing) throw new Error('Karta neexistuje.');
     await db.cards.put(buildCard(content, existing, now));
+    await deleteUnusedImages(db, existing.imageRefs ?? []);
   });
 }
 
@@ -146,35 +175,62 @@ export async function resetCardProgress(db: AppDB, cardId: string): Promise<void
 
 /* ---------- Mazání (kaskádové) ---------- */
 
-async function deleteCardsCascade(db: AppDB, cardIds: string[]): Promise<void> {
-  if (cardIds.length === 0) return;
+/** Smaže karty i se stavy a záznamy; vrátí id obrázků, které karty používaly (kandidáti na úklid). */
+async function deleteCardsCascade(db: AppDB, cardIds: string[]): Promise<string[]> {
+  if (cardIds.length === 0) return [];
+  const refs = (await db.cards.bulkGet(cardIds)).flatMap((c) => c?.imageRefs ?? []);
   await db.reviewStates.bulkDelete(cardIds);
   await db.reviewLogs.where('cardId').anyOf(cardIds).delete();
   await db.cards.bulkDelete(cardIds);
+  return refs;
 }
 
-const CASCADE_TABLES = (db: AppDB) => [db.subjects, db.topics, db.notes, db.cards, db.reviewStates, db.reviewLogs, db.examAttempts];
+const CASCADE_TABLES = (db: AppDB) => [
+  db.subjects,
+  db.topics,
+  db.notes,
+  db.cards,
+  db.reviewStates,
+  db.reviewLogs,
+  db.examAttempts,
+  db.images,
+  db.imageBlobs,
+  db.imageThumbs,
+  db.topicImages,
+];
 
 export async function deleteCard(db: AppDB, id: string): Promise<void> {
-  await db.transaction('rw', CASCADE_TABLES(db), () => deleteCardsCascade(db, [id]));
+  await db.transaction('rw', CASCADE_TABLES(db), async () => {
+    const refs = await deleteCardsCascade(db, [id]);
+    await deleteUnusedImages(db, refs);
+  });
 }
 
-async function deleteTopicsInner(db: AppDB, topicIds: string[]): Promise<void> {
-  if (topicIds.length === 0) return;
+/** Smaže okruhy i s kartami, poznámkami a galerií; vrátí kandidáty na úklid obrázků. */
+async function deleteTopicsInner(db: AppDB, topicIds: string[]): Promise<string[]> {
+  if (topicIds.length === 0) return [];
   const cardIds = (await db.cards.where('topicId').anyOf(topicIds).primaryKeys()) as string[];
-  await deleteCardsCascade(db, cardIds);
-  await db.notes.where('topicId').anyOf(topicIds).delete();
+  const refs = await deleteCardsCascade(db, cardIds);
+  const notes = await db.notes.where('topicId').anyOf(topicIds).toArray();
+  refs.push(...notes.flatMap((n) => n.imageRefs ?? []));
+  await db.notes.bulkDelete(notes.map((n) => n.id));
+  const gallery = await db.topicImages.where('topicId').anyOf(topicIds).toArray();
+  refs.push(...gallery.map((g) => g.imageId));
+  await db.topicImages.bulkDelete(gallery.map((g) => g.id));
   await db.topics.bulkDelete(topicIds);
+  return refs;
 }
 
 export async function deleteTopic(db: AppDB, id: string): Promise<void> {
-  await db.transaction('rw', CASCADE_TABLES(db), () => deleteTopicsInner(db, [id]));
+  await db.transaction('rw', CASCADE_TABLES(db), async () => {
+    await deleteUnusedImages(db, await deleteTopicsInner(db, [id]));
+  });
 }
 
 async function deleteSubjectsInner(db: AppDB, subjectIds: string[]): Promise<void> {
   if (subjectIds.length === 0) return;
   const topicIds = (await db.topics.where('subjectId').anyOf(subjectIds).primaryKeys()) as string[];
-  await deleteTopicsInner(db, topicIds);
+  await deleteUnusedImages(db, await deleteTopicsInner(db, topicIds));
   // Záznamy a pokusy, které by mohly zůstat (např. bez karty), patří předmětu.
   await db.reviewLogs.where('subjectId').anyOf(subjectIds).delete();
   await db.examAttempts.where('subjectId').anyOf(subjectIds).delete();

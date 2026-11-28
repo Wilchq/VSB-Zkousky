@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
+import { ImagePlus, Trash2 } from 'lucide-react';
+import { ImageTextarea, type ImageTextareaHandle } from '../components/images/ImageTextarea';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
@@ -29,6 +30,8 @@ function NoteEditor({ subjectId, topicId, topicName, note }: { subjectId: string
   const navigate = useNavigate();
   const [title, setTitle] = useState(note?.title ?? '');
   const [content, setContent] = useState(note?.content ?? '');
+  const [source, setSource] = useState(note?.source ?? '');
+  const editor = useRef<ImageTextareaHandle>(null);
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [error, setError] = useState('');
   const back = `/subjects/${subjectId}/topics/${topicId}?tab=notes`;
@@ -39,7 +42,7 @@ function NoteEditor({ subjectId, topicId, topicName, note }: { subjectId: string
       setError('Vyplň nadpis.');
       return;
     }
-    await saveNote(db, { id: note?.id, topicId, title, content }, Date.now());
+    await saveNote(db, { id: note?.id, topicId, title, content, source }, Date.now());
     toast('Poznámka byla uložena.', 'success');
     navigate(back);
   }
@@ -93,19 +96,42 @@ function NoteEditor({ subjectId, topicId, topicName, note }: { subjectId: string
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className={mode === 'edit' ? '' : 'hidden lg:block'}>
-          <label htmlFor="note-content" className={labelClass}>
-            Obsah <span className="font-normal text-muted">(Markdown, vzorce $…$)</span>
-          </label>
-          <textarea
+          <div className="mb-1.5 flex items-end justify-between gap-2">
+            <label htmlFor="note-content" className="text-sm font-semibold">
+              Obsah <span className="font-normal text-muted">(Markdown, vzorce $…$, obrázky Ctrl+V)</span>
+            </label>
+            <input
+              id="note-image-file"
+              type="file"
+              accept="image/webp,image/png,image/jpeg,image/svg+xml"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                e.target.value = '';
+                void editor.current?.insertImages(files);
+              }}
+            />
+            <label htmlFor="note-image-file" className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-accent hover:bg-accent-soft">
+              <ImagePlus size={16} aria-hidden="true" />
+              Vložit obrázek
+            </label>
+          </div>
+          <ImageTextarea
+            ref={editor}
             id="note-content"
-            className={`${inputClass} min-h-[50dvh] font-mono text-[15px] leading-relaxed lg:h-[calc(100dvh-19rem)] lg:resize-none`}
+            className={`${inputClass} min-h-[50dvh] font-mono text-[15px] leading-relaxed lg:h-[calc(100dvh-22rem)] lg:resize-none`}
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onValueChange={setContent}
           />
+          <label htmlFor="note-source" className={`${labelClass} mt-3`}>
+            Zdroj <span className="font-normal text-muted">(nepovinné, např. „Přednáška 3, str. 12“)</span>
+          </label>
+          <input id="note-source" className={inputClass} value={source} onChange={(e) => setSource(e.target.value)} />
         </div>
         <div className={mode === 'preview' ? '' : 'hidden lg:block'}>
           <p className={labelClass}>Náhled</p>
-          <div className={`${cardClass} min-h-[50dvh] overflow-y-auto p-4 lg:h-[calc(100dvh-19rem)]`}>
+          <div className={`${cardClass} min-h-[50dvh] overflow-y-auto p-4 lg:h-[calc(100dvh-14rem)]`}>
             {content.trim() ? <Markdown>{content}</Markdown> : <p className="text-muted">Zatím prázdné.</p>}
           </div>
         </div>

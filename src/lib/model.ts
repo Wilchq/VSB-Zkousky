@@ -30,7 +30,18 @@ export interface Note {
   /** Markdown */
   content: string;
   sourceKey?: string;
+  /** Odkud informace pochází, např. „Přednáška 3, str. 12“. */
+  source?: string;
+  /** Id obrázků použitých v obsahu (počítá collectImageRefs). */
+  imageRefs: string[];
   updatedAt: number;
+}
+
+/** Obrázek zobrazený u otázky karty. */
+export interface CardImage {
+  imageId: string;
+  /** Alternativní text – nesmí prozradit odpověď. */
+  alt: string;
 }
 
 export type CardType = 'flashcard' | 'mcq' | 'truefalse' | 'open';
@@ -43,6 +54,10 @@ interface CardBase {
   tags: string[];
   starred: boolean;
   sourceKey?: string;
+  source?: string;
+  image?: CardImage;
+  /** Id všech obrázků karty (pole image i Markdown) – počítá collectCardImageRefs. */
+  imageRefs: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -71,11 +86,44 @@ export interface TrueFalseCard extends CardBase {
 export type Card = FlashCard | OpenCard | McqCard | TrueFalseCard;
 
 /** Obsahová část karty (bez identity a časových značek) – pro editor a import. */
+type ContentKeys = 'type' | 'question' | 'explanation' | 'tags' | 'source' | 'image';
+
 export type CardContent =
-  | Pick<FlashCard, 'type' | 'question' | 'explanation' | 'tags' | 'answer'>
-  | Pick<OpenCard, 'type' | 'question' | 'explanation' | 'tags' | 'answer'>
-  | Pick<McqCard, 'type' | 'question' | 'explanation' | 'tags' | 'options' | 'correctIndex'>
-  | Pick<TrueFalseCard, 'type' | 'question' | 'explanation' | 'tags' | 'correctBool'>;
+  | Pick<FlashCard, ContentKeys | 'answer'>
+  | Pick<OpenCard, ContentKeys | 'answer'>
+  | Pick<McqCard, ContentKeys | 'options' | 'correctIndex'>
+  | Pick<TrueFalseCard, ContentKeys | 'correctBool'>;
+
+/* ---------- Obrázky ---------- */
+
+export type ImageMime = 'image/webp' | 'image/png' | 'image/jpeg' | 'image/svg+xml';
+
+/** Metadata obrázku (bez dat – ta jsou v imageBlobs / imageThumbs). Id = SHA-256 obsahu. */
+export interface ImageMeta {
+  id: string;
+  mime: ImageMime;
+  width: number;
+  height: number;
+  bytes: number;
+  createdAt: number;
+}
+
+/** Binární data obrázku nebo náhledu. */
+export interface ImageData {
+  id: string;
+  data: ArrayBuffer;
+}
+
+/** Položka galerie okruhu. */
+export interface TopicImage {
+  id: string;
+  topicId: string;
+  imageId: string;
+  caption: string;
+  source?: string;
+  order: number;
+  sourceKey?: string;
+}
 
 export type ReviewStateKind = 'new' | 'learning' | 'review';
 

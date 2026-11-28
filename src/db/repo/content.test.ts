@@ -107,7 +107,13 @@ describe('správa obsahu', () => {
     const types = new Set((await db.cards.toArray()).map((c) => c.type));
     expect(types).toEqual(new Set(['flashcard', 'mcq', 'truefalse', 'open']));
 
+    // dva vlastní SVG obrázky: v poznámce + galerii a u karty mcq
+    expect(await db.images.count()).toBe(2);
+    expect(await db.topicImages.count()).toBe(1);
+    expect((await db.cards.toArray()).filter((c) => c.image).length).toBe(1);
+
     expect(await deleteSampleData(db)).toBe(1);
+    expect(await db.images.count()).toBe(0);
     expect(await db.subjects.toArray()).toEqual([s]);
     expect(await db.topics.count()).toBe(2);
     expect(await db.cards.count()).toBe(1);

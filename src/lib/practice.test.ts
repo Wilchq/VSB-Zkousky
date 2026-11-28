@@ -13,7 +13,7 @@ import {
 } from './practice';
 import { seededRng } from './shuffle';
 
-const base = { tags: [], starred: false, createdAt: 0, updatedAt: 0 };
+const base = { tags: [], starred: false, imageRefs: [], createdAt: 0, updatedAt: 0 };
 const mcq: Card = { ...base, id: 'm', topicId: 't1', type: 'mcq', question: 'Q', options: ['a', 'b', 'c'], correctIndex: 2 };
 const tf: Card = { ...base, id: 'tf', topicId: 't1', type: 'truefalse', question: 'T', correctBool: false };
 const open: Card = { ...base, id: 'o', topicId: 't2', type: 'open', question: 'O', answer: 'vzor' };

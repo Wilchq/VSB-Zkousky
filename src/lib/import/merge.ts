@@ -25,6 +25,7 @@ export interface NotePlan {
   title: string;
   content: string;
   sourceKey?: string;
+  source?: string;
 }
 
 export interface PlanCounts {

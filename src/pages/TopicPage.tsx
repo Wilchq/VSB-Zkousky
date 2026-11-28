@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BookOpenText, ChevronRight, FilePlus2, ListPlus, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { BulkAddDialog } from '../components/BulkAddDialog';
+import { TopicGallery } from '../components/images/TopicGallery';
 import { CardStatusBadge } from '../components/CardStatusBadge';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
@@ -105,7 +106,7 @@ export default function TopicPage() {
 
       {tab === 'images' && (
         <section role="tabpanel" id="panel-images" aria-labelledby="tab-images">
-          <EmptyState title="Zatím tu nejsou žádné obrázky">Importuj balíček nebo je přidej ručně.</EmptyState>
+          <TopicGallery topicId={topic.id} subjectId={subject.id} />
         </section>
       )}
       {tab === 'cards' && (

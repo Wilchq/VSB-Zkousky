@@ -13,7 +13,7 @@ export const SAMPLE_DATA: ImportFile = {
         {
           nadpis: 'Stavba buňky',
           obsah:
-            '## Organely\n- **Jádro** – uchovává genetickou informaci (DNA)\n- **Mitochondrie** – buněčné dýchání, vzniká ATP\n- **Chloroplast** – fotosyntéza (jen rostliny a řasy)\n- **Ribozom** – syntéza bílkovin\n- **Golgiho aparát** – úprava a třídění bílkovin\n\n## Prokaryota × eukaryota\n| | Prokaryota | Eukaryota |\n|---|---|---|\n| Jádro | ne (nukleoid) | ano |\n| Příklad | bakterie | rostliny, živočichové, houby |',
+            '## Organely\n\n![Schéma živočišné buňky s jádrem, mitochondriemi a ribozomy](obrazky/bunka.svg)\n\n- **Jádro** – uchovává genetickou informaci (DNA)\n- **Mitochondrie** – buněčné dýchání, vzniká ATP\n- **Chloroplast** – fotosyntéza (jen rostliny a řasy)\n- **Ribozom** – syntéza bílkovin\n- **Golgiho aparát** – úprava a třídění bílkovin\n\n## Prokaryota × eukaryota\n| | Prokaryota | Eukaryota |\n|---|---|---|\n| Jádro | ne (nukleoid) | ano |\n| Příklad | bakterie | rostliny, živočichové, houby |',
         },
         {
           nadpis: 'Buněčné dělení',
