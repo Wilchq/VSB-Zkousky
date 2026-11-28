@@ -39,7 +39,7 @@ export default function QuizSetupPage() {
   }
 
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <BackLink to="/learn" label="Učit se" />
       <PageHeader title="Kvíz" description="Procvičení bez vlivu na plán opakování. Po každé otázce uvidíš vysvětlení." />
       {setup.fields}
@@ -66,6 +66,6 @@ export default function QuizSetupPage() {
       >
         Začít kvíz ({effective})
       </button>
-    </>
+    </div>
   );
 }

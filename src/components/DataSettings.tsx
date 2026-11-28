@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, HardDrive, Smartphone, Upload } from 'lucide-react';
+import { AlertTriangle, Download, HardDrive, Upload } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { clearAllData, replaceAllData } from '../db/repo/backup';
@@ -169,14 +169,15 @@ export function DataSettings() {
           Data a záloha
         </h2>
         <p className="mt-2 text-muted">
-          Všechna data (předměty, karty, postup učení) jsou uložená <strong className="text-text">jen v tomto zařízení a v tomto prohlížeči</strong>. Nikam
-          se neodesílají. Když vymažeš data prohlížeče nebo změníš zařízení, o data přijdeš – proto si pravidelně stahuj zálohu.
+          Všechna data (předměty, karty, postup učení) jsou uložená <strong className="text-text">jen v tomto prohlížeči a jeho profilu</strong> na
+          tomto počítači. Nikam se neodesílají.
         </p>
         <div role="note" className="mt-3 flex gap-3 rounded-xl bg-warning/10 p-3 text-sm">
-          <Smartphone size={20} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+          <AlertTriangle size={20} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
           <p>
-            <strong>iPhone:</strong> Nainstaluj si aplikaci na plochu. Safari může smazat data webu, který 7 dní neotevřeš, a nainstalovaná aplikace má jiné
-            úložiště než Safari.
+            Vymazání dat prohlížeče (<em>soubory cookie a data webů</em>) smaže i data aplikace. V jiném prohlížeči nebo profilu jsou jiná
+            (prázdná) data. Proto si pravidelně stahuj zálohu.{' '}
+            <span className="text-muted">Na iPhonu si aplikaci nainstaluj na plochu – Safari maže data webů neotevřených 7 dní.</span>
           </p>
         </div>
         <StorageInfo />

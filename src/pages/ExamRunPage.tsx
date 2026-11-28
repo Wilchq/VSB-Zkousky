@@ -154,7 +154,7 @@ export default function ExamRunPage() {
   return (
     <div className="subject-color flex min-h-[calc(100dvh-1rem)] flex-col pb-4" style={ctx.subject ? subjectColorStyle(ctx.subject.color) : undefined}>
       <div className="sticky top-0 z-10 -mx-4 mb-3 flex items-center gap-2 bg-bg/95 px-4 py-2 backdrop-blur">
-        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void leave()} aria-label="Opustit test">
+        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void leave()} aria-label="Opustit test" title="Opustit test">
           <X size={18} aria-hidden="true" />
         </button>
         <div className="flex min-w-0 flex-1 flex-col items-center leading-tight">
@@ -166,7 +166,7 @@ export default function ExamRunPage() {
             Zodpovězeno {answeredCount} / {run.questions.length}
           </span>
         </div>
-        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => setOverview(true)} aria-label="Přehled otázek">
+        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => setOverview(true)} aria-label="Přehled otázek" title="Přehled otázek">
           <LayoutGrid size={18} aria-hidden="true" />
         </button>
         <button type="button" className={buttonClass('primary', 'sm')} onClick={() => void askSubmit()}>

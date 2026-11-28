@@ -64,7 +64,7 @@ export default function LearnPage() {
   }
 
   return (
-    <>
+    <div className="mx-auto max-w-4xl">
       <PageHeader title="Učit se" />
 
       {examRun && (
@@ -199,6 +199,6 @@ export default function LearnPage() {
           <p className="mt-1 text-sm text-muted">Simulace zkoušky: časový limit, bez nápověd, na konci známka.</p>
         </Link>
       </section>
-    </>
+    </div>
   );
 }

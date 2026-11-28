@@ -43,7 +43,7 @@ export default function ExamSetupPage() {
   }
 
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <BackLink to="/learn" label="Učit se" />
       <PageHeader title="Zkušební test" description="Simulace zkoušky: náhodné otázky napříč okruhy, časový limit, bez nápověd. Na konci známka." />
       {setup.fields}
@@ -89,6 +89,6 @@ export default function ExamSetupPage() {
       >
         Spustit test ({effective} otázek, {limit} min)
       </button>
-    </>
+    </div>
   );
 }

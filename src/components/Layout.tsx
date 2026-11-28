@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { BarChart3, BookOpen, GraduationCap, LayoutDashboard, Settings, type LucideIcon } from 'lucide-react';
+import { BarChart3, BookOpen, GraduationCap, LayoutDashboard, Settings, Upload, type LucideIcon } from 'lucide-react';
 import { ConfirmHost } from './ConfirmHost';
+import { ShortcutsHost } from './ShortcutsDialog';
 import { ToastHost } from './ToastHost';
 import { UpdateBanner } from './UpdateBanner';
 
@@ -18,6 +19,9 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/stats', label: 'Statistiky', icon: BarChart3 },
   { to: '/settings', label: 'Nastavení', icon: Settings },
 ];
+
+/** Boční navigace (počítač) má navíc Import mezi Předměty a Statistikami. */
+const SIDE_NAV_ITEMS: NavItem[] = [...NAV_ITEMS.slice(0, 3), { to: '/import', label: 'Import', icon: Upload }, ...NAV_ITEMS.slice(3)];
 
 function navClass(isActive: boolean, layout: 'bottom' | 'side'): string {
   const base =
@@ -39,7 +43,7 @@ export function PageFallback() {
 export function FocusLayout() {
   return (
     <div className="min-h-dvh">
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-2xl px-4 pt-[max(0.75rem,env(safe-area-inset-top))] outline-none">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[54rem] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] outline-none lg:pt-6">
         <Suspense fallback={<PageFallback />}>
           <Outlet />
         </Suspense>
@@ -47,6 +51,7 @@ export function FocusLayout() {
       <UpdateBanner />
       <ToastHost />
       <ConfirmHost />
+      <ShortcutsHost />
     </div>
   );
 }
@@ -71,7 +76,7 @@ export function Layout() {
         className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-border bg-surface p-4 lg:flex"
       >
         <div className="mb-4 px-3 text-lg font-bold">VŠB Zkoušky</div>
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        {SIDE_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => navClass(isActive, 'side')}>
             <Icon aria-hidden="true" size={20} />
             {label}
@@ -80,7 +85,7 @@ export function Layout() {
       </nav>
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none lg:pb-8">
-        <div className="mx-auto w-full max-w-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] lg:px-8 lg:pt-8">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-[max(1rem,env(safe-area-inset-top))] lg:px-8 lg:pt-8">
           <Suspense fallback={<PageFallback />}>
             <Outlet />
           </Suspense>
@@ -105,6 +110,7 @@ export function Layout() {
       <UpdateBanner />
       <ToastHost />
       <ConfirmHost />
+      <ShortcutsHost />
     </div>
   );
 }

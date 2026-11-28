@@ -8,10 +8,12 @@ interface MarkdownProps {
   /** Řádkový režim (bez odstavců) – pro možnosti, krátké texty. */
   inline?: boolean;
   className?: string;
+  /** Přidá nadpisům ## a ### id pro obsah (lib/toc). */
+  headingIdPrefix?: string;
 }
 
 /** Markdown + GFM + vzorce KaTeX ($…$, $$…$$). */
-export function Markdown({ children, inline, className = '' }: MarkdownProps) {
+export function Markdown({ children, inline, className = '', headingIdPrefix }: MarkdownProps) {
   const fallback = inline ? (
     <span className={className}>{children}</span>
   ) : (
@@ -19,7 +21,7 @@ export function Markdown({ children, inline, className = '' }: MarkdownProps) {
   );
   return (
     <Suspense fallback={fallback}>
-      <MarkdownRenderer inline={inline} className={className}>
+      <MarkdownRenderer inline={inline} className={className} headingIdPrefix={headingIdPrefix}>
         {children}
       </MarkdownRenderer>
     </Suspense>

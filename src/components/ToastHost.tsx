@@ -18,7 +18,7 @@ export function ToastHost() {
           }`}
         >
           <p className="flex-1">{t.message}</p>
-          <button type="button" aria-label="Zavřít oznámení" onClick={() => dismiss(t.id)} className="-m-1 rounded p-1 text-muted">
+          <button type="button" aria-label="Zavřít oznámení" title="Zavřít" onClick={() => dismiss(t.id)} className="-m-1 rounded p-1 text-muted">
             <X size={16} aria-hidden="true" />
           </button>
         </div>

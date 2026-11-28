@@ -100,7 +100,7 @@ function FlipCard({ card, preview, onRate, busy }: ReviewCardProps & { card: Ext
         </div>
       </div>
 
-      <div className="sticky bottom-0 mt-auto bg-bg/95 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+      <div className="sticky bottom-0 mt-auto bg-bg/95 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:mt-6 lg:bg-transparent lg:backdrop-blur-none">
         {flipped ? (
           <RatingBar ratings={[1, 2, 3, 4]} preview={preview} onRate={onRate} disabled={busy} />
         ) : (
@@ -193,7 +193,7 @@ function ChoiceCard({ card, preview, onRate, busy }: ReviewCardProps & { card: E
         {answered && <Explanation text={card.explanation} />}
       </div>
 
-      <div className="sticky bottom-0 mt-auto bg-bg/95 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+      <div className="sticky bottom-0 mt-auto bg-bg/95 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:mt-6 lg:bg-transparent lg:backdrop-blur-none">
         {!answered ? (
           <p className="py-3 text-center text-sm text-muted">Vyber odpověď (klávesy 1–{labels.length})</p>
         ) : isCorrect ? (

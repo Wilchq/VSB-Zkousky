@@ -149,7 +149,7 @@ export default function QuizRunPage() {
   return (
     <div className="subject-color flex min-h-[calc(100dvh-1rem)] flex-col" style={subject ? subjectColorStyle(subject.color) : undefined}>
       <div className="mb-3 flex items-center gap-2">
-        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void exit()} aria-label="Přerušit kvíz (Esc)">
+        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void exit()} aria-label="Přerušit kvíz (Esc)" title="Přerušit kvíz (Esc)">
           <X size={18} aria-hidden="true" />
           Ukončit
         </button>
@@ -277,7 +277,7 @@ function QuizQuestion({ card, question, onDone }: { card: Card; question: Practi
         )}
       </div>
 
-      <div className="sticky bottom-0 mt-auto bg-bg/95 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+      <div className="sticky bottom-0 mt-auto bg-bg/95 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:mt-6 lg:bg-transparent lg:backdrop-blur-none">
         {choice ? (
           answered ? (
             <button type="button" className={buttonClass('primary', 'lg', 'w-full')} onClick={() => next()} autoFocus>

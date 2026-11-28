@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ItemAction, MergePlan, PlanCounts } from '../lib/import/merge';
 import { CARD_TYPE_LABELS } from '../lib/model';
 import { plural, WORDS } from '../lib/plural';
@@ -12,60 +13,97 @@ const ACTION_STYLE: Record<ItemAction, string> = {
 };
 
 function CountsLine({ counts }: { counts: PlanCounts }) {
-  const parts = [
-    `nové karty ${counts.newCards}`,
-    `aktualizované ${counts.updatedCards}`,
-    `beze změny ${counts.unchangedCards}`,
-  ];
-  if (counts.newNotes + counts.updatedNotes + counts.unchangedNotes > 0) {
-    parts.push(`nové poznámky ${counts.newNotes}`, `aktualizované poznámky ${counts.updatedNotes}`);
-  }
-  return <p className="text-sm text-muted">{parts.join(' · ')}</p>;
+  const parts = [`nové ${counts.newCards}`, `aktualizované ${counts.updatedCards}`, `beze změny ${counts.unchangedCards}`];
+  const notes = counts.newNotes + counts.updatedNotes + counts.unchangedNotes;
+  return (
+    <p className="text-xs text-muted">
+      Karty: {parts.join(' · ')}
+      {notes > 0 && (
+        <>
+          <br />
+          Poznámky: nové {counts.newNotes} · aktualizované {counts.updatedNotes}
+        </>
+      )}
+    </p>
+  );
 }
 
-export function ImportPreview({ plan }: { plan: MergePlan }) {
-  const t = plan.totals;
+function StatusBadge({ isNew, newLabel, oldLabel }: { isNew: boolean; newLabel: string; oldLabel: string }) {
   return (
-    <div className="space-y-3">
-      <div className={`${cardClass} p-4`}>
-        <p className="text-sm text-muted">Předmět</p>
-        <p className="text-lg font-bold">
-          {plan.subject.name}{' '}
-          <span className={`ml-1 rounded-full px-2 py-0.5 align-middle text-xs font-semibold ${plan.subject.existingId ? 'bg-surface-2 text-muted' : 'bg-accent-soft text-accent'}`}>
-            {plan.subject.existingId ? 'existující' : 'nový'}
-          </span>
-        </p>
-        <p className="mt-2 font-medium">
-          Karty: nové {t.newCards} · aktualizované {t.updatedCards} · beze změny {t.unchangedCards}
-        </p>
-        {t.newNotes + t.updatedNotes + t.unchangedNotes > 0 && (
-          <p className="font-medium">
-            Poznámky: nové {t.newNotes} · aktualizované {t.updatedNotes} · beze změny {t.unchangedNotes}
+    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${isNew ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'}`}>
+      {isNew ? newLabel : oldLabel}
+    </span>
+  );
+}
+
+/**
+ * Náhled importu: vlevo předmět a strom okruhů s počty, vpravo detail vybraného okruhu.
+ * Na úzké obrazovce pod sebou.
+ */
+export function ImportPreview({ plan }: { plan: MergePlan }) {
+  const [selected, setSelected] = useState(0);
+  const t = plan.totals;
+  const topic = plan.topics[Math.min(selected, plan.topics.length - 1)];
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className="space-y-3">
+        <div className={`${cardClass} p-4`}>
+          <p className="text-sm text-muted">Předmět</p>
+          <p className="flex flex-wrap items-center gap-2 text-lg font-bold">
+            {plan.subject.name}
+            <StatusBadge isNew={!plan.subject.existingId} newLabel="nový" oldLabel="existující" />
           </p>
-        )}
-        <p className="mt-1 text-sm text-muted">Celkem {plural(t.newCards + t.updatedCards + t.unchangedCards, WORDS.card)} v souboru. Import nic nemaže.</p>
+          <p className="mt-2 text-sm font-medium">
+            Karty: nové {t.newCards} · aktualizované {t.updatedCards} · beze změny {t.unchangedCards}
+          </p>
+          {t.newNotes + t.updatedNotes + t.unchangedNotes > 0 && (
+            <p className="text-sm font-medium">
+              Poznámky: nové {t.newNotes} · aktualizované {t.updatedNotes} · beze změny {t.unchangedNotes}
+            </p>
+          )}
+          <p className="mt-1 text-xs text-muted">
+            Celkem {plural(t.newCards + t.updatedCards + t.unchangedCards, WORDS.card)} v souboru. Import nic nemaže.
+          </p>
+        </div>
+
+        <nav aria-label="Okruhy v importu" className={`${cardClass} overflow-hidden`}>
+          <ul className="divide-y divide-border">
+            {plan.topics.map((tp, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  aria-current={topic === tp ? 'true' : undefined}
+                  onClick={() => setSelected(i)}
+                  className={`block w-full px-4 py-3 text-left hover:bg-surface-2 ${topic === tp ? 'bg-accent-soft' : ''}`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate font-semibold">{tp.name}</span>
+                    <StatusBadge isNew={!tp.existingId} newLabel="nový" oldLabel="existující" />
+                  </span>
+                  <CountsLine counts={tp.counts} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
 
-      {plan.topics.map((topic, i) => (
-        <details key={i} className={`${cardClass} group`}>
-          <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
-            <div className="min-w-0">
-              <p className="font-semibold">
-                {topic.name}{' '}
-                <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-semibold ${topic.existingId ? 'bg-surface-2 text-muted' : 'bg-accent-soft text-accent'}`}>
-                  {topic.existingId ? 'existující okruh' : 'nový okruh'}
-                </span>
-              </p>
-              <CountsLine counts={topic.counts} />
-            </div>
-            <span className="shrink-0 text-sm font-medium text-accent group-open:hidden">Zobrazit karty</span>
-            <span className="hidden shrink-0 text-sm font-medium text-accent group-open:inline">Skrýt</span>
-          </summary>
-          <ul className="divide-y divide-border border-t border-border">
+      {topic && (
+        <section className={`${cardClass} min-w-0`} aria-label={`Detail okruhu ${topic.name}`}>
+          <h3 className="border-b border-border px-4 py-3 font-bold">{topic.name}</h3>
+          <ul className="max-h-[70dvh] divide-y divide-border overflow-y-auto">
             {topic.notes.map((n, j) => (
-              <li key={`n${j}`} className="flex items-start gap-2 px-4 py-2 text-sm">
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ACTION_STYLE[n.action]}`}>{ACTION_LABEL[n.action]}</span>
-                <span className="text-muted">Poznámka:</span> <span className="font-medium">{n.title}</span>
+              <li key={`n${j}`} className="px-4 py-2 text-sm">
+                <details>
+                  <summary className="flex cursor-pointer items-start gap-2">
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ACTION_STYLE[n.action]}`}>{ACTION_LABEL[n.action]}</span>
+                    <span className="text-muted">Poznámka:</span> <span className="font-medium">{n.title}</span>
+                  </summary>
+                  <div className="prose-width mt-2 rounded-lg bg-surface-2/60 p-3">
+                    <Markdown>{n.content}</Markdown>
+                  </div>
+                </details>
               </li>
             ))}
             {topic.cards.map((c, j) => (
@@ -77,10 +115,10 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
                 </span>
               </li>
             ))}
-            {topic.cards.length + topic.notes.length === 0 && <li className="px-4 py-2 text-sm text-muted">Okruh je bez karet a poznámek.</li>}
+            {topic.cards.length + topic.notes.length === 0 && <li className="px-4 py-3 text-sm text-muted">Okruh je bez karet a poznámek.</li>}
           </ul>
-        </details>
-      ))}
+        </section>
+      )}
     </div>
   );
 }

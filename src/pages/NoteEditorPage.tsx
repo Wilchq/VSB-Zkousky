@@ -98,14 +98,14 @@ function NoteEditor({ subjectId, topicId, topicName, note }: { subjectId: string
           </label>
           <textarea
             id="note-content"
-            className={`${inputClass} min-h-[50dvh] font-mono text-[15px] leading-relaxed`}
+            className={`${inputClass} min-h-[50dvh] font-mono text-[15px] leading-relaxed lg:h-[calc(100dvh-19rem)] lg:resize-none`}
             value={content}
             onChange={(e) => setContent(e.target.value)}
           />
         </div>
         <div className={mode === 'preview' ? '' : 'hidden lg:block'}>
           <p className={labelClass}>Náhled</p>
-          <div className={`${cardClass} min-h-[50dvh] p-4`}>
+          <div className={`${cardClass} min-h-[50dvh] overflow-y-auto p-4 lg:h-[calc(100dvh-19rem)]`}>
             {content.trim() ? <Markdown>{content}</Markdown> : <p className="text-muted">Zatím prázdné.</p>}
           </div>
         </div>

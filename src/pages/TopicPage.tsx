@@ -19,7 +19,7 @@ import { plural, WORDS } from '../lib/plural';
 import { confirmDialog } from '../store/dialog';
 import { toast } from '../store/toast';
 
-type Tab = 'cards' | 'notes';
+type Tab = 'notes' | 'cards' | 'images';
 
 const iconBtn = 'grid size-11 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-text';
 
@@ -31,7 +31,8 @@ export default function TopicPage() {
   const notes = useNotes(topicId);
   const states = useReviewStates(cards?.map((c) => c.id));
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'notes' ? 'notes' : 'cards';
+  const tabParam = params.get('tab');
+  const tab: Tab = tabParam === 'cards' || tabParam === 'images' ? tabParam : 'notes';
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -63,9 +64,10 @@ export default function TopicPage() {
     toast(`Okruh „${currentTopic.name}“ byl smazán.`, 'success');
     navigate(`/subjects/${currentTopic.subjectId}`);
   }
-  const tabs: { id: Tab; label: string; count: number }[] = [
-    { id: 'cards', label: 'Karty', count: cards.length },
+  const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'notes', label: 'Poznámky', count: notes.length },
+    { id: 'cards', label: 'Karty', count: cards.length },
+    { id: 'images', label: 'Obrázky' },
   ];
 
   return (
@@ -74,10 +76,10 @@ export default function TopicPage() {
       <div className="mb-4 flex items-start justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight">{topic.name}</h1>
         <div className="flex shrink-0 gap-1">
-          <button type="button" className={iconBtn} aria-label="Přejmenovat okruh" onClick={() => setRenaming(true)}>
+          <button type="button" className={iconBtn} aria-label="Přejmenovat okruh" title="Přejmenovat okruh" onClick={() => setRenaming(true)}>
             <Pencil size={20} aria-hidden="true" />
           </button>
-          <button type="button" className={iconBtn} aria-label="Smazat okruh" onClick={() => void onDelete()}>
+          <button type="button" className={iconBtn} aria-label="Smazat okruh" title="Smazat okruh" onClick={() => void onDelete()}>
             <Trash2 size={20} aria-hidden="true" />
           </button>
         </div>
@@ -92,15 +94,21 @@ export default function TopicPage() {
             id={`tab-${t.id}`}
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
-            onClick={() => setParams(t.id === 'cards' ? {} : { tab: t.id }, { replace: true })}
+            onClick={() => setParams(t.id === 'notes' ? {} : { tab: t.id }, { replace: true })}
             className={`min-h-10 flex-1 rounded-lg text-sm font-semibold ${tab === t.id ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
           >
-            {t.label} ({t.count})
+            {t.label}
+            {t.count !== undefined && ` (${t.count})`}
           </button>
         ))}
       </div>
 
-      {tab === 'cards' ? (
+      {tab === 'images' && (
+        <section role="tabpanel" id="panel-images" aria-labelledby="tab-images">
+          <EmptyState title="Zatím tu nejsou žádné obrázky">Importuj balíček nebo je přidej ručně.</EmptyState>
+        </section>
+      )}
+      {tab === 'cards' && (
         <section role="tabpanel" id="panel-cards" aria-labelledby="tab-cards">
           <div className="mb-3 flex flex-wrap justify-end gap-2">
             <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => setBulkOpen(true)}>
@@ -139,7 +147,8 @@ export default function TopicPage() {
             </ul>
           )}
         </section>
-      ) : (
+      )}
+      {tab === 'notes' && (
         <section role="tabpanel" id="panel-notes" aria-labelledby="tab-notes">
           <div className="mb-3 flex flex-wrap justify-end gap-2">
             {notes.length > 0 && (

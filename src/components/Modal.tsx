@@ -56,7 +56,7 @@ export function Modal({ open, title, onClose, children, role = 'dialog', wide }:
             </h2>
             <button
               type="button"
-              aria-label="Zavřít"
+              aria-label="Zavřít" title="Zavřít (Esc)"
               onClick={() => onCloseRef.current()}
               className="-m-2 rounded-lg p-2 text-muted hover:bg-surface-2"
             >

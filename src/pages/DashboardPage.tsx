@@ -36,10 +36,10 @@ export default function DashboardPage() {
       {overviews.length === 0 ? (
         <NoSubjects />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <Link
             to="/learn/review"
-            className={buttonClass(due.total > 0 ? 'primary' : 'secondary', 'lg', 'mb-2 w-full flex-col !gap-0 py-3')}
+            className={buttonClass(due.total > 0 ? 'primary' : 'secondary', 'lg', 'w-full flex-col !gap-0 py-3 lg:max-w-md')}
           >
             <span className="flex items-center gap-2 text-lg">
               <GraduationCap size={22} aria-hidden="true" />
@@ -49,6 +49,7 @@ export default function DashboardPage() {
               {due.total > 0 ? `${plural(due.total, WORDS.card)} k opakování` : 'Pro dnešek máš hotovo 🎉'}
             </span>
           </Link>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {overviews.map((o) => {
             const d = due.bySubject.get(o.subject.id);
             const count = d ? d.reviews + d.news : 0;
@@ -69,6 +70,7 @@ export default function DashboardPage() {
               />
             );
           })}
+          </div>
           {overviews.some((o) => o.subject.isSample) && (
             <div className="pt-2 text-center">
               <button type="button" className={buttonClass('ghost', 'sm', 'text-muted')} onClick={() => void askDeleteSampleData()}>

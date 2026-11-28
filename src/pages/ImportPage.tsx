@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ClipboardPaste, FileUp, HelpCircle, RotateCcw } from 'lucide-react';
 import { canReadClipboard, readClipboard, readFileBytes } from '../components/browser';
@@ -55,6 +55,28 @@ function ImportPage() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const subjectOptions = useMemo(() => subjects ?? [], [subjects]);
+
+  // Ctrl+V mimo textové pole vloží JSON ze schránky a rovnou ho zkontroluje.
+  const pasteRef = useRef<(text: string) => void>(() => {});
+  useEffect(() => {
+    pasteRef.current = (pasted: string) => {
+      setSource('paste');
+      setText(pasted);
+      void checkJson(pasted);
+    };
+  });
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable)) return;
+      const pasted = e.clipboardData?.getData('text/plain');
+      if (!pasted?.trim()) return;
+      e.preventDefault();
+      pasteRef.current(pasted);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
 
   function resetResult() {
     setErrors([]);
@@ -178,7 +200,7 @@ function ImportPage() {
     <>
       <PageHeader
         title="Import"
-        description="Vlož JSON z chatu s Claudem, nebo nahraj soubor JSON či CSV."
+        description="Vlož JSON z chatu s Claudem (stačí Ctrl+V kdekoli na stránce), nebo nahraj soubor JSON či CSV."
         actions={
           <Link to="/import/help" className={buttonClass('secondary', 'sm')}>
             <HelpCircle size={16} aria-hidden="true" />

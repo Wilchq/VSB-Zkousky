@@ -214,7 +214,7 @@ export default function ReviewPage() {
   return (
     <div className="subject-color flex min-h-[calc(100dvh-1rem)] flex-col" style={subject ? subjectColorStyle(subject.color) : undefined}>
       <div className="mb-3 flex items-center gap-2">
-        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void exit()} aria-label="Ukončit sezení (Esc)">
+        <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void exit()} aria-label="Ukončit sezení (Esc)" title="Ukončit sezení (Esc)">
           <X size={18} aria-hidden="true" />
           Ukončit
         </button>
@@ -229,7 +229,7 @@ export default function ReviewPage() {
           className={buttonClass('ghost', 'sm')}
           onClick={() => void undo()}
           disabled={run.history.length === 0 || busy}
-          aria-label="Vrátit poslední hodnocení"
+          aria-label="Vrátit poslední hodnocení" title="Vrátit poslední hodnocení"
         >
           <Undo2 size={18} aria-hidden="true" />
           Zpět
