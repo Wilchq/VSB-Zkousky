@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { buildHeatmap, computeStreaks, countByDay, heatLevel, lastDays, topicSuccess, weekdayIndex } from './stats';
+import { toStudyDay } from './studyDay';
+import {
+  buildHeatmap,
+  computeStreaks,
+  computeTiles,
+  correctWrongByDay,
+  countByDay,
+  examSeries,
+  heatLevel,
+  lastDays,
+  monthlySummary,
+  niceTicks,
+  sortWeakestFirst,
+  topicRows,
+  topicSuccess,
+  weakestTopics,
+  weekdayIndex,
+} from './stats';
 
 const TODAY = '2026-03-11'; // středa
 
@@ -74,5 +91,85 @@ describe('úspěšnost po okruzích', () => {
     expect(r.map((t) => t.topicId)).toEqual(['b', 'a', 'c']);
     expect(r[0]).toMatchObject({ percent: 50, total: 6, lowData: false });
     expect(r[2]).toMatchObject({ lowData: true, total: 1 });
+  });
+});
+
+
+describe('statistiky v2', () => {
+  it('heatmapa za 53 týdnů a souhrn po měsících', () => {
+    const grid = buildHeatmap(new Map([['2026-03-11', 4], ['2026-03-02', 2], ['2026-02-27', 1]]), TODAY, 53);
+    expect(grid).toHaveLength(53);
+    expect(grid.flat().filter((c) => !c.future).at(-1)?.day).toBe(TODAY);
+    const summary = monthlySummary(grid);
+    expect(summary.at(-1)).toEqual({ month: '2026-03', days: 2, answers: 6 });
+    expect(summary.at(-2)).toEqual({ month: '2026-02', days: 1, answers: 1 });
+  });
+
+  it('správně / chybně po dnech', () => {
+    const r = correctWrongByDay([log('2026-03-11', 't', true), log('2026-03-11', 't', false), log('2026-03-10', 't', true), log('2026-01-01')], TODAY, 3);
+    expect(r).toEqual([
+      { day: '2026-03-09', correct: 0, wrong: 0 },
+      { day: '2026-03-10', correct: 1, wrong: 0 },
+      { day: '2026-03-11', correct: 1, wrong: 1 },
+    ]);
+  });
+
+  it('kroky osy', () => {
+    expect(niceTicks(34)).toEqual([0, 10, 20, 30, 40]);
+    expect(niceTicks(7)).toEqual([0, 2, 4, 6, 8]);
+    expect(niceTicks(100)).toEqual([0, 50, 100]);
+    expect(niceTicks(0)).toEqual([0, 1]);
+  });
+
+  it('dlaždice', () => {
+    const t = computeTiles({
+      logs: [log('2026-03-11'), log('2026-03-11', 't', false, 'quiz'), log('2026-03-10'), log('2025-12-01')],
+      cardIds: ['a', 'b', 'c', 'd'],
+      learned: 1,
+      sessions: [
+        { startedAt: 0, endedAt: 600_000, studyDay: '2026-03-10' },
+        { startedAt: 0, endedAt: 60_000, studyDay: '2025-12-01' },
+      ],
+      today: TODAY,
+    });
+    expect(t).toMatchObject({ reviewedToday: 1, answers30: 3, success30: 67, learned: 1, totalCards: 4, learnedPercent: 25, studyMs30: 600_000 });
+    expect(t.streak).toEqual({ current: 2, longest: 2 });
+  });
+
+  it('tabulka okruhů, řazení od nejslabšího, málo dat, nejslabší okruhy', () => {
+    const logs = [
+      ...Array.from({ length: 6 }, (_, i) => log('2026-03-10', 'a', i < 2)),
+      ...Array.from({ length: 5 }, () => log('2026-03-09', 'b', true)),
+      log('2026-03-11', 'c', false),
+      log('2025-01-01', 'd', false),
+    ];
+    const rows = topicRows(
+      ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, subjectId: 's' })),
+      logs,
+      new Map([['a', { total: 4, learned: 1 }]]),
+      TODAY,
+    );
+    const a = rows.find((r) => r.topicId === 'a')!;
+    expect(a).toMatchObject({ answers: 6, percent: 33, learnedPercent: 25, lastDay: '2026-03-10', lowData: false });
+    expect(rows.find((r) => r.topicId === 'd')).toMatchObject({ answers: 0, percent: null, lastDay: '2025-01-01', lowData: true });
+    expect(sortWeakestFirst(rows).map((r) => r.topicId)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(weakestTopics(rows).map((r) => r.topicId)).toEqual(['a', 'b']);
+  });
+
+  it('série zkušebních testů po předmětech', () => {
+    const s = examSeries([
+      { subjectId: 'x', finishedAt: 3, percent: 80 },
+      { subjectId: 'x', finishedAt: 1, percent: 50 },
+      { subjectId: 'y', finishedAt: 2, percent: 70 },
+    ]);
+    expect(s.get('x')?.map((p) => p.percent)).toEqual([50, 80]);
+    expect(s.get('y')).toHaveLength(1);
+  });
+
+  it('série přes hranici studijního dne (učení ve 2:00 patří k předchozímu dni)', () => {
+    const at = (d: number, h: number) => new Date(2026, 2, d, h).getTime();
+    const days = [at(9, 22), at(11, 2), at(11, 10)].map((ts) => toStudyDay(ts, 4));
+    expect(days).toEqual(['2026-03-09', '2026-03-10', '2026-03-11']);
+    expect(computeStreaks(days, TODAY).current).toBe(3);
   });
 });
