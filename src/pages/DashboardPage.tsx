@@ -6,8 +6,8 @@ import { SubjectCard } from '../components/SubjectCard';
 import { askDeleteSampleData } from '../components/actions';
 import { buttonClass } from '../components/styles';
 import { Link } from 'react-router-dom';
-import { GraduationCap } from 'lucide-react';
-import { useDueSummary, useSubjectOverviews } from '../db/hooks';
+import { Flame, GraduationCap } from 'lucide-react';
+import { useDueSummary, useStreak, useSubjectOverviews } from '../db/hooks';
 import { plural, WORDS } from '../lib/plural';
 import { useToday } from '../store/settings';
 
@@ -15,12 +15,23 @@ export default function DashboardPage() {
   const overviews = useSubjectOverviews();
   const today = useToday();
   const due = useDueSummary(today);
+  const streak = useStreak(today);
 
   if (!overviews || !due) return <PageFallback />;
 
   return (
     <>
-      <PageHeader title="Nástěnka" />
+      <PageHeader
+        title="Nástěnka"
+        actions={
+          streak && streak.current > 0 ? (
+            <p className="flex items-center gap-1.5 rounded-full bg-warning/15 px-3 py-1.5 text-sm font-semibold text-warning">
+              <Flame size={18} aria-hidden="true" />
+              Série: {plural(streak.current, WORDS.day)} v řadě
+            </p>
+          ) : undefined
+        }
+      />
       <BackupBanner />
       {overviews.length === 0 ? (
         <NoSubjects />

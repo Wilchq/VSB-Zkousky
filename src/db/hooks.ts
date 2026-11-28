@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
+import { computeStreaks } from '../lib/stats';
 import type { Card, ExamAttempt, Note, ReviewState, Subject, Topic } from '../lib/model';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
@@ -119,4 +120,12 @@ export function useExamAttempts(subjectId: string | undefined): ExamAttempt[] | 
     async () => (subjectId ? (await db.examAttempts.where('subjectId').equals(subjectId).toArray()).sort((a, b) => b.finishedAt - a.finishedAt) : []),
     [subjectId],
   );
+}
+
+/** Aktuální a nejdelší série dní učení. */
+export function useStreak(today: string): { current: number; longest: number } | undefined {
+  return useLiveQuery(async () => {
+    const days = (await db.reviewLogs.orderBy('studyDay').uniqueKeys()) as string[];
+    return computeStreaks(days, today);
+  }, [today]);
 }

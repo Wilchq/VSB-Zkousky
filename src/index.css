@@ -203,3 +203,19 @@ body {
 .subject-accent {
   border-top: 4px solid var(--subject, var(--accent));
 }
+
+/* Heatmapa – 5 odstínů (0 = žádná aktivita) */
+:root {
+  --heat-0: #e6e6e0;
+  --heat-1: #aab3e4;
+  --heat-2: #8c98d6;
+  --heat-3: #5867bf;
+  --heat-4: #2f3d99;
+}
+.dark {
+  --heat-0: #2a2c31;
+  --heat-1: #2f3a6e;
+  --heat-2: #4656a8;
+  --heat-3: #7180d4;
+  --heat-4: #aab4f2;
+}
