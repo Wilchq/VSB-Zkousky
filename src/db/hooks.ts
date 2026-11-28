@@ -1,0 +1,86 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from './db';
+import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
+import type { Card, Note, ReviewState, Subject, Topic } from '../lib/model';
+
+/** Reaktivní dotazy do databáze (přepočítají se při každé změně dat). */
+
+export function useSubjects(): Subject[] | undefined {
+  return useLiveQuery(() => db.subjects.orderBy('name').toArray());
+}
+
+export function useSubjectOverviews(): SubjectOverview[] | undefined {
+  return useLiveQuery(async () => {
+    const [subjects, topics, cards, states] = await Promise.all([
+      db.subjects.toArray(),
+      db.topics.toArray(),
+      db.cards.toArray(),
+      db.reviewStates.toArray(),
+    ]);
+    subjects.sort((a, b) => a.createdAt - b.createdAt);
+    return buildSubjectOverviews(subjects, topics, cards, new Map(states.map((s) => [s.cardId, s])));
+  });
+}
+
+export function useSubject(id: string | undefined): Subject | null | undefined {
+  return useLiveQuery(async () => (id ? ((await db.subjects.get(id)) ?? null) : null), [id]);
+}
+
+export function useTopics(subjectId: string | undefined): Topic[] | undefined {
+  return useLiveQuery(
+    async () => (subjectId ? (await db.topics.where('subjectId').equals(subjectId).toArray()).sort((a, b) => a.order - b.order) : []),
+    [subjectId],
+  );
+}
+
+export function useTopic(id: string | undefined): Topic | null | undefined {
+  return useLiveQuery(async () => (id ? ((await db.topics.get(id)) ?? null) : null), [id]);
+}
+
+export function useNotes(topicId: string | undefined): Note[] | undefined {
+  return useLiveQuery(
+    async () => (topicId ? (await db.notes.where('topicId').equals(topicId).toArray()).sort((a, b) => a.title.localeCompare(b.title, 'cs')) : []),
+    [topicId],
+  );
+}
+
+export function useCards(topicId: string | undefined): Card[] | undefined {
+  return useLiveQuery(
+    async () => (topicId ? (await db.cards.where('topicId').equals(topicId).toArray()).sort((a, b) => a.createdAt - b.createdAt) : []),
+    [topicId],
+  );
+}
+
+export function useReviewStates(cardIds: readonly string[] | undefined): Map<string, ReviewState> | undefined {
+  const key = cardIds?.join(',') ?? '';
+  return useLiveQuery(async () => {
+    if (!cardIds || cardIds.length === 0) return new Map<string, ReviewState>();
+    const states = await db.reviewStates.bulkGet([...cardIds]);
+    return new Map(states.filter((s): s is ReviewState => !!s).map((s) => [s.cardId, s]));
+  }, [key]);
+}
+
+/** Počty karet a poznámek po okruzích jednoho předmětu. */
+export function useTopicCounts(subjectId: string | undefined): Map<string, { cards: number; notes: number }> | undefined {
+  return useLiveQuery(async () => {
+    const result = new Map<string, { cards: number; notes: number }>();
+    if (!subjectId) return result;
+    const topicIds = (await db.topics.where('subjectId').equals(subjectId).primaryKeys()) as string[];
+    for (const id of topicIds) result.set(id, { cards: 0, notes: 0 });
+    const [cards, notes] = await Promise.all([
+      db.cards.where('topicId').anyOf(topicIds).toArray(),
+      db.notes.where('topicId').anyOf(topicIds).toArray(),
+    ]);
+    for (const c of cards) result.get(c.topicId)!.cards++;
+    for (const n of notes) result.get(n.topicId)!.notes++;
+    return result;
+  }, [subjectId]);
+}
+
+export function useCard(id: string | undefined): Card | null | undefined {
+  return useLiveQuery(async () => (id ? ((await db.cards.get(id)) ?? null) : null), [id]);
+}
+
+export function useNote(id: string | undefined): Note | null | undefined {
+  return useLiveQuery(async () => (id ? ((await db.notes.get(id)) ?? null) : null), [id]);
+}

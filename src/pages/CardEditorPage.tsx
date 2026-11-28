@@ -1,0 +1,366 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Plus, RotateCcw, Star, Trash2, X } from 'lucide-react';
+import { BackLink } from '../components/BackLink';
+import { CardStatusBadge } from '../components/CardStatusBadge';
+import { EmptyState } from '../components/EmptyState';
+import { PageFallback } from '../components/Layout';
+import { Markdown } from '../components/Markdown';
+import { buttonClass, cardClass, inputClass, labelClass } from '../components/styles';
+import { db } from '../db/db';
+import { useCard, useReviewStates, useSubject, useTopic } from '../db/hooks';
+import { createCard, deleteCard, resetCardProgress, setCardStarred, updateCard } from '../db/repo/content';
+import { cardStatus } from '../lib/cardStatus';
+import { MCQ_MAX_OPTIONS, MCQ_MIN_OPTIONS, parseTags, validateCardContent } from '../lib/cardValidation';
+import { formatDay } from '../lib/format';
+import { CARD_TYPE_LABELS, type Card, type CardContent, type CardType } from '../lib/model';
+import { subjectColorStyle } from '../lib/palette';
+import { confirmDialog } from '../store/dialog';
+import { toast } from '../store/toast';
+
+const CARD_TYPES: CardType[] = ['flashcard', 'mcq', 'truefalse', 'open'];
+
+interface FormState {
+  type: CardType;
+  question: string;
+  answer: string;
+  options: string[];
+  correctIndex: number;
+  correctBool: boolean;
+  explanation: string;
+  tags: string;
+}
+
+function initialForm(card?: Card): FormState {
+  return {
+    type: card?.type ?? 'flashcard',
+    question: card?.question ?? '',
+    answer: card && (card.type === 'flashcard' || card.type === 'open') ? card.answer : '',
+    options: card?.type === 'mcq' ? [...card.options] : ['', '', '', ''],
+    correctIndex: card?.type === 'mcq' ? card.correctIndex : 0,
+    correctBool: card?.type === 'truefalse' ? card.correctBool : true,
+    explanation: card?.explanation ?? '',
+    tags: card?.tags.join(', ') ?? '',
+  };
+}
+
+function toContent(f: FormState): CardContent {
+  const common = { question: f.question.trim(), explanation: f.explanation.trim() || undefined, tags: parseTags(f.tags) };
+  switch (f.type) {
+    case 'flashcard':
+    case 'open':
+      return { ...common, type: f.type, answer: f.answer.trim() };
+    case 'mcq':
+      return { ...common, type: 'mcq', options: f.options.map((o) => o.trim()), correctIndex: f.correctIndex };
+    case 'truefalse':
+      return { ...common, type: 'truefalse', correctBool: f.correctBool };
+  }
+}
+
+export default function CardEditorPage() {
+  const { subjectId, topicId, cardId } = useParams();
+  const isNew = cardId === 'new';
+  const subject = useSubject(subjectId);
+  const topic = useTopic(topicId);
+  const card = useCard(isNew ? undefined : cardId);
+
+  if (subject === undefined || topic === undefined || (!isNew && card === undefined)) return <PageFallback />;
+  if (!subject || !topic || (!isNew && !card)) return <EmptyState title="Karta nenalezena" />;
+
+  return (
+    <div className="subject-color" style={subjectColorStyle(subject.color)}>
+      <CardEditor key={cardId} back={`/subjects/${subject.id}/topics/${topic.id}`} topicId={topic.id} topicName={topic.name} card={card ?? undefined} />
+    </div>
+  );
+}
+
+function CardEditor({ back, topicId, topicName, card }: { back: string; topicId: string; topicName: string; card?: Card }) {
+  const navigate = useNavigate();
+  const [form, setForm] = useState<FormState>(() => initialForm(card));
+  const [errors, setErrors] = useState<string[]>([]);
+  const [preview, setPreview] = useState(false);
+  const states = useReviewStates(card ? [card.id] : undefined);
+  const state = card ? states?.get(card.id) : undefined;
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  async function save(addAnother: boolean) {
+    const content = toContent(form);
+    const problems = validateCardContent(content);
+    setErrors(problems);
+    if (problems.length > 0) return;
+    if (card) {
+      await updateCard(db, card.id, content, Date.now());
+      toast('Karta byla uložena.', 'success');
+    } else {
+      await createCard(db, topicId, content, Date.now());
+      toast('Karta byla přidána.', 'success');
+    }
+    if (addAnother) {
+      setForm({ ...initialForm(), type: form.type, tags: form.tags });
+      setErrors([]);
+      document.getElementById('card-question')?.focus();
+    } else {
+      navigate(back);
+    }
+  }
+
+  async function onDelete() {
+    if (!card) return;
+    const ok = await confirmDialog({
+      title: 'Smazat kartu?',
+      message: 'Smaže se i postup učení a záznamy odpovědí této karty.',
+      confirmLabel: 'Smazat kartu',
+      danger: true,
+    });
+    if (!ok) return;
+    await deleteCard(db, card.id);
+    toast('Karta byla smazána.', 'success');
+    navigate(back);
+  }
+
+  async function onReset() {
+    if (!card) return;
+    const ok = await confirmDialog({
+      title: 'Resetovat postup karty?',
+      message: 'Karta bude znovu „nová“ a začne se opakovat od začátku. Historie odpovědí ve statistikách zůstane.',
+      confirmLabel: 'Resetovat',
+      danger: true,
+    });
+    if (!ok) return;
+    await resetCardProgress(db, card.id);
+    toast('Postup karty byl resetován.', 'success');
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void save(false);
+  }
+
+  const content = toContent(form);
+
+  return (
+    <form onSubmit={onSubmit} noValidate>
+      <BackLink to={back} label={topicName} />
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{card ? 'Upravit kartu' : 'Nová karta'}</h1>
+        {card && (
+          <button
+            type="button"
+            aria-pressed={card.starred}
+            aria-label={card.starred ? 'Odebrat hvězdičku' : 'Označit hvězdičkou'}
+            className="grid size-11 place-items-center rounded-xl text-muted hover:bg-surface-2"
+            onClick={() => void setCardStarred(db, card.id, !card.starred)}
+          >
+            <Star size={22} className={card.starred ? 'fill-current text-warning' : ''} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {card && (
+        <div className={`${cardClass} mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-3 text-sm`}>
+          <span className="flex items-center gap-2">
+            Stav: <CardStatusBadge status={cardStatus(state)} />
+          </span>
+          {state && (
+            <>
+              <span className="text-muted">Další opakování: {formatDay(state.dueDay)}</span>
+              <span className="text-muted">Chyby: {state.lapses}</span>
+            </>
+          )}
+          {state && (
+            <button type="button" className={buttonClass('ghost', 'sm', 'ml-auto')} onClick={() => void onReset()}>
+              <RotateCcw size={16} aria-hidden="true" />
+              Resetovat postup karty
+            </button>
+          )}
+        </div>
+      )}
+
+      {errors.length > 0 && (
+        <div role="alert" className="mb-4 rounded-xl border border-danger p-3 text-sm text-danger">
+          <ul className="list-disc pl-5">
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="space-y-5">
+        <fieldset>
+          <legend className={labelClass}>Typ karty</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {CARD_TYPES.map((t) => (
+              <label
+                key={t}
+                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-center text-sm font-medium has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-accent ${
+                  form.type === t ? 'border-accent bg-accent-soft text-accent' : 'border-border bg-surface hover:bg-surface-2'
+                }`}
+              >
+                <input type="radio" name="card-type" className="sr-only" checked={form.type === t} onChange={() => set('type', t)} />
+                {CARD_TYPE_LABELS[t]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div>
+          <label htmlFor="card-question" className={labelClass}>
+            {form.type === 'truefalse' ? 'Tvrzení' : 'Otázka'}
+          </label>
+          <textarea id="card-question" rows={3} className={inputClass} value={form.question} onChange={(e) => set('question', e.target.value)} />
+        </div>
+
+        {(form.type === 'flashcard' || form.type === 'open') && (
+          <div>
+            <label htmlFor="card-answer" className={labelClass}>
+              {form.type === 'open' ? 'Vzorová odpověď' : 'Odpověď'}
+            </label>
+            <textarea id="card-answer" rows={3} className={inputClass} value={form.answer} onChange={(e) => set('answer', e.target.value)} />
+          </div>
+        )}
+
+        {form.type === 'mcq' && (
+          <fieldset>
+            <legend className={labelClass}>Možnosti (označ správnou)</legend>
+            <div className="space-y-2">
+              {form.options.map((opt, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="correct-option"
+                    className="size-5 accent-[var(--accent)]"
+                    checked={form.correctIndex === i}
+                    onChange={() => set('correctIndex', i)}
+                    aria-label={`Možnost ${i + 1} je správná`}
+                  />
+                  <input
+                    className={inputClass}
+                    value={opt}
+                    aria-label={`Možnost ${i + 1}`}
+                    onChange={(e) => set('options', form.options.map((o, j) => (j === i ? e.target.value : o)))}
+                  />
+                  <button
+                    type="button"
+                    className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface-2 disabled:opacity-30"
+                    aria-label={`Odebrat možnost ${i + 1}`}
+                    disabled={form.options.length <= MCQ_MIN_OPTIONS}
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        options: f.options.filter((_, j) => j !== i),
+                        correctIndex: f.correctIndex === i ? 0 : f.correctIndex > i ? f.correctIndex - 1 : f.correctIndex,
+                      }))
+                    }
+                  >
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            {form.options.length < MCQ_MAX_OPTIONS && (
+              <button type="button" className={buttonClass('ghost', 'sm', 'mt-2')} onClick={() => set('options', [...form.options, ''])}>
+                <Plus size={16} aria-hidden="true" />
+                Přidat možnost
+              </button>
+            )}
+          </fieldset>
+        )}
+
+        {form.type === 'truefalse' && (
+          <fieldset>
+            <legend className={labelClass}>Tvrzení je</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[true, false].map((v) => (
+                <label
+                  key={String(v)}
+                  className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-accent ${
+                    form.correctBool === v ? 'border-accent bg-accent-soft text-accent' : 'border-border bg-surface'
+                  }`}
+                >
+                  <input type="radio" name="correct-bool" className="sr-only" checked={form.correctBool === v} onChange={() => set('correctBool', v)} />
+                  {v ? 'Pravda' : 'Nepravda'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        <div>
+          <label htmlFor="card-explanation" className={labelClass}>
+            Vysvětlení <span className="font-normal text-muted">(nepovinné)</span>
+          </label>
+          <textarea
+            id="card-explanation"
+            rows={2}
+            className={inputClass}
+            value={form.explanation}
+            onChange={(e) => set('explanation', e.target.value)}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="card-tags" className={labelClass}>
+            Štítky <span className="font-normal text-muted">(oddělené čárkou)</span>
+          </label>
+          <input id="card-tags" className={inputClass} value={form.tags} onChange={(e) => set('tags', e.target.value)} />
+        </div>
+
+        <div>
+          <button type="button" className={buttonClass('ghost', 'sm')} aria-expanded={preview} onClick={() => setPreview((p) => !p)}>
+            {preview ? 'Skrýt náhled' : 'Zobrazit náhled (Markdown a vzorce)'}
+          </button>
+          {preview && <CardPreview content={content} />}
+        </div>
+      </div>
+
+      <div className="mt-8 flex flex-wrap justify-between gap-2">
+        {card ? (
+          <button type="button" className={buttonClass('ghost', 'md', 'text-danger')} onClick={() => void onDelete()}>
+            <Trash2 size={18} aria-hidden="true" />
+            Smazat
+          </button>
+        ) : (
+          <button type="button" className={buttonClass('secondary')} onClick={() => void save(true)}>
+            Uložit a přidat další
+          </button>
+        )}
+        <div className="flex gap-2">
+          <button type="button" className={buttonClass('secondary')} onClick={() => navigate(back)}>
+            Zrušit
+          </button>
+          <button type="submit" className={buttonClass('primary')}>
+            Uložit
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function CardPreview({ content }: { content: CardContent }) {
+  return (
+    <div className={`${cardClass} mt-2 space-y-3 p-4`}>
+      <Markdown className="text-xl font-semibold">{content.question || '…'}</Markdown>
+      <hr className="border-border" />
+      {(content.type === 'flashcard' || content.type === 'open') && <Markdown>{content.answer || '…'}</Markdown>}
+      {content.type === 'mcq' && (
+        <ol className="space-y-1">
+          {content.options.map((o, i) => (
+            <li key={i} className={i === content.correctIndex ? 'font-semibold text-success' : ''}>
+              {i + 1}. <Markdown inline>{o || '…'}</Markdown>
+              {i === content.correctIndex && ' ✓'}
+            </li>
+          ))}
+        </ol>
+      )}
+      {content.type === 'truefalse' && <p className="font-semibold">{content.correctBool ? 'Pravda' : 'Nepravda'}</p>}
+      {content.explanation && (
+        <div className="text-muted">
+          <Markdown>{content.explanation}</Markdown>
+        </div>
+      )}
+    </div>
+  );
+}

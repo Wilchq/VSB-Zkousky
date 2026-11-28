@@ -1,6 +1,11 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
-import { useThemeStore, type ThemeSetting } from '../store/theme';
+import { buttonClass, cardClass } from '../components/styles';
+import { db } from '../db/db';
+import { askDeleteSampleData } from '../components/actions';
+import type { ThemeSetting } from '../lib/model';
+import { useSettings, useSettingsStore } from '../store/settings';
 
 const THEME_OPTIONS: { value: ThemeSetting; label: string; icon: LucideIcon }[] = [
   { value: 'light', label: 'Světlý', icon: Sun },
@@ -9,14 +14,15 @@ const THEME_OPTIONS: { value: ThemeSetting; label: string; icon: LucideIcon }[] 
 ];
 
 export default function SettingsPage() {
-  const theme = useThemeStore((s) => s.theme);
-  const setTheme = useThemeStore((s) => s.setTheme);
+  const { theme } = useSettings();
+  const update = useSettingsStore((s) => s.update);
+  const hasSample = useLiveQuery(() => db.subjects.filter((s) => s.isSample).count().then((n) => n > 0), [], false);
 
   return (
     <>
       <PageHeader title="Nastavení" />
 
-      <section className="rounded-2xl border border-border bg-surface p-5">
+      <section className={`${cardClass} p-5`}>
         <fieldset>
           <legend className="mb-3 text-lg font-semibold">Motiv</legend>
           <div className="grid grid-cols-3 gap-2">
@@ -32,7 +38,7 @@ export default function SettingsPage() {
                   name="theme"
                   value={value}
                   checked={theme === value}
-                  onChange={() => setTheme(value)}
+                  onChange={() => void update({ theme: value })}
                   className="sr-only"
                 />
                 <Icon aria-hidden="true" size={22} />
@@ -42,6 +48,16 @@ export default function SettingsPage() {
           </div>
         </fieldset>
       </section>
+
+      {hasSample && (
+        <section className={`${cardClass} mt-4 p-5`}>
+          <h2 className="text-lg font-semibold">Ukázková data</h2>
+          <p className="mt-1 text-muted">Smaže jen ukázkový předmět, tvoje data zůstanou.</p>
+          <button type="button" className={buttonClass('secondary', 'md', 'mt-3')} onClick={() => void askDeleteSampleData()}>
+            Smazat ukázková data
+          </button>
+        </section>
+      )}
 
       <p className="mt-8 text-center text-sm text-muted">Verze aplikace {__APP_VERSION__}</p>
     </>

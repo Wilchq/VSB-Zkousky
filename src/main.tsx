@@ -2,11 +2,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { requestPersistentStorage } from './lib/storage';
-import { applyTheme, useThemeStore, watchSystemTheme } from './store/theme';
+import { useSettingsStore } from './store/settings';
+import { applyTheme, watchSystemTheme } from './store/theme';
 import './index.css';
 
-applyTheme(useThemeStore.getState().theme);
-watchSystemTheme();
+applyTheme(useSettingsStore.getState().settings.theme);
+watchSystemTheme(() => useSettingsStore.getState().settings.theme);
+void useSettingsStore.getState().load();
 void requestPersistentStorage();
 
 const root = document.getElementById('root');
