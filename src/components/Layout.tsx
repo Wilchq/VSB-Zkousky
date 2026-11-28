@@ -35,6 +35,22 @@ export function PageFallback() {
   );
 }
 
+/** Rozvržení bez navigace pro soustředěné učení (sezení, kvíz, test). */
+export function FocusLayout() {
+  return (
+    <div className="min-h-dvh">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-2xl px-4 pt-[max(0.75rem,env(safe-area-inset-top))] outline-none">
+        <Suspense fallback={<PageFallback />}>
+          <Outlet />
+        </Suspense>
+      </main>
+      <UpdateBanner />
+      <ToastHost />
+      <ConfirmHost />
+    </div>
+  );
+}
+
 export function Layout() {
   return (
     <div className="min-h-dvh lg:flex">

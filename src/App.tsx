@@ -1,9 +1,10 @@
 import { lazy } from 'react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
-import { Layout } from './components/Layout';
+import { FocusLayout, Layout } from './components/Layout';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const LearnPage = lazy(() => import('./pages/LearnPage'));
+const ReviewPage = lazy(() => import('./pages/ReviewPage'));
 const SubjectsPage = lazy(() => import('./pages/SubjectsPage'));
 const SubjectDetailPage = lazy(() => import('./pages/SubjectDetailPage'));
 const TopicPage = lazy(() => import('./pages/TopicPage'));
@@ -34,6 +35,9 @@ export function App() {
           <Route path="stats" element={<StatsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        <Route element={<FocusLayout />}>
+          <Route path="learn/review" element={<ReviewPage />} />
         </Route>
       </Routes>
     </HashRouter>

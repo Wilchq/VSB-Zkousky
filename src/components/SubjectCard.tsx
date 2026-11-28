@@ -12,9 +12,11 @@ interface SubjectCardProps {
   to: string;
   /** Doplňkový obsah vpravo dole (např. tlačítko „Učit se“). */
   footer?: React.ReactNode;
+  /** Počet karet k opakování dnes (opakování + nové). */
+  dueToday?: number;
 }
 
-export function SubjectCard({ overview, today, to, footer }: SubjectCardProps) {
+export function SubjectCard({ overview, today, to, footer, dueToday }: SubjectCardProps) {
   const { subject, breakdown, readiness } = overview;
   const examPassed = subject.examDate ? subject.examDate < today : false;
   return (
@@ -51,7 +53,16 @@ export function SubjectCard({ overview, today, to, footer }: SubjectCardProps) {
             </>
           )}
         </p>
-        {footer && <div className="relative z-10 mt-3 flex flex-wrap gap-2">{footer}</div>}
+        {(footer || dueToday !== undefined) && (
+          <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2">
+            {dueToday !== undefined && (
+              <p className={`text-sm font-semibold ${dueToday > 0 ? '' : 'text-muted'}`}>
+                {dueToday > 0 ? `K opakování dnes: ${dueToday}` : 'Na dnešek hotovo ✓'}
+              </p>
+            )}
+            {footer}
+          </div>
+        )}
       </div>
     </article>
   );

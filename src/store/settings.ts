@@ -9,13 +9,21 @@ import { applyTheme, readStoredTheme, storeTheme } from './theme';
 interface SettingsState {
   settings: Settings;
   loaded: boolean;
+  /** Splní se, až se nastavení poprvé načtou z databáze. */
+  loadedPromise: Promise<void>;
   load: () => Promise<void>;
   update: (patch: Partial<Omit<Settings, 'id'>>) => Promise<void>;
 }
 
+let resolveLoaded: () => void = () => {};
+const loadedPromise = new Promise<void>((resolve) => {
+  resolveLoaded = resolve;
+});
+
 export const useSettingsStore = create<SettingsState>((set) => ({
   settings: { ...DEFAULT_SETTINGS, theme: readStoredTheme() },
   loaded: false,
+  loadedPromise,
   load: async () => {
     const hasStored = (await db.settings.count()) > 0;
     // Při prvním spuštění převezmeme motiv z localStorage (mohl být zvolen dřív).
@@ -23,6 +31,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     storeTheme(settings.theme);
     applyTheme(settings.theme);
     set({ settings, loaded: true });
+    resolveLoaded();
   },
   update: async (patch) => {
     if (patch.theme) {

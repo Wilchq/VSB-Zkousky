@@ -141,3 +141,65 @@ body {
 
 /* Šířka textu poznámek max. ~70 znaků */
 .prose-width { max-width: 70ch; }
+
+/* Otočení kartičky (3D, ~350 ms); při prefers-reduced-motion jen prolnutí. */
+.flip {
+  perspective: 1400px;
+}
+.flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 350ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.flip-inner > .flip-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-inner > .flip-back {
+  transform: rotateY(180deg);
+}
+.flipped > .flip-inner {
+  transform: rotateY(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner,
+  .flipped > .flip-inner {
+    transform: none;
+  }
+  .flip-inner > .flip-back {
+    transform: none;
+  }
+  .flip-inner > .flip-face {
+    transition: opacity 200ms ease !important;
+  }
+  .flip:not(.flipped) .flip-back,
+  .flipped .flip-front {
+    opacity: 0;
+  }
+}
+
+/* Barvy hodnoticích tlačítek */
+:root {
+  --rate-again: #b42318;
+  --rate-hard: #9a5b00;
+  --rate-good: #1f7a3f;
+  --rate-easy: #1d4ed8;
+}
+.dark {
+  --rate-again: #ff8a80;
+  --rate-hard: #f3b75a;
+  --rate-good: #6fd393;
+  --rate-easy: #93c5fd;
+}
+@theme inline {
+  --color-rate-again: var(--rate-again);
+  --color-rate-hard: var(--rate-hard);
+  --color-rate-good: var(--rate-good);
+  --color-rate-easy: var(--rate-easy);
+}
+
+/* Akcent barvy předmětu v sezení učení */
+.subject-accent {
+  border-top: 4px solid var(--subject, var(--accent));
+}

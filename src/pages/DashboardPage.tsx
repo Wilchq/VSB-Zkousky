@@ -5,14 +5,18 @@ import { NoSubjects } from '../components/NoSubjects';
 import { SubjectCard } from '../components/SubjectCard';
 import { askDeleteSampleData } from '../components/actions';
 import { buttonClass } from '../components/styles';
-import { useSubjectOverviews } from '../db/hooks';
+import { Link } from 'react-router-dom';
+import { GraduationCap } from 'lucide-react';
+import { useDueSummary, useSubjectOverviews } from '../db/hooks';
+import { plural, WORDS } from '../lib/plural';
 import { useToday } from '../store/settings';
 
 export default function DashboardPage() {
   const overviews = useSubjectOverviews();
   const today = useToday();
+  const due = useDueSummary(today);
 
-  if (!overviews) return <PageFallback />;
+  if (!overviews || !due) return <PageFallback />;
 
   return (
     <>
@@ -22,9 +26,38 @@ export default function DashboardPage() {
         <NoSubjects />
       ) : (
         <div className="space-y-3">
-          {overviews.map((o) => (
-            <SubjectCard key={o.subject.id} overview={o} today={today} to={`/subjects/${o.subject.id}`} />
-          ))}
+          <Link
+            to="/learn/review"
+            className={buttonClass(due.total > 0 ? 'primary' : 'secondary', 'lg', 'mb-2 w-full flex-col !gap-0 py-3')}
+          >
+            <span className="flex items-center gap-2 text-lg">
+              <GraduationCap size={22} aria-hidden="true" />
+              Začít dnešní učení
+            </span>
+            <span className="text-sm font-medium opacity-90">
+              {due.total > 0 ? `${plural(due.total, WORDS.card)} k opakování` : 'Pro dnešek máš hotovo 🎉'}
+            </span>
+          </Link>
+          {overviews.map((o) => {
+            const d = due.bySubject.get(o.subject.id);
+            const count = d ? d.reviews + d.news : 0;
+            return (
+              <SubjectCard
+                key={o.subject.id}
+                overview={o}
+                today={today}
+                to={`/subjects/${o.subject.id}`}
+                dueToday={count}
+                footer={
+                  count > 0 && (
+                    <Link to={`/learn/review?subject=${o.subject.id}`} className={buttonClass('secondary', 'sm')}>
+                      Učit se
+                    </Link>
+                  )
+                }
+              />
+            );
+          })}
           {overviews.some((o) => o.subject.isSample) && (
             <div className="pt-2 text-center">
               <button type="button" className={buttonClass('ghost', 'sm', 'text-muted')} onClick={() => void askDeleteSampleData()}>

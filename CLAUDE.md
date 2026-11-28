@@ -72,6 +72,8 @@ public/         ikony, statické soubory
 - Přístupnost: viditelný focus, `aria-label` u ikonových tlačítek, vlastní modal místo `window.confirm`
   (`confirmDialog()` ze `store/dialog`, oznámení přes `toast()` ze `store/toast`).
 - Markdown vždy přes komponentu `<Markdown>` (líně načítá react-markdown + KaTeX).
+- Sezení učení (opakování, kvíz, test) běží ve `FocusLayout` bez navigace; stav se po každé odpovědi
+  ukládá do `ActiveRun`. Aktuální čas v obsluhách událostí přes `currentTime()` (`components/clock.ts`).
 - Barvy předmětů jen z palety (`src/lib/palette.ts`), nikdy libovolná barva.
 - Velikost balíčků řešit lazy loadingem, **nezvyšovat** `chunkSizeWarningLimit`.
 - Commity česky, konvenční prefix: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`.
