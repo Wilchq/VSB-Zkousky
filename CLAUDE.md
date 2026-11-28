@@ -6,6 +6,8 @@ Celé zadání: `docs/zadani.md` – při pochybnostech vždy platí zadání.
 - Repozitář: `Wilchq/VSB-Zkousky` → nasazení na `https://wilchq.github.io/VSB-Zkousky/`
 - `base` ve `vite.config.ts`: `/VSB-Zkousky/`
 - Hosting: GitHub Pages přes GitHub Actions (`.github/workflows/deploy.yml`), push do `main` = nasazení.
+  Pull requesty do `main` workflow jen kontroluje (bez nasazení).
+- Postup práce: vývoj ve větvi, po každém milníku pull request do `main`, který slučuje uživatel.
 - Žádný backend. Všechna data jsou v IndexedDB (Dexie) v prohlížeči uživatele.
 
 ## Technologie
@@ -13,7 +15,8 @@ Celé zadání: `docs/zadani.md` – při pochybnostech vždy platí zadání.
 Vite + React + TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`, dark mode přes třídu `.dark`
 na `<html>`), React Router (`HashRouter`), Zustand, Dexie, zod, react-markdown + remark-gfm +
 remark-math + rehype-katex (KaTeX načítat dynamicky), papaparse, vite-plugin-pwa,
-`@fontsource-variable/inter`, Vitest, ESLint.
+`@fontsource-variable/inter` (do `src/assets/fonts/` zkopírované jen latinské subsety kvůli
+velikosti offline cache), lucide-react (ikony), Vitest, ESLint.
 
 ## Příkazy
 
