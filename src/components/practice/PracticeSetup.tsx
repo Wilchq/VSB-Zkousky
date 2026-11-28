@@ -22,7 +22,17 @@ export function usePracticeSetup(withTypes: boolean) {
   const [subjectChoice, setSubjectChoice] = useState<string | null>(params.get('subject'));
   const subjectId = subjectChoice && subjects?.some((s) => s.id === subjectChoice) ? subjectChoice : (subjects?.[0]?.id ?? '');
   const topics = useTopics(subjectId || undefined);
-  const [excludedTopics, setExcludedTopics] = useState<Set<string>>(new Set());
+  const [excludedChoice, setExcludedChoice] = useState<Set<string>>(new Set());
+  // ?topic= z odkazu „Procvičit“ předvybere jediný okruh, dokud uživatel výběr nezmění.
+  const [onlyTopic, setOnlyTopic] = useState<string | null>(params.get('topic'));
+  const excludedTopics = useMemo(
+    () => (onlyTopic && topics?.some((t) => t.id === onlyTopic) ? new Set(topics.filter((t) => t.id !== onlyTopic).map((t) => t.id)) : excludedChoice),
+    [onlyTopic, topics, excludedChoice],
+  );
+  const setExcludedTopics = (next: Set<string>) => {
+    setOnlyTopic(null);
+    setExcludedChoice(next);
+  };
   const [types, setTypes] = useState<Set<CardType>>(new Set(ALL_TYPES));
 
   const topicIds = useMemo(() => (topics ?? []).filter((t) => !excludedTopics.has(t.id)).map((t) => t.id), [topics, excludedTopics]);

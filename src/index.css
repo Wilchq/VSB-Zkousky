@@ -219,3 +219,17 @@ body {
   --heat-3: #7180d4;
   --heat-4: #aab4f2;
 }
+
+/* Heatmapa v2 – 5 odstínů akcentu (0 = žádná aktivita) */
+:root {
+  --heat-1: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  --heat-2: color-mix(in srgb, var(--accent) 50%, var(--surface));
+  --heat-3: color-mix(in srgb, var(--accent) 74%, var(--surface));
+  --heat-4: var(--accent);
+}
+.dark {
+  --heat-1: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --heat-2: color-mix(in srgb, var(--accent) 52%, var(--surface));
+  --heat-3: color-mix(in srgb, var(--accent) 76%, var(--surface));
+  --heat-4: var(--accent);
+}

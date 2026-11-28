@@ -1,35 +1,124 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Flame, Trophy } from 'lucide-react';
-import { BarChart } from '../components/charts/BarChart';
+import { ArrowDown, ArrowUp, CalendarCheck, Clock, Flame, GraduationCap, Target } from 'lucide-react';
+import { AnswersChart } from '../components/charts/AnswersChart';
+import { ExamLineChart } from '../components/charts/ExamLineChart';
 import { Heatmap } from '../components/charts/Heatmap';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { PageHeader } from '../components/PageHeader';
-import { buttonClass, cardClass, inputClass, labelClass } from '../components/styles';
+import { buttonClass, cardClass, inputClass } from '../components/styles';
 import { db } from '../db/db';
-import { formatDateTime } from '../lib/format';
+import { cardStatus } from '../lib/cardStatus';
+import { formatDuration } from '../lib/duration';
+import { formatDateTime, formatDay } from '../lib/format';
 import { plural, WORDS } from '../lib/plural';
-import { buildHeatmap, computeStreaks, countByDay, lastDays, LOW_DATA_THRESHOLD, topicSuccess } from '../lib/stats';
-import { useToday } from '../store/settings';
+import {
+  buildHeatmap,
+  computeTiles,
+  correctWrongByDay,
+  countByDay,
+  examSeries,
+  LOW_DATA_THRESHOLD,
+  sortWeakestFirst,
+  topicRows,
+  type TopicRow,
+  type TopicSortKey,
+} from '../lib/stats';
+import { toStudyDay } from '../lib/studyDay';
+import { useSettings, useToday } from '../store/settings';
 
 const ALL = '__all__';
 
+function Tile({ icon: Icon, label, value, sub }: { icon: typeof Flame; label: string; value: string; sub?: string }) {
+  return (
+    <div className={`${cardClass} p-4`}>
+      <p className="flex items-center gap-1.5 text-sm text-muted">
+        <Icon size={16} aria-hidden="true" />
+        {label}
+      </p>
+      <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
+      {sub && <p className="text-xs text-muted">{sub}</p>}
+    </div>
+  );
+}
+
+const COLUMNS: { key: TopicSortKey; label: string; numeric?: boolean }[] = [
+  { key: 'subject', label: 'Předmět' },
+  { key: 'topic', label: 'Okruh' },
+  { key: 'answers', label: 'Odpovědi (30 d)', numeric: true },
+  { key: 'percent', label: 'Úspěšnost', numeric: true },
+  { key: 'learned', label: 'Naučeno', numeric: true },
+  { key: 'lastDay', label: 'Poslední učení' },
+];
+
 export default function StatsPage() {
   const today = useToday();
+  const { dayStartHour } = useSettings();
   const [filter, setFilter] = useState(ALL);
+  const [sort, setSort] = useState<{ key: TopicSortKey; dir: 'asc' | 'desc' } | null>(null);
+
   const data = useLiveQuery(async () => {
-    const [logs, subjects, topics, attempts] = await Promise.all([
+    const [logs, subjects, topics, attempts, cards, states, sessions] = await Promise.all([
       db.reviewLogs.toArray(),
       db.subjects.toArray(),
       db.topics.toArray(),
       db.examAttempts.toArray(),
+      db.cards.toArray(),
+      db.reviewStates.toArray(),
+      db.studySessions.toArray(),
     ]);
-    return { logs, subjects, topics, attempts };
+    subjects.sort((a, b) => a.name.localeCompare(b.name, 'cs'));
+    return {
+      logs,
+      subjects,
+      topics: [...topics].sort((a, b) => a.order - b.order),
+      attempts,
+      cards: cards.map((c) => ({ id: c.id, topicId: c.topicId })),
+      states: new Map(states.map((s) => [s.cardId, s])),
+      sessions,
+    };
   });
 
-  if (!data) return <PageFallback />;
+  const view = useMemo(() => {
+    if (!data) return null;
+    const subjectFilter = filter !== ALL && data.subjects.some((s) => s.id === filter) ? filter : ALL;
+    const inFilter = (subjectId: string) => subjectFilter === ALL || subjectId === subjectFilter;
+    const topics = data.topics.filter((t) => inFilter(t.subjectId));
+    const topicIds = new Set(topics.map((t) => t.id));
+    const logs = data.logs.filter((l) => inFilter(l.subjectId));
+    const cards = data.cards.filter((c) => topicIds.has(c.topicId));
+    const byTopic = new Map<string, { total: number; learned: number }>();
+    let learned = 0;
+    for (const c of cards) {
+      const t = byTopic.get(c.topicId) ?? { total: 0, learned: 0 };
+      t.total++;
+      if (cardStatus(data.states.get(c.id)) === 'learned') {
+        t.learned++;
+        learned++;
+      }
+      byTopic.set(c.topicId, t);
+    }
+    const sessions = data.sessions
+      .filter((s) => subjectFilter === ALL || s.subjectId === subjectFilter)
+      .map((s) => ({ ...s, studyDay: toStudyDay(s.startedAt, dayStartHour) }));
+    const attempts = data.attempts.filter((a) => inFilter(a.subjectId));
+    return {
+      subjectFilter,
+      tiles: computeTiles({ logs, cardIds: cards.map((c) => c.id), learned, sessions, today }),
+      heat: buildHeatmap(countByDay(logs), today, 53),
+      answers: correctWrongByDay(logs, today, 30),
+      rows: topicRows(topics, logs, byTopic, today),
+      attempts,
+      series: [...examSeries(attempts)].map(([subjectId, points]) => {
+        const s = data.subjects.find((x) => x.id === subjectId);
+        return { subjectId, name: s?.name ?? '—', color: s?.color ?? 'indigo', points };
+      }),
+    };
+  }, [data, filter, today, dayStartHour]);
+
+  if (!data || !view) return <PageFallback />;
   if (data.logs.length === 0) {
     return (
       <>
@@ -43,143 +132,117 @@ export default function StatsPage() {
     );
   }
 
-  const subjectFilter = filter !== ALL && data.subjects.some((s) => s.id === filter) ? filter : ALL;
-  const logs = subjectFilter === ALL ? data.logs : data.logs.filter((l) => l.subjectId === subjectFilter);
-  const topicById = new Map(data.topics.map((t) => [t.id, t]));
-  const subjectById = new Map(data.subjects.map((s) => [s.id, s]));
-
-  const allCounts = countByDay(logs);
-  const streak = computeStreaks(allCounts.keys(), today);
-  const heat = buildHeatmap(allCounts, today, 26);
-  const reviewed = lastDays(
-    countByDay(logs, (l) => l.mode === 'srs'),
-    today,
-    30,
-  );
-  const topics = topicSuccess(logs, today, 30);
-  const attempts = data.attempts
-    .filter((a) => subjectFilter === ALL || a.subjectId === subjectFilter)
-    .sort((a, b) => b.finishedAt - a.finishedAt);
+  const subjectName = new Map(data.subjects.map((s) => [s.id, s.name]));
+  const topicName = new Map(data.topics.map((t) => [t.id, t.name]));
+  const sortedRows = sortRows(view.rows, sort, subjectName, topicName);
+  const t = view.tiles;
 
   return (
     <>
-      <PageHeader title="Statistiky" />
+      <PageHeader
+        title="Statistiky"
+        actions={
+          <div className="w-full sm:w-64">
+            <label htmlFor="stats-filter" className="sr-only">
+              Předmět
+            </label>
+            <select id="stats-filter" className={inputClass} value={view.subjectFilter} onChange={(e) => setFilter(e.target.value)}>
+              <option value={ALL}>Všechny předměty</option>
+              {data.subjects.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
-      <div className="mb-4">
-        <label htmlFor="stats-filter" className={labelClass}>
-          Zobrazit
-        </label>
-        <select id="stats-filter" className={`${inputClass} sm:max-w-xs`} value={subjectFilter} onChange={(e) => setFilter(e.target.value)}>
-          <option value={ALL}>Všechny předměty</option>
-          {data.subjects.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className={`${cardClass} p-4`}>
-          <p className="flex items-center gap-1.5 text-sm text-muted">
-            <Flame size={16} aria-hidden="true" />
-            Aktuální série
-          </p>
-          <p className="mt-1 text-2xl font-bold">{plural(streak.current, WORDS.day)}</p>
-        </div>
-        <div className={`${cardClass} p-4`}>
-          <p className="flex items-center gap-1.5 text-sm text-muted">
-            <Trophy size={16} aria-hidden="true" />
-            Nejdelší série
-          </p>
-          <p className="mt-1 text-2xl font-bold">{plural(streak.longest, WORDS.day)}</p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <Tile icon={CalendarCheck} label="Dnes zopakováno" value={String(t.reviewedToday)} sub={plural(t.reviewedToday, WORDS.card)} />
+        <Tile icon={Target} label="Úspěšnost (30 dní)" value={t.success30 === null ? '—' : `${t.success30} %`} sub={plural(t.answers30, WORDS.answer)} />
+        <Tile icon={Flame} label="Série dní" value={`${t.streak.current} / ${t.streak.longest}`} sub="aktuální / nejdelší" />
+        <Tile icon={GraduationCap} label="Naučené karty" value={`${t.learnedPercent} %`} sub={`${t.learned} z ${plural(t.totalCards, WORDS.card)}`} />
+        <Tile icon={Clock} label="Čas učení (30 dní)" value={t.studyMs30 ? formatDuration(t.studyMs30) : '—'} />
       </div>
 
       <section className={`${cardClass} mt-4 p-4`} aria-labelledby="heat-title">
         <h2 id="heat-title" className="mb-3 font-bold">
-          Dny učení (posledních 6 měsíců)
+          Dny učení (posledních 12 měsíců)
         </h2>
-        <Heatmap weeks={heat} />
+        <Heatmap weeks={view.heat} />
       </section>
 
-      <section className={`${cardClass} mt-4 p-4`} aria-labelledby="bar-title">
-        <h2 id="bar-title" className="mb-3 font-bold">
-          Zopakované karty (posledních 30 dní)
+      <section className={`${cardClass} mt-4 p-4`} aria-labelledby="answers-title">
+        <h2 id="answers-title" className="mb-3 font-bold">
+          Odpovědi za posledních 30 dní
         </h2>
-        <BarChart data={reviewed} label="Zopakované karty za posledních 30 dní" />
+        <AnswersChart data={view.answers} />
       </section>
 
       <section className={`${cardClass} mt-4 p-4`} aria-labelledby="topics-title">
         <h2 id="topics-title" className="font-bold">
-          Úspěšnost po okruzích (30 dní)
+          Úspěšnost po okruzích
         </h2>
-        <p className="mb-3 text-sm text-muted">Ze všech režimů, od nejslabšího. Okruhy s méně než {LOW_DATA_THRESHOLD} odpověďmi mají málo dat.</p>
-        {topics.length === 0 ? (
-          <p className="text-muted">Za posledních 30 dní žádné odpovědi.</p>
+        <p className="mb-3 text-sm text-muted">
+          Za posledních 30 dní ze všech režimů. Výchozí řazení je od nejslabšího okruhu; okruhy s méně než {LOW_DATA_THRESHOLD} odpověďmi mají málo dat. Klepnutím na záhlaví
+          přeřadíš.
+        </p>
+        {sortedRows.length === 0 ? (
+          <p className="text-muted">Zatím žádné okruhy.</p>
         ) : (
-          <ul className="space-y-3">
-            {topics.map((t) => {
-              const topic = topicById.get(t.topicId);
-              const subject = topic ? subjectById.get(topic.subjectId) : undefined;
-              return (
-                <li key={t.topicId}>
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 truncate">
-                      <span className="font-medium">{topic?.name ?? 'Smazaný okruh'}</span>
-                      {subjectFilter === ALL && subject && <span className="text-muted"> · {subject.name}</span>}
-                    </span>
-                    <span className="shrink-0 tabular-nums">
-                      {t.lowData ? <span className="mr-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">málo dat</span> : null}
-                      <strong>{t.percent} %</strong> <span className="text-muted">({t.correct}/{t.total})</span>
-                    </span>
-                  </div>
-                  <div
-                    className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2"
-                    role="progressbar"
-                    aria-label={`Úspěšnost ${topic?.name ?? ''}`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={t.percent}
-                  >
-                    <div
-                      className={`h-full rounded-full ${t.lowData ? 'bg-muted/50' : t.percent < 60 ? 'bg-danger' : t.percent < 80 ? 'bg-warning' : 'bg-success'}`}
-                      style={{ width: `${t.percent}%` }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section className={`${cardClass} mt-4 p-4`} aria-labelledby="exams-title">
-        <h2 id="exams-title" className="mb-3 font-bold">
-          Historie zkušebních testů
-        </h2>
-        {attempts.length === 0 ? (
-          <p className="text-muted">Zatím žádný zkušební test.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[44rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th scope="col" className="py-2 pr-3 font-semibold">Datum</th>
-                  {subjectFilter === ALL && <th scope="col" className="py-2 pr-3 font-semibold">Předmět</th>}
-                  <th scope="col" className="py-2 pr-3 text-right font-semibold">Výsledek</th>
-                  <th scope="col" className="py-2 text-right font-semibold">Známka</th>
+                  {COLUMNS.map((c) => {
+                    const active = sort?.key === c.key;
+                    return (
+                      <th
+                        key={c.key}
+                        scope="col"
+                        aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className={`py-2 pr-3 font-semibold ${c.numeric ? 'text-right' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded hover:text-accent"
+                          onClick={() => setSort(active ? (sort.dir === 'asc' ? { key: c.key, dir: 'desc' } : null) : { key: c.key, dir: c.numeric ? 'desc' : 'asc' })}
+                        >
+                          {c.label}
+                          {active && (sort.dir === 'asc' ? <ArrowUp size={14} aria-hidden="true" /> : <ArrowDown size={14} aria-hidden="true" />)}
+                        </button>
+                      </th>
+                    );
+                  })}
+                  <th scope="col" className="py-2">
+                    <span className="sr-only">Akce</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {attempts.map((a) => (
-                  <tr key={a.id} className="border-b border-border last:border-0">
-                    <td className="py-2 pr-3 whitespace-nowrap">{formatDateTime(a.finishedAt)}</td>
-                    {subjectFilter === ALL && <td className="py-2 pr-3">{subjectById.get(a.subjectId)?.name ?? '—'}</td>}
-                    <td className="py-2 pr-3 text-right tabular-nums">
-                      {a.percent} % ({a.correctCount}/{a.questionCount})
+                {sortedRows.map((r) => (
+                  <tr key={r.topicId} className="border-b border-border last:border-0 hover:bg-surface-2/50">
+                    <td className="py-2 pr-3">{subjectName.get(r.subjectId)}</td>
+                    <td className="py-2 pr-3 font-medium">
+                      <Link to={`/subjects/${r.subjectId}/topics/${r.topicId}`} className="hover:underline">
+                        {topicName.get(r.topicId)}
+                      </Link>
                     </td>
-                    <td className="py-2 text-right text-base font-bold">{a.grade}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums">{r.answers}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums">
+                      {r.lowData && <span className="mr-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">málo dat</span>}
+                      <span className={r.lowData ? 'text-muted' : r.percent !== null && r.percent < 60 ? 'font-semibold text-danger' : 'font-semibold'}>
+                        {r.percent === null ? '—' : `${r.percent} %`}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-3 text-right tabular-nums">{r.learnedPercent} %</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{r.lastDay ? formatDay(r.lastDay) : '—'}</td>
+                    <td className="py-2 text-right">
+                      <Link to={`/learn/quiz?subject=${r.subjectId}&topic=${r.topicId}`} className={buttonClass('secondary', 'sm')}>
+                        Procvičit
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -187,6 +250,71 @@ export default function StatsPage() {
           </div>
         )}
       </section>
+
+      <section className={`${cardClass} mt-4 p-4`} aria-labelledby="exams-title">
+        <h2 id="exams-title" className="mb-3 font-bold">
+          Zkušební testy
+        </h2>
+        {view.attempts.length === 0 ? (
+          <p className="text-muted">Zatím žádný zkušební test.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <ExamLineChart series={view.series} />
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Poslední pokusy</h3>
+              <ul className="divide-y divide-border text-sm">
+                {[...view.attempts]
+                  .sort((a, b) => b.finishedAt - a.finishedAt)
+                  .slice(0, 8)
+                  .map((a) => (
+                    <li key={a.id} className="flex items-center justify-between gap-3 py-2">
+                      <span className="min-w-0">
+                        <Link to={`/subjects/${a.subjectId}`} className="block truncate font-medium hover:underline">
+                          {subjectName.get(a.subjectId) ?? '—'}
+                        </Link>
+                        <span className="text-xs text-muted">{formatDateTime(a.finishedAt)}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {a.percent} % · <strong>{a.grade}</strong>
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </section>
     </>
   );
+}
+
+function sortRows(
+  rows: readonly TopicRow[],
+  sort: { key: TopicSortKey; dir: 'asc' | 'desc' } | null,
+  subjectName: ReadonlyMap<string, string>,
+  topicName: ReadonlyMap<string, string>,
+): TopicRow[] {
+  if (!sort) return sortWeakestFirst(rows);
+  const value = (r: TopicRow): string | number => {
+    switch (sort.key) {
+      case 'subject':
+        return subjectName.get(r.subjectId) ?? '';
+      case 'topic':
+        return topicName.get(r.topicId) ?? '';
+      case 'answers':
+        return r.answers;
+      case 'percent':
+        return r.percent ?? -1;
+      case 'learned':
+        return r.learnedPercent;
+      case 'lastDay':
+        return r.lastDay ?? '';
+    }
+  };
+  const dir = sort.dir === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const va = value(a);
+    const vb = value(b);
+    return dir * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'cs'));
+  });
 }
