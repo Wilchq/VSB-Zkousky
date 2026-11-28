@@ -2,6 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
 import type { Card, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { SrsRunState } from '../lib/srsSession';
+import { useSettingsStore } from '../store/settings';
+import { loadDueSummary, loadSrsRun, type DueSummary } from './repo/review';
 
 /** Reaktivní dotazy do databáze (přepočítají se při každé změně dat). */
 
@@ -83,4 +86,22 @@ export function useCard(id: string | undefined): Card | null | undefined {
 
 export function useNote(id: string | undefined): Note | null | undefined {
   return useLiveQuery(async () => (id ? ((await db.notes.get(id)) ?? null) : null), [id]);
+}
+
+/** Počty karet k opakování dnes (celkem a po předmětech). */
+export function useDueSummary(today: string): DueSummary | undefined {
+  const newCardsPerDay = useSettingsStore((s) => s.settings.newCardsPerDay);
+  const maxReviewsPerDay = useSettingsStore((s) => s.settings.maxReviewsPerDay);
+  return useLiveQuery(
+    () => loadDueSummary(db, { ...useSettingsStore.getState().settings, newCardsPerDay, maxReviewsPerDay }, today),
+    [today, newCardsPerDay, maxReviewsPerDay],
+  );
+}
+
+/** Rozpracované sezení opakování (jen z dnešního dne). */
+export function useActiveSrsRun(today: string): SrsRunState | null | undefined {
+  return useLiveQuery(async () => {
+    const run = await loadSrsRun(db);
+    return run && run.studyDay === today && run.position < run.queue.length ? run : null;
+  }, [today]);
 }
