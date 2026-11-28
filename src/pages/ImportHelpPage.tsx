@@ -1,28 +1,37 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Copy, Upload } from 'lucide-react';
+import { AlertTriangle, Copy, FileArchive, FileText, Upload } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { copyToClipboard } from '../components/browser';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
-import { AI_PROMPT } from '../lib/import/prompt';
+import { PACKAGE_PROMPT, TEXT_PROMPT } from '../lib/import/prompt';
 import { SAMPLE_IMPORT_JSON } from '../lib/import/sampleJson';
 import { toast } from '../store/toast';
 
 const RULES: [string, string, string][] = [
-  ['verze', 'kořen', 'povinné, číslo 1'],
+  ['verze', 'kořen', 'povinné, 1 nebo 2; pole pro obrázky a „zdroj“ jen ve verzi 2'],
   ['predmet', 'kořen', 'povinné, neprázdný text'],
   ['okruhy', 'kořen', 'povinné, aspoň 1 okruh'],
   ['nazev', 'okruh', 'povinné'],
+  ['obrazky', 'okruh', 'volitelné; galerie okruhu – [{ soubor, popis, zdroj? }]'],
+  ['soubor', 'položka galerie', 'povinné; obrazky/<název>.<webp|png|jpg|jpeg|svg>, název jen [a-z0-9_-]; v okruhu unikátní'],
+  ['popis', 'položka galerie', 'povinné, neprázdné – co je na obrázku (popisek i alternativní text)'],
   ['poznamky, karty', 'okruh', 'volitelné (výchozí prázdné)'],
   ['nadpis, obsah', 'poznámka', 'povinné; obsah je Markdown'],
+  ['zdroj', 'galerie, poznámka, karta', 'volitelné; odkud informace je, např. „Přednáška 3, str. 12“'],
   ['id', 'poznámka, karta', 'v importu volitelné, v content/ povinné; [a-z0-9-]+, unikátní'],
   ['typ', 'karta', 'flashcard | mcq | truefalse | open'],
   ['otazka', 'karta', 'povinné u všech typů'],
   ['odpoved', 'karta', 'povinné u flashcard a open'],
   ['moznosti', 'karta', 'povinné u mcq, 2–6 neprázdných a unikátních položek'],
   ['spravna', 'karta', 'mcq: celé číslo od 0 (index v moznosti); truefalse: true / false'],
+  ['obrazek', 'karta', 'volitelné; cesta k obrázku zobrazenému u otázky'],
+  ['obrazekPopis', 'karta', 'volitelné; alternativní text obrázku karty – nesmí prozradit odpověď'],
   ['vysvetleni, stitky', 'karta', 'volitelné u všech typů'],
 ];
+
+type PromptTab = 'package' | 'text';
 
 async function copy(text: string, what: string) {
   const ok = await copyToClipboard(text);
@@ -30,44 +39,97 @@ async function copy(text: string, what: string) {
 }
 
 export default function ImportHelpPage() {
+  const [tab, setTab] = useState<PromptTab>('package');
+  const prompt = tab === 'package' ? PACKAGE_PROMPT : TEXT_PROMPT;
+
   return (
     <div className="mx-auto max-w-4xl">
       <BackLink to="/import" label="Import" />
-      <PageHeader title="Nápověda k importu" description="Jak dostat studijní materiály do aplikace." />
+      <PageHeader title="Nápověda k importu" description="Jak dostat studijní materiály (i s obrázky) do aplikace." />
+
+      <ol className="mb-6 grid gap-3 sm:grid-cols-3">
+        {[
+          ['1', 'Pošli materiály Claudovi', 'PDF přednášek, prezentace, fotky poznámek nebo text – spolu s promptem níže.'],
+          ['2', 'Stáhni ZIP', 'Claude vytvoří studijní balíček (poznámky, karty a obrázky) v jednom souboru .zip.'],
+          ['3', 'Přetáhni ho sem', 'Pusť soubor kamkoli do okna aplikace, zkontroluj náhled a potvrď Importovat.'],
+        ].map(([n, title, text]) => (
+          <li key={n} className={`${cardClass} p-4`}>
+            <span className="grid size-8 place-items-center rounded-full bg-accent font-bold text-accent-contrast">{n}</span>
+            <p className="mt-2 font-semibold">{title}</p>
+            <p className="text-sm text-muted">{text}</p>
+          </li>
+        ))}
+      </ol>
 
       <div className="space-y-6">
         <section className={`${cardClass} p-5`}>
-          <h2 className="text-lg font-bold">1. Cesta: Claude v chatu → vložit JSON</h2>
-          <ol className="mt-2 list-decimal space-y-1 pl-5">
-            <li>Zkopíruj prompt pro AI a vlož ho do chatu s Claudem.</li>
-            <li>Na místo „[NÁZEV PŘEDMĚTU]“ napiš předmět a na konec vlož své poznámky.</li>
-            <li>Odpověď (JSON) zkopíruj, otevři Import a vlož ji. Aplikace sama odstraní text okolo i obalení ```json.</li>
-            <li>Zkontroluj náhled a potvrď. Opakovaný import nevytvoří duplikáty – existující karty se jen aktualizují a postup učení zůstane.</li>
-          </ol>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className={buttonClass('primary')} onClick={() => void copy(AI_PROMPT, 'Prompt')}>
+          <h2 className="text-lg font-bold">Prompt pro Clauda</h2>
+          <div role="tablist" aria-label="Typ promptu" className="mt-3 flex gap-1 rounded-xl bg-surface-2 p-1">
+            {(
+              [
+                ['package', 'Balíček s obrázky (doporučeno)', FileArchive],
+                ['text', 'Jen text (JSON)', FileText],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={`flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold ${tab === id ? 'bg-surface shadow-sm' : 'text-muted hover:text-text'}`}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-muted">
+            {tab === 'package'
+              ? 'Claude zpracuje přiložené materiály do souboru .zip s poznámkami, kartami a obrázky. Na místo „[NÁZEV PŘEDMĚTU]“ napiš název předmětu.'
+              : 'Když Claude nemůže vytvářet soubory: odpoví jen JSON bez obrázků, který vložíš na stránce Import (Ctrl+V). Na místo „[NÁZEV PŘEDMĚTU]“ napiš předmět a na konec vlož poznámky.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={buttonClass('primary')} onClick={() => void copy(prompt, 'Prompt')}>
               <Copy size={18} aria-hidden="true" />
-              Zkopírovat prompt pro AI
-            </button>
-            <button type="button" className={buttonClass('secondary')} onClick={() => void copy(SAMPLE_IMPORT_JSON, 'Ukázkový JSON')}>
-              <Copy size={18} aria-hidden="true" />
-              Zkopírovat ukázkový JSON
+              Zkopírovat
             </button>
             <Link to="/import" className={buttonClass('secondary')}>
               <Upload size={18} aria-hidden="true" />
               Otevřít Import
             </Link>
           </div>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-medium text-accent">Zobrazit celý prompt</summary>
+            <pre className="mt-2 max-h-96 overflow-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed whitespace-pre-wrap">{prompt}</pre>
+          </details>
         </section>
 
         <section className={`${cardClass} p-5`}>
-          <h2 className="text-lg font-bold">2. Cesta: Claude Code → složka content/</h2>
-          <p className="mt-2">
-            V repozitáři požádej Claude Code, ať tvoje poznámky převede do souboru <code>content/nazev-predmetu.json</code>. Postup je popsaný v
-            souboru <code>CLAUDE.md</code>: každá karta a poznámka má povinné <code>id</code> (např. <code>bio-bunka-1</code>), které se nikdy
-            nemění, a před pushem se spustí <code>npm run validate:content</code>. Po nasazení aplikace při startu obsah sama sloučí.
-          </p>
-          <p className="mt-2 text-sm text-muted">Pozor: na bezplatném GitHub účtu je repozitář veřejný, obsah content/ uvidí kdokoli.</p>
+          <h2 className="text-lg font-bold">Tipy</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Velké materiály zpracovávej po přednáškách – vznikne víc menších balíčků.</li>
+            <li>U všech balíčků jednoho předmětu drž stejný název předmětu – skončí v jednom předmětu a okruhy se sloučí.</li>
+            <li>Opakovaný import stejného nebo opraveného balíčku nevytvoří duplikáty a zachová postup učení.</li>
+            <li>Po importu namátkou zkontroluj fakta – i AI se může splést.</li>
+          </ul>
+        </section>
+
+        <section className={`${cardClass} p-5`}>
+          <h2 className="text-lg font-bold">Tři cesty, jak přidávat materiály</h2>
+          <ul className="mt-2 space-y-2">
+            <li>
+              <strong>A – Claude v chatu:</strong> prompt výše → ZIP → přetáhnout do aplikace. Běžné použití.
+            </li>
+            <li>
+              <strong>B – Claude Code lokálně:</strong> materiály do složky <code>materialy/</code> (mimo git), Claude Code připraví balíček v{' '}
+              <code>balicky/</code>, zkontroluje ho <code>npm run balicek:check</code> a zabalí <code>npm run balicek:pack</code>. Vhodné pro hodně materiálů najednou.
+            </li>
+            <li>
+              <strong>C – Claude Code do <code>content/</code>:</strong> obsah přímo v repozitáři. Repozitář je <strong>veřejný</strong> – texty a obrázky
+              převzaté z přednášek tam nepatří (autorská práva), jen vlastní texty. Pro ostatní použij cestu A nebo B.
+            </li>
+          </ul>
         </section>
 
         <section role="note" className="rounded-2xl border-2 border-warning bg-warning/10 p-5">
@@ -80,15 +142,18 @@ export default function ImportHelpPage() {
             řádek se píše jako <code>\n</code>.
           </p>
           <p className="mt-2 text-sm">
-            Aplikace většinu nezdvojených lomítek opraví sama a upozorní tě. Výjimkou jsou příkazy začínající na <code>\n</code> (např.{' '}
-            <code>\neq</code>, <code>\nabla</code>) – ty se změní na nový řádek, proto je zkontroluj v náhledu.
+            Aplikace většinu nezdvojených lomítek opraví sama a upozorní tě. Výjimkou jsou příkazy začínající na <code>\n</code> (např. <code>\neq</code>,{' '}
+            <code>\nabla</code>) – ty se změní na nový řádek, proto je zkontroluj v náhledu.
           </p>
         </section>
 
         <section className={`${cardClass} p-5`}>
-          <h2 className="text-lg font-bold">Formát (verze 1)</h2>
+          <h2 className="text-lg font-bold">Formát (verze 1 a 2)</h2>
+          <p className="mt-1 text-sm text-muted">
+            Balíček = ZIP s <code>balicek.json</code> v kořeni a složkou <code>obrazky/</code>. Verze 1 (jen texty) se dál přijímá beze změny.
+          </p>
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
+            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border">
                   <th scope="col" className="py-2 pr-3 font-semibold">Pole</th>
@@ -98,7 +163,7 @@ export default function ImportHelpPage() {
               </thead>
               <tbody>
                 {RULES.map(([field, where, rule]) => (
-                  <tr key={field} className="border-b border-border last:border-0">
+                  <tr key={field + where} className="border-b border-border last:border-0">
                     <td className="py-2 pr-3 font-mono">{field}</td>
                     <td className="py-2 pr-3">{where}</td>
                     <td className="py-2">{rule}</td>
@@ -109,16 +174,24 @@ export default function ImportHelpPage() {
           </div>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
             <li>
-              Markdown a vzorce KaTeX (<code>$…$</code> v řádku, <code>$$…$$</code> jako blok) fungují ve všech textových polích.
+              Markdown a vzorce KaTeX (<code>$…$</code> v řádku, <code>$$…$$</code> jako blok) fungují ve všech textových polích. Obrázek v Markdownu:{' '}
+              <code>![popis](obrazky/soubor.webp)</code>.
             </li>
-            <li>Předmět a okruh se párují podle názvu (velikost písmen a mezery nevadí, diakritika ano).</li>
-            <li>Karta se páruje podle id, jinak podle textu otázky v okruhu. Import nikdy nic nemaže.</li>
+            <li>Každý odkazovaný obrázek musí v balíčku existovat. Soubor, na který nic neodkazuje, se neimportuje.</li>
+            <li>Limity: balíček do 200 MB, nejvýš 500 obrázků, jeden obrázek do 10 MB. Velké obrázky se samy převedou na WebP.</li>
+            <li>Předmět a okruh se párují podle názvu, karta podle id nebo otázky, obrázek v galerii podle cesty. Import nikdy nic nemaže.</li>
             <li>CSV: „otázka;odpověď;vysvětlení“, oddělovač středník, čárka nebo tabulátor; všechny řádky jsou kartičky.</li>
           </ul>
         </section>
 
         <section className={`${cardClass} p-5`}>
-          <h2 className="text-lg font-bold">Ukázkový JSON</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Ukázka balicek.json (verze 2)</h2>
+            <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => void copy(SAMPLE_IMPORT_JSON, 'Ukázkový JSON')}>
+              <Copy size={16} aria-hidden="true" />
+              Zkopírovat ukázkový JSON
+            </button>
+          </div>
           <pre className="mt-3 max-h-96 overflow-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed">
             <code>{SAMPLE_IMPORT_JSON}</code>
           </pre>

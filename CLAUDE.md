@@ -4,7 +4,7 @@ Webová aplikace na učení ke zkouškám (spaced repetition, kvízy, zkušební
 
 - **Zadání:** `docs/zadani.md` (v1) a `docs/zadani-v2.md` (v2 – verze pro počítač, studijní balíčky,
   obrázky, záloha ZIP, dokončení MVP). **Když si odporují, platí v2.** Co v2 nemění, platí podle v1.
-- Postup tvorby studijních balíčků (prompt, formát, skripty): `docs/balicek.md` (od milníku C).
+- Postup tvorby studijních balíčků (prompt, formát, skripty, cesty A/B/C): **`docs/balicek.md`**.
 - Aplikace je **primárně pro počítač** (1280–1920 px, Chrome/Edge/Firefox); mobil musí zůstat použitelný.
 
 - Repozitář: `Wilchq/VSB-Zkousky` → nasazení na `https://wilchq.github.io/VSB-Zkousky/`
@@ -70,7 +70,11 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
 - Import: nejdřív čistá funkce vytvoří **plán sloučení** (`lib/import/merge.ts`), ten se zobrazí v náhledu
   a teprve pak se zapíše do DB v jedné transakci (`db/repo/import.ts`). Import nikdy nic nemaže.
   Zod schéma importu je jedno (`lib/import/schema.ts`) – používá ho import, hromadné přidání,
-  `validate:content` i synchronizace `content/` (`db/repo/contentSync.ts`).
+  `validate:content` i synchronizace `content/` (`db/repo/contentSync.ts`). Balíček (ZIP / složka)
+  čte `lib/import/package.ts` (`readPackage` – stejně v aplikaci, `validate:content` i `balicek:check`),
+  obrázky připraví `db/repo/packageImport.ts`, plán sloučení přepíše cesty na `obrazek:<id>` před porovnáním.
+- Prompty pro AI jsou v `lib/import/prompt.ts` (balíček s obrázky + jen text); ukázka v `sampleJson.ts`,
+  textová ukázka se z ní odvozuje kódem.
 - Hlavní balíček hlídej: zod, papaparse, fflate, ukázková data a KaTeX se načítají líně (dynamický import).
 - Rozvržení: přehledové stránky až `max-w-6xl` s mřížkou, text poznámek max ~72 znaků, sezení učení
   vycentrované s kartou ~760–860 px. Ikonová tlačítka mají `title` i `aria-label`, klikatelné prvky stav při najetí.

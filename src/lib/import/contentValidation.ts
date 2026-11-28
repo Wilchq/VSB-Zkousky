@@ -1,11 +1,10 @@
 import type { ImportFile } from './format';
 import { parseImportText } from './parse';
+import { readPackage } from './package';
 import { normalizeName } from '../normalize';
 
-export interface ContentFileInput {
-  name: string;
-  text: string;
-}
+/** Samostatný JSON (`text`), nebo balíček jako složka (`files` – balicek.json + obrazky/). */
+export type ContentFileInput = { name: string; text: string } | { name: string; files: ReadonlyMap<string, Uint8Array> };
 
 export interface ContentFileReport {
   name: string;
@@ -20,6 +19,10 @@ export interface ContentFileReport {
  */
 export function validateContentFiles(files: readonly ContentFileInput[]): ContentFileReport[] {
   const reports: ContentFileReport[] = files.map((f) => {
+    if ('files' in f) {
+      const r = readPackage(f.files, { requireIds: true });
+      return { name: f.name, errors: [...r.errors], warnings: [...r.warnings], file: r.file };
+    }
     const r = parseImportText(f.text, { requireIds: true });
     return { name: f.name, errors: [...r.errors], warnings: [...r.warnings], file: r.data };
   });

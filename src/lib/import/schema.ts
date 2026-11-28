@@ -1,13 +1,16 @@
 import { z } from 'zod';
-import type { ImportCard, ImportFile, ImportNote, ImportTopic } from './format';
+import type { ImportCard, ImportFile, ImportImage, ImportNote, ImportTopic } from './format';
 
 /**
- * Sdílené zod schéma importního formátu (verze 1).
+ * Sdílené zod schéma importního formátu (verze 1 a 2).
  * Používá ho import v aplikaci, validace `content/` (scripts/validate-content.ts) i převod do modelu.
  */
 
 export const CARD_TYPES = ['flashcard', 'mcq', 'truefalse', 'open'] as const;
 export const ID_PATTERN = /^[a-z0-9-]+$/;
+/** Cesta k obrázku v balíčku: obrazky/<název>.<webp|png|jpg|jpeg|svg>, název jen [a-z0-9_-]. */
+export const IMAGE_PATH_PATTERN = /^obrazky\/[a-z0-9_-]+\.(webp|png|jpg|jpeg|svg)$/;
+const IMAGE_PATH_HINT = 'musí mít tvar obrazky/<název>.<webp|png|jpg|jpeg|svg> (název jen malá písmena bez diakritiky, číslice, - a _)';
 
 const idSchema = z.string().regex(ID_PATTERN);
 const text = z.string().refine((s) => s.trim().length > 0, { message: 'EMPTY' });
@@ -16,7 +19,20 @@ const noteSchema = z.object({
   id: idSchema.optional(),
   nadpis: text,
   obsah: z.string(),
+  zdroj: z.string().optional(),
 });
+
+const imageSchema = z
+  .object({
+    soubor: z.string(),
+    popis: text,
+    zdroj: z.string().optional(),
+  })
+  .superRefine((img, ctx) => {
+    if (!IMAGE_PATH_PATTERN.test(img.soubor)) {
+      ctx.addIssue({ code: 'custom', message: `„soubor“ ${JSON.stringify(img.soubor)} ${IMAGE_PATH_HINT}`, path: ['soubor'] });
+    }
+  });
 
 const cardSchema = z
   .object({
@@ -28,9 +44,15 @@ const cardSchema = z
     spravna: z.unknown().optional(),
     vysvetleni: z.string().optional(),
     stitky: z.array(z.string()).optional(),
+    zdroj: z.string().optional(),
+    obrazek: z.string().optional(),
+    obrazekPopis: z.string().optional(),
   })
   .superRefine((card, ctx) => {
     const issue = (message: string, path: string) => ctx.addIssue({ code: 'custom', message, path: [path] });
+    if (card.obrazek !== undefined && !IMAGE_PATH_PATTERN.test(card.obrazek)) {
+      issue(`„obrazek“ ${JSON.stringify(card.obrazek)} ${IMAGE_PATH_HINT}`, 'obrazek');
+    }
     switch (card.typ) {
       case 'flashcard':
       case 'open':
@@ -63,17 +85,42 @@ const cardSchema = z
     }
   });
 
-const topicSchema = z.object({
-  nazev: text,
-  poznamky: z.array(noteSchema).optional(),
-  karty: z.array(cardSchema).optional(),
-});
+const topicSchema = z
+  .object({
+    nazev: text,
+    obrazky: z.array(imageSchema).optional(),
+    poznamky: z.array(noteSchema).optional(),
+    karty: z.array(cardSchema).optional(),
+  })
+  .superRefine((topic, ctx) => {
+    const seen = new Set<string>();
+    (topic.obrazky ?? []).forEach((img, i) => {
+      if (seen.has(img.soubor)) ctx.addIssue({ code: 'custom', message: `soubor ${img.soubor} je v galerii okruhu dvakrát`, path: ['obrazky', i, 'soubor'] });
+      seen.add(img.soubor);
+    });
+  });
 
-export const importFileSchema = z.object({
-  verze: z.literal(1),
-  predmet: text,
-  okruhy: z.array(topicSchema).min(1),
-});
+export const importFileSchema = z
+  .object({
+    verze: z.union([z.literal(1), z.literal(2)]),
+    predmet: text,
+    okruhy: z.array(topicSchema).min(1),
+  })
+  .superRefine((file, ctx) => {
+    if (file.verze !== 1) return;
+    // Obrázky a zdroje jsou jen ve verzi 2.
+    const v2 = (path: PropertyKey[], field: string) =>
+      ctx.addIssue({ code: 'custom', message: `pole „${field}“ je jen ve formátu verze 2 – nastav "verze": 2`, path });
+    file.okruhy.forEach((t, i) => {
+      if (t.obrazky !== undefined) v2(['okruhy', i, 'obrazky'], 'obrazky');
+      (t.poznamky ?? []).forEach((n, j) => {
+        if (n.zdroj !== undefined) v2(['okruhy', i, 'poznamky', j, 'zdroj'], 'zdroj');
+      });
+      (t.karty ?? []).forEach((c, j) => {
+        for (const f of ['zdroj', 'obrazek', 'obrazekPopis'] as const) if (c[f] !== undefined) v2(['okruhy', i, 'karty', j, f], f);
+      });
+    });
+  });
 
 /** Schéma jen pro pole karet (hromadné přidání JSON do okruhu). */
 export const cardListSchema = z.object({ karty: z.array(cardSchema) });
@@ -87,6 +134,9 @@ export function toImportCard(c: ParsedCard): ImportCard {
     otazka: c.otazka,
     ...(c.vysvetleni !== undefined && { vysvetleni: c.vysvetleni }),
     ...(c.stitky !== undefined && { stitky: c.stitky }),
+    ...(c.zdroj !== undefined && { zdroj: c.zdroj }),
+    ...(c.obrazek !== undefined && { obrazek: c.obrazek }),
+    ...(c.obrazekPopis !== undefined && { obrazekPopis: c.obrazekPopis }),
   };
   switch (c.typ) {
     case 'flashcard':
@@ -102,12 +152,17 @@ export function toImportCard(c: ParsedCard): ImportCard {
 
 export function toImportFile(f: z.infer<typeof importFileSchema>): ImportFile {
   return {
-    verze: 1,
+    verze: f.verze,
     predmet: f.predmet,
     okruhy: f.okruhy.map(
       (t): ImportTopic => ({
         nazev: t.nazev,
-        poznamky: (t.poznamky ?? []).map((n): ImportNote => ({ ...(n.id !== undefined && { id: n.id }), nadpis: n.nadpis, obsah: n.obsah })),
+        ...(t.obrazky !== undefined && {
+          obrazky: t.obrazky.map((img): ImportImage => ({ soubor: img.soubor, popis: img.popis, ...(img.zdroj !== undefined && { zdroj: img.zdroj }) })),
+        }),
+        poznamky: (t.poznamky ?? []).map(
+          (n): ImportNote => ({ ...(n.id !== undefined && { id: n.id }), nadpis: n.nadpis, obsah: n.obsah, ...(n.zdroj !== undefined && { zdroj: n.zdroj }) }),
+        ),
         karty: (t.karty ?? []).map(toImportCard),
       }),
     ),
@@ -144,8 +199,10 @@ export function describeLocation(root: unknown, path: readonly PathKey[]): { loc
   for (let i = 0; i < path.length; i++) {
     const key = path[i];
     const next = path[i + 1];
-    if (typeof next === 'number' && (key === 'okruhy' || key === 'karty' || key === 'poznamky')) {
-      if (key === 'okruhy') {
+    if (typeof next === 'number' && (key === 'okruhy' || key === 'karty' || key === 'poznamky' || key === 'obrazky')) {
+      if (key === 'obrazky') {
+        parts.push(`obrázek ${next + 1} v galerii`);
+      } else if (key === 'okruhy') {
         const name = getAt(root, [...path.slice(0, i + 2), 'nazev']);
         parts.push(typeof name === 'string' && name.trim() ? `Okruh ${next + 1} („${name.trim()}“)` : `Okruh ${next + 1}`);
       } else {
@@ -185,7 +242,7 @@ export function issueToMessage(root: unknown, issue: z.core.$ZodIssue): Validati
       else message = `pole ${f} musí být ${TYPE_NAMES[issue.expected] ?? issue.expected}`;
       break;
     case 'invalid_value':
-      if (field === 'verze') message = `pole „verze“ musí být číslo 1 (je ${JSON.stringify(issue.input)})`;
+      if (field === 'verze') message = `pole „verze“ musí být číslo 1 nebo 2 (je ${JSON.stringify(issue.input)})`;
       else if (field === 'typ') message = `neznámý typ ${JSON.stringify(issue.input)} – povolené jsou flashcard, mcq, truefalse, open`;
       else message = `pole ${f} má nepovolenou hodnotu`;
       break;
@@ -196,7 +253,10 @@ export function issueToMessage(root: unknown, issue: z.core.$ZodIssue): Validati
       message = `${f === '„id“' ? `id ${JSON.stringify(issue.input)}` : `pole ${f}`} smí obsahovat jen malá písmena bez diakritiky, číslice a pomlčky`;
       break;
     case 'invalid_union':
-      message = `pole ${f} má špatný typ hodnoty`;
+      message =
+        field === 'verze'
+          ? `pole „verze“ musí být číslo 1 nebo 2 (je ${JSON.stringify(issue.input)})`
+          : `pole ${f} má špatný typ hodnoty`;
       break;
     case 'custom':
       message = issue.message === 'EMPTY' ? `pole ${f} nesmí být prázdné` : issue.message;

@@ -18,6 +18,18 @@ export function ToastHost() {
           }`}
         >
           <p className="flex-1">{t.message}</p>
+          {t.action && (
+            <button
+              type="button"
+              className="shrink-0 rounded-lg px-2 py-1 font-semibold text-accent hover:bg-accent-soft"
+              onClick={() => {
+                t.action?.onClick();
+                dismiss(t.id);
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
           <button type="button" aria-label="Zavřít oznámení" title="Zavřít" onClick={() => dismiss(t.id)} className="-m-1 rounded p-1 text-muted">
             <X size={16} aria-hidden="true" />
           </button>

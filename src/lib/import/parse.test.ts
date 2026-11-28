@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanInput, parseCardListText, parseImportText, repairBackslashes } from './parse';
-import { SAMPLE_IMPORT_JSON } from './sampleJson';
+import { TEXT_SAMPLE_JSON as SAMPLE_IMPORT_JSON } from './sampleJson';
 
 const wrap = (karty: unknown[], extra: Record<string, unknown> = {}) =>
   JSON.stringify({ verze: 1, predmet: 'Bio', okruhy: [{ nazev: 'A', karty: [] }, { nazev: 'Buňka', karty }], ...extra });
@@ -11,8 +11,8 @@ describe('parseImportText – platné vstupy', () => {
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual([]);
     expect(r.data?.predmet).toBe('Biologie');
-    expect(r.data?.okruhy[0].karty).toHaveLength(5);
-    expect(r.data?.okruhy[0].karty?.[1]).toMatchObject({ typ: 'mcq', spravna: 1 });
+    expect(r.data?.okruhy[0].karty).toHaveLength(4);
+    expect(r.data?.okruhy[0].karty?.[1]).toMatchObject({ typ: 'truefalse', spravna: false });
   });
 
   it('odstraní ```json obalení a text okolo', () => {
@@ -94,8 +94,8 @@ describe('parseImportText – české chyby s cestou', () => {
   });
 
   it('chyby v kořeni a v okruhu', () => {
-    const r = parseImportText(JSON.stringify({ verze: 2, okruhy: [{ karty: [] }] }));
-    expect(r.errors).toContain('Pole „verze“ musí být číslo 1 (je 2).');
+    const r = parseImportText(JSON.stringify({ verze: 3, okruhy: [{ karty: [] }] }));
+    expect(r.errors).toContain('Pole „verze“ musí být číslo 1 nebo 2 (je 3).');
     expect(r.errors).toContain('Chybí povinné pole „predmet“.');
     expect(r.errors).toContain('Okruh 1: chybí povinné pole „nazev“.');
     expect(parseImportText(JSON.stringify({ verze: 1, predmet: 'X', okruhy: [] })).errors).toContain(

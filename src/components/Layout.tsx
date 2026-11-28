@@ -4,6 +4,7 @@ import { BarChart3, BookOpen, GraduationCap, LayoutDashboard, Settings, Upload, 
 import { ConfirmHost } from './ConfirmHost';
 import { PromptHost } from './PromptHost';
 import { ProgressHost } from './ProgressHost';
+import { DropOverlay } from './DropOverlay';
 import { ShortcutsHost } from './ShortcutsDialog';
 import { ImageViewerHost } from './images/ImageViewer';
 import { ToastHost } from './ToastHost';
@@ -113,6 +114,7 @@ export function Layout() {
         </div>
       </nav>
 
+      <DropOverlay />
       <UpdateBanner />
       <ToastHost />
       <ConfirmHost />

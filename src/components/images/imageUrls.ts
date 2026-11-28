@@ -17,6 +17,37 @@ interface Entry {
 
 const cache = new Map<string, Entry>();
 
+/* ---------- Náhled importu: obrázky, které ještě nejsou v databázi ---------- */
+
+interface PreviewImage {
+  meta: ImageMeta;
+  full: string;
+  thumb: string;
+}
+
+const preview = new Map<string, PreviewImage>();
+
+/** Zaregistruje obrázky z balíčku pro náhled importu (před zápisem do databáze). */
+export function registerPreviewImages(images: Iterable<{ id: string; meta: ImageMeta; data: ArrayBuffer; thumb: ArrayBuffer }>): void {
+  clearPreviewImages();
+  for (const img of images) {
+    const thumbType = img.meta.mime === 'image/svg+xml' ? img.meta.mime : 'image/webp';
+    preview.set(img.id, {
+      meta: img.meta,
+      full: URL.createObjectURL(new Blob([img.data], { type: img.meta.mime })),
+      thumb: URL.createObjectURL(new Blob([img.thumb], { type: thumbType })),
+    });
+  }
+}
+
+export function clearPreviewImages(): void {
+  for (const p of preview.values()) {
+    URL.revokeObjectURL(p.full);
+    URL.revokeObjectURL(p.thumb);
+  }
+  preview.clear();
+}
+
 async function load(id: string, variant: Variant): Promise<string | null> {
   const [meta, row] = await Promise.all([db.images.get(id), variant === 'full' ? db.imageBlobs.get(id) : db.imageThumbs.get(id)]);
   if (!meta || !row) return null;
@@ -71,6 +102,15 @@ export function useImage(id: string | null | undefined, variant: Variant = 'full
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
+    const pre = preview.get(id);
+    if (pre) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) setState({ url: variant === 'full' ? pre.full : pre.thumb, meta: pre.meta, missing: false, key: `${variant}:${id}` });
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     void Promise.all([acquire(id, variant), db.images.get(id)]).then(([url, meta]) => {
       if (!cancelled) setState({ url, meta: meta ?? null, missing: !url, key: `${variant}:${id}` });
     });

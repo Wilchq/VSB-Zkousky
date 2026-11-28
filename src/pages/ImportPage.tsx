@@ -7,7 +7,13 @@ import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass, inputClass, labelClass } from '../components/styles';
 import { db } from '../db/db';
 import { useSubjects, useTopics } from '../db/hooks';
-import { applyMergePlan, loadExistingForMerge, type ApplyResult } from '../db/repo/import';
+import { applyMergePlan, existingImageIds, loadExistingForMerge, type ApplyResult } from '../db/repo/import';
+import type { PreparedImage } from '../db/repo/images';
+import { downloadBackup } from '../components/actions';
+import { clearPreviewImages, registerPreviewImages } from '../components/images/imageUrls';
+import { formatBytes } from '../components/browser';
+import { usePendingImport } from '../store/importFile';
+import { clearProgress, setProgress } from '../store/progress';
 import { decodeCsvBytes, DELIMITER_LABELS, parseCsvCards } from '../lib/csv';
 import type { ImportCard, ImportFile } from '../lib/import/format';
 import { buildMergePlan, planHasChanges, type MergePlan } from '../lib/import/merge';
@@ -19,6 +25,16 @@ import { toast } from '../store/toast';
 type Source = 'paste' | 'file';
 const NEW = '__new__';
 const BY_FILE = '__file__';
+
+interface PackageState {
+  fileName: string;
+  file: ImportFile;
+  pathToId: Map<string, string>;
+  prepared: Map<string, PreparedImage>;
+  newImages: number;
+  existingImages: number;
+  bytes: number;
+}
 
 interface CsvState {
   fileName: string;
@@ -52,7 +68,26 @@ function ImportPage() {
   const [plan, setPlan] = useState<MergePlan | null>(null);
   const [done, setDone] = useState<ApplyResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pkg, setPkg] = useState<PackageState | null>(null);
+  const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // Soubor přetažený kamkoli do okna (DropOverlay).
+  const pending = usePendingImport((s) => s.file);
+  const clearPending = usePendingImport((s) => s.set);
+  const onFileRef = useRef<(f: File) => void>(() => {});
+  useEffect(() => {
+    onFileRef.current = (f: File) => {
+      setSource('file');
+      void onFile(f);
+    };
+  });
+  useEffect(() => {
+    if (!pending) return;
+    clearPending(null);
+    onFileRef.current(pending);
+  }, [pending, clearPending]);
+  useEffect(() => () => clearPreviewImages(), []);
 
   const subjectOptions = useMemo(() => subjects ?? [], [subjects]);
 
@@ -85,9 +120,65 @@ function ImportPage() {
     setDone(null);
   }
 
-  async function makePlan(file: ImportFile, target?: string) {
+  async function makePlan(file: ImportFile, target?: string, images?: ReadonlyMap<string, string>) {
     const existing = await loadExistingForMerge(db);
-    setPlan(buildMergePlan(file, existing, { targetSubjectId: target }));
+    setPlan(buildMergePlan(file, existing, { targetSubjectId: target, images }));
+  }
+
+  async function onPackage(file: File, bytes: Uint8Array) {
+    const [{ packageSizeError, readPackage }, { readZip }, { preparePackageImages }, { browserImageProcessor }] = await Promise.all([
+      import('../lib/import/package'),
+      import('../lib/zip'),
+      import('../db/repo/packageImport'),
+      import('../components/images/imageProcessor'),
+    ]);
+    const sizeError = packageSizeError(bytes.byteLength);
+    if (sizeError) {
+      setErrors([sizeError]);
+      return;
+    }
+    try {
+      setProgress('Rozbaluji balíček…', null);
+      let files: Map<string, Uint8Array>;
+      try {
+        files = await readZip(bytes);
+      } catch {
+        setErrors(['Soubor ZIP se nepodařilo rozbalit – je poškozený?']);
+        return;
+      }
+      const result = readPackage(files);
+      setWarnings(result.warnings);
+      if (!result.file) {
+        setErrors(result.errors);
+        return;
+      }
+      const { pathToId, prepared } = await preparePackageImages(result.images, browserImageProcessor, (done, total) =>
+        setProgress('Zpracovávám obrázky…', done / total),
+      );
+      const existing = await existingImageIds(db, prepared.keys());
+      registerPreviewImages(
+        [...prepared.values()].map((p) => ({
+          id: p.id,
+          data: p.processed.data,
+          thumb: p.processed.thumb,
+          meta: { id: p.id, mime: p.processed.mime, width: p.processed.width, height: p.processed.height, bytes: p.processed.data.byteLength, createdAt: 0 },
+        })),
+      );
+      setPkg({
+        fileName: file.name,
+        file: result.file,
+        pathToId,
+        prepared,
+        newImages: prepared.size - existing.size,
+        existingImages: existing.size,
+        bytes: [...prepared.values()].reduce((s, p) => s + p.processed.data.byteLength, 0),
+      });
+      await makePlan(result.file, targetSubject === BY_FILE ? undefined : targetSubject, pathToId);
+    } catch (e) {
+      setErrors([e instanceof Error ? e.message : String(e)]);
+    } finally {
+      clearProgress();
+    }
   }
 
   async function checkJson(input: string, target: string = targetSubject) {
@@ -100,7 +191,8 @@ function ImportPage() {
 
   function changeTarget(value: string) {
     setTargetSubject(value);
-    if (plan || errors.length || warnings.length) void checkJson(text, value);
+    if (pkg) void makePlan(pkg.file, value === BY_FILE ? undefined : value, pkg.pathToId);
+    else if (plan || errors.length || warnings.length) void checkJson(text, value);
   }
 
   async function checkCsv() {
@@ -126,7 +218,14 @@ function ImportPage() {
     resetResult();
     setCsv(null);
     setJsonFileName('');
+    setPkg(null);
+    clearPreviewImages();
     const bytes = await readFileBytes(file);
+    const zip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+    if (zip || /\.zip$/i.test(file.name)) {
+      await onPackage(file, bytes);
+      return;
+    }
     if (/\.(csv|tsv|txt)$/i.test(file.name)) {
       const { text: decoded, encoding } = decodeCsvBytes(bytes);
       const parsed = parseCsvCards(decoded);
@@ -150,10 +249,13 @@ function ImportPage() {
     if (!plan) return;
     setBusy(true);
     try {
-      const result = await applyMergePlan(db, plan, Date.now());
+      const result = await applyMergePlan(db, plan, Date.now(), { images: pkg?.prepared });
       setDone(result);
       setPlan(null);
-      toast(describeImportResult(result.subjectName, result.totals), 'success');
+      toast(describeImportResult(result.subjectName, result.totals), 'success', {
+        label: 'Stáhnout zálohu',
+        onClick: () => void downloadBackup(),
+      });
     } catch (e) {
       setErrors([`Import se nepodařil, nic se nezměnilo: ${e instanceof Error ? e.message : String(e)}`]);
     } finally {
@@ -200,7 +302,7 @@ function ImportPage() {
     <>
       <PageHeader
         title="Import"
-        description="Vlož JSON z chatu s Claudem (stačí Ctrl+V kdekoli na stránce), nebo nahraj soubor JSON či CSV."
+        description="Přetáhni studijní balíček .zip, vlož JSON z chatu s Claudem (stačí Ctrl+V kdekoli na stránce), nebo nahraj JSON či CSV."
         actions={
           <Link to="/import/help" className={buttonClass('secondary', 'sm')}>
             <HelpCircle size={16} aria-hidden="true" />
@@ -213,7 +315,7 @@ function ImportPage() {
         {(
           [
             ['paste', 'Vložit JSON'],
-            ['file', 'Soubor (JSON / CSV)'],
+            ['file', 'Soubor (ZIP / JSON / CSV)'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -274,11 +376,27 @@ function ImportPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className={`${cardClass} p-4`}>
+          <div
+            className={`rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${dragging ? 'border-accent bg-accent-soft' : 'border-border bg-surface'}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              const f = e.dataTransfer.files[0];
+              if (f) void onFile(f);
+            }}
+          >
+            <FileUp size={36} className="mx-auto text-accent" aria-hidden="true" />
+            <p className="mt-2 text-lg font-semibold">Přetáhni sem studijní balíček .zip, JSON nebo CSV</p>
+            <p className="mb-4 text-sm text-muted">Soubor můžeš přetáhnout i kamkoli do okna aplikace.</p>
             <input
               ref={fileInput}
               type="file"
-              accept=".json,.csv,.tsv,.txt,application/json,text/csv"
+              accept=".zip,.json,.csv,.tsv,.txt,application/zip,application/json,text/csv"
               className="sr-only"
               id="import-file"
               onChange={(e) => {
@@ -291,13 +409,24 @@ function ImportPage() {
               <FileUp size={18} aria-hidden="true" />
               Vybrat soubor
             </label>
-            <p className="mt-2 text-sm text-muted">
-              JSON ve formátu aplikace, nebo CSV „otázka;odpověď[;vysvětlení]“ (oddělovač středník, čárka i tabulátor).
+            <p className="mt-3 text-sm text-muted">
+              Balíček .zip (balicek.json + obrázky), JSON ve formátu aplikace, nebo CSV „otázka;odpověď[;vysvětlení]“.
             </p>
-            {jsonFileName && <p className="mt-2 text-sm font-medium">Soubor: {jsonFileName}</p>}
+            {(jsonFileName || pkg) && <p className="mt-2 text-sm font-medium">Soubor: {pkg?.fileName ?? jsonFileName}</p>}
           </div>
 
-          {jsonFileName && <TargetSubjectSelect value={targetSubject} onChange={changeTarget} subjects={subjectOptions} />}
+          {pkg && (
+            <div className={`${cardClass} flex flex-wrap gap-x-6 gap-y-1 p-4 text-sm`} aria-label="Obrázky v balíčku">
+              <span>
+                <strong>{plural(pkg.prepared.size, WORDS.image)}</strong> v balíčku
+              </span>
+              <span>nové: {pkg.newImages}</span>
+              <span>už uložené: {pkg.existingImages}</span>
+              <span>velikost: {formatBytes(pkg.bytes)}</span>
+            </div>
+          )}
+
+          {(jsonFileName || pkg) && <TargetSubjectSelect value={targetSubject} onChange={changeTarget} subjects={subjectOptions} />}
 
           {csv && (
             <div className={`${cardClass} space-y-4 p-4`}>

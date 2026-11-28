@@ -1,11 +1,20 @@
 /**
- * Typy importního formátu verze 1 (klíče česky – formát generuje AI).
- * Zod schéma s validací přibude v lib/import/schema.ts a musí odpovídat těmto typům.
+ * Typy importního formátu (klíče česky – formát generuje AI).
+ * Verze 1 = texty; verze 2 = verze 1 + obrázky (galerie okruhu, obrázek u karty) a zdroje.
+ * Zod schéma s validací je v lib/import/schema.ts a musí odpovídat těmto typům.
  */
+export interface ImportImage {
+  /** Cesta v balíčku, např. „obrazky/bunka-stavba.webp“. */
+  soubor: string;
+  popis: string;
+  zdroj?: string;
+}
+
 export interface ImportNote {
   id?: string;
   nadpis: string;
   obsah: string;
+  zdroj?: string;
 }
 
 interface ImportCardBase {
@@ -13,6 +22,10 @@ interface ImportCardBase {
   otazka: string;
   vysvetleni?: string;
   stitky?: string[];
+  zdroj?: string;
+  /** Cesta k obrázku u otázky (jen verze 2). */
+  obrazek?: string;
+  obrazekPopis?: string;
 }
 
 export type ImportCard =
@@ -23,12 +36,13 @@ export type ImportCard =
 
 export interface ImportTopic {
   nazev: string;
+  obrazky?: ImportImage[];
   poznamky?: ImportNote[];
   karty?: ImportCard[];
 }
 
 export interface ImportFile {
-  verze: 1;
+  verze: 1 | 2;
   predmet: string;
   okruhy: ImportTopic[];
 }

@@ -40,11 +40,15 @@ export async function runContentSync(): Promise<void> {
   if (syncRunning) return;
   syncRunning = true;
   try {
-    const { contentFileLoaders } = await import('../db/contentFiles');
-    if (Object.keys(contentFileLoaders).length === 0 && (await db.contentSync.count()) === 0) return;
-    const { syncContentFiles } = await import('../db/repo/contentSync');
+    const { contentSources } = await import('../db/contentFiles');
+    const sources = contentSources();
+    if (sources.length === 0 && (await db.contentSync.count()) === 0) return;
+    const [{ syncContentFiles }, { browserImageProcessor }] = await Promise.all([
+      import('../db/repo/contentSync'),
+      import('./images/imageProcessor'),
+    ]);
     const { describeImportResult } = await import('../lib/import/summary');
-    const results = await syncContentFiles(db, contentFileLoaders, Date.now());
+    const results = await syncContentFiles(db, sources, Date.now(), { processor: browserImageProcessor });
     for (const r of results) {
       if (r.errors.length > 0) {
         toast(`Soubor ${r.fileKey} se nepodařilo načíst: ${r.errors[0]}`, 'error');

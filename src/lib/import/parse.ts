@@ -1,5 +1,6 @@
 import type { ImportCard, ImportFile } from './format';
 import { normalizeName } from '../normalize';
+import { collectPackageImageRefs, IMAGES_NEED_PACKAGE_ERROR } from './packageRefs';
 import {
   cardListSchema,
   describeLocation,
@@ -14,6 +15,8 @@ import {
 export interface ParseOptions {
   /** V `content/` je `id` povinné u každé karty a poznámky. */
   requireIds?: boolean;
+  /** Odkazy na obrázky v balíčku jsou povolené jen při importu celého balíčku (ZIP / složka). */
+  allowImages?: boolean;
 }
 
 export interface ParseResult<T> {
@@ -134,10 +137,13 @@ export function parseJsonText(text: string): { value?: unknown; error?: string }
 
 const ALLOWED_KEYS = {
   root: ['verze', 'predmet', 'okruhy'],
-  topic: ['nazev', 'poznamky', 'karty'],
-  note: ['id', 'nadpis', 'obsah'],
-  card: ['id', 'typ', 'otazka', 'odpoved', 'moznosti', 'spravna', 'vysvetleni', 'stitky'],
+  topic: ['nazev', 'obrazky', 'poznamky', 'karty'],
+  image: ['soubor', 'popis', 'zdroj'],
+  note: ['id', 'nadpis', 'obsah', 'zdroj'],
+  card: ['id', 'typ', 'otazka', 'odpoved', 'moznosti', 'spravna', 'vysvetleni', 'stitky', 'zdroj', 'obrazek', 'obrazekPopis'],
 };
+
+export const MAX_GALLERY_IMAGES = 30;
 
 const TYPE_FIELDS: Record<string, string[]> = {
   flashcard: ['odpoved'],
@@ -184,6 +190,9 @@ function rawWarnings(raw: unknown): string[] {
     raw.okruhy.forEach((topic, i) => {
       unknownKeyWarnings(raw, topic, ALLOWED_KEYS.topic, ['okruhy', i], out);
       if (!isRecord(topic)) return;
+      if (Array.isArray(topic.obrazky)) {
+        topic.obrazky.forEach((img, j) => unknownKeyWarnings(raw, img, ALLOWED_KEYS.image, ['okruhy', i, 'obrazky', j], out));
+      }
       if (Array.isArray(topic.poznamky)) {
         topic.poznamky.forEach((n, j) => unknownKeyWarnings(raw, n, ALLOWED_KEYS.note, ['okruhy', i, 'poznamky', j], out));
       }
@@ -199,6 +208,9 @@ export function contentWarnings(file: ImportFile): string[] {
   const seen = new Map<string, string>();
   const mcqPositions: number[] = [];
   file.okruhy.forEach((topic, i) => {
+    if ((topic.obrazky?.length ?? 0) > MAX_GALLERY_IMAGES) {
+      out.push(`Okruh ${i + 1} („${topic.nazev}“): galerie má ${topic.obrazky?.length} obrázků – víc než ${MAX_GALLERY_IMAGES} je nepřehledné, zvaž rozdělení okruhu.`);
+    }
     (topic.karty ?? []).forEach((card, j) => {
       const where = `Okruh ${i + 1} („${topic.nazev}“), karta ${j + 1}`;
       const key = normalizeName(card.otazka);
@@ -277,6 +289,9 @@ export function validateImportValue(raw: unknown, options: ParseOptions = {}): P
     return { errors: [...new Set(errors)], warnings };
   }
   const file = toImportFile(result.data);
+  if (!options.allowImages && collectPackageImageRefs(file).length > 0) {
+    return { errors: [IMAGES_NEED_PACKAGE_ERROR], warnings };
+  }
   const errors = [...duplicateIdErrors(file), ...(options.requireIds ? missingIdErrors(file) : [])];
   if (errors.length > 0) return { errors, warnings };
   return { data: file, errors: [], warnings: [...warnings, ...contentWarnings(file)] };
@@ -304,7 +319,11 @@ export function parseCardListText(text: string): ParseResult<ImportCard[]> {
       warnings,
     };
   }
-  return { data: result.data.karty.map(toImportCard), errors: [], warnings };
+  const cards = result.data.karty.map(toImportCard);
+  if (collectPackageImageRefs({ verze: 2, predmet: '', okruhy: [{ nazev: '', karty: cards }] }).length > 0) {
+    return { errors: [IMAGES_NEED_PACKAGE_ERROR], warnings };
+  }
+  return { data: cards, errors: [], warnings };
 }
 
 export { ID_PATTERN };
