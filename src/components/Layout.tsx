@@ -1,6 +1,8 @@
 import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { BarChart3, BookOpen, GraduationCap, LayoutDashboard, Settings, type LucideIcon } from 'lucide-react';
+import { ConfirmHost } from './ConfirmHost';
+import { ToastHost } from './ToastHost';
 import { UpdateBanner } from './UpdateBanner';
 
 interface NavItem {
@@ -85,6 +87,8 @@ export function Layout() {
       </nav>
 
       <UpdateBanner />
+      <ToastHost />
+      <ConfirmHost />
     </div>
   );
 }

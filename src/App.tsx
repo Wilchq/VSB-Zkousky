@@ -5,6 +5,12 @@ import { Layout } from './components/Layout';
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const LearnPage = lazy(() => import('./pages/LearnPage'));
 const SubjectsPage = lazy(() => import('./pages/SubjectsPage'));
+const SubjectDetailPage = lazy(() => import('./pages/SubjectDetailPage'));
+const TopicPage = lazy(() => import('./pages/TopicPage'));
+const NoteReaderPage = lazy(() => import('./pages/NoteReaderPage'));
+const NoteEditorPage = lazy(() => import('./pages/NoteEditorPage'));
+const CardEditorPage = lazy(() => import('./pages/CardEditorPage'));
+const ImportPage = lazy(() => import('./pages/ImportPage'));
 const StatsPage = lazy(() => import('./pages/StatsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -17,6 +23,12 @@ export function App() {
           <Route index element={<DashboardPage />} />
           <Route path="learn" element={<LearnPage />} />
           <Route path="subjects" element={<SubjectsPage />} />
+          <Route path="subjects/:subjectId" element={<SubjectDetailPage />} />
+          <Route path="subjects/:subjectId/topics/:topicId" element={<TopicPage />} />
+          <Route path="subjects/:subjectId/topics/:topicId/read" element={<NoteReaderPage />} />
+          <Route path="subjects/:subjectId/topics/:topicId/notes/:noteId" element={<NoteEditorPage />} />
+          <Route path="subjects/:subjectId/topics/:topicId/cards/:cardId" element={<CardEditorPage />} />
+          <Route path="import" element={<ImportPage />} />
           <Route path="stats" element={<StatsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />

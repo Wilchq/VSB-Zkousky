@@ -38,9 +38,11 @@ Před každým pushem: `typecheck`, `lint`, `test`, `validate:content`, `build`.
 src/
   lib/          čistá logika bez Reactu a Dexie (srs, queue, import/{schema,parse,merge}, csv,
                 backup, stats, studyDay, grading, plural, normalize, shuffle, format)
-  db/           schéma Dexie (verzované), migrace, repozitáře (přístup k datům)
+  db/           schéma Dexie (verzované, db.ts), repozitáře (repo/*.ts, testy s fake-indexeddb),
+                reaktivní dotazy pro UI (hooks.ts – useLiveQuery)
   store/        Zustand (nastavení, běžící sezení)
-  components/   znovupoužitelné komponenty (Card, RatingButtons, Markdown, Heatmap, Modal, …)
+  components/   znovupoužitelné komponenty (Card, RatingButtons, Markdown, Heatmap, Modal, …);
+                styles.ts = sdílené třídy tlačítek a polí, actions.ts = UI akce (dialog + DB + toast)
   pages/        stránky podle routů (lazy loaded přes React.lazy)
   data/         ukázková data (předmět „Ukázka – Biologie“)
 content/        studijní materiály v repozitáři (JSON, jeden soubor = jeden předmět)
@@ -64,7 +66,9 @@ public/         ikony, statické soubory
   vždy používat `lib/studyDay`, nikdy kalendářní datum přímo.
 - Čeština: tvary podle čísla jen přes `lib/plural` (`Intl.PluralRules('cs')`), data/čísla přes
   `Intl.DateTimeFormat('cs-CZ')` / `Intl.NumberFormat('cs-CZ')`.
-- Přístupnost: viditelný focus, `aria-label` u ikonových tlačítek, vlastní modal místo `window.confirm`.
+- Přístupnost: viditelný focus, `aria-label` u ikonových tlačítek, vlastní modal místo `window.confirm`
+  (`confirmDialog()` ze `store/dialog`, oznámení přes `toast()` ze `store/toast`).
+- Markdown vždy přes komponentu `<Markdown>` (líně načítá react-markdown + KaTeX).
 - Barvy předmětů jen z palety (`src/lib/palette.ts`), nikdy libovolná barva.
 - Velikost balíčků řešit lazy loadingem, **nezvyšovat** `chunkSizeWarningLimit`.
 - Commity česky, konvenční prefix: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`.
