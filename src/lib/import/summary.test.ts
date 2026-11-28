@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { describeImportResult } from './summary';
+
+const t = (newCards = 0, updatedCards = 0, newNotes = 0) => ({ newCards, updatedCards, unchangedCards: 0, newNotes, updatedNotes: 0, unchangedNotes: 0 });
+
+describe('souhrn importu', () => {
+  it('tvary podle čísla', () => {
+    expect(describeImportResult('Biologie', t(12))).toBe('Přidáno 12 nových karet do předmětu Biologie.');
+    expect(describeImportResult('Biologie', t(1))).toBe('Přidána 1 nová karta do předmětu Biologie.');
+    expect(describeImportResult('Biologie', t(3))).toBe('Přidány 3 nové karty do předmětu Biologie.');
+  });
+  it('kombinace', () => {
+    expect(describeImportResult('Bio', t(2, 5, 1))).toBe('Přidány 2 nové karty do předmětu Bio, aktualizováno 5 karet, přidáno 1 nová poznámka.');
+    expect(describeImportResult('Bio', t(0, 3))).toBe('Aktualizovány 3 karty v předmětu Bio.');
+  });
+  it('nic nového', () => {
+    expect(describeImportResult('Bio', t())).toBe('Předmět Bio je aktuální, nic nového.');
+  });
+});

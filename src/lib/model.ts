@@ -146,6 +146,10 @@ export interface ContentSync {
   fileKey: string;
   hash: string;
   syncedAt: number;
+  /** Id karet, které v souboru právě jsou. */
+  cardKeys?: string[];
+  /** Id všech karet, které kdy v souboru byly (pro zjištění karet, které ze souboru zmizely). */
+  everCardKeys?: string[];
 }
 
 export type ThemeSetting = 'light' | 'dark' | 'system';

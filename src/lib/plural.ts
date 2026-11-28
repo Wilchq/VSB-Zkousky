@@ -40,4 +40,5 @@ export const WORDS = {
   answer: { one: 'odpověď', few: 'odpovědi', many: 'odpovědí' },
   minute: { one: 'minuta', few: 'minuty', many: 'minut' },
   record: { one: 'záznam', few: 'záznamy', many: 'záznamů' },
+  file: { one: 'soubor', few: 'soubory', many: 'souborů' },
 } as const satisfies Record<string, PluralForms>;

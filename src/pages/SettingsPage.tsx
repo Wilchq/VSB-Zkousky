@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { DataSettings } from '../components/DataSettings';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
 import { db } from '../db/db';
@@ -58,6 +59,8 @@ export default function SettingsPage() {
           </button>
         </section>
       )}
+
+      <DataSettings />
 
       <p className="mt-8 text-center text-sm text-muted">Verze aplikace {__APP_VERSION__}</p>
     </>

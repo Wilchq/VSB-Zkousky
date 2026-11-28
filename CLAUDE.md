@@ -58,10 +58,13 @@ public/         ikony, statické soubory
 - `lib/` jsou čisté funkce: žádný React, žádná Dexie, **žádné `Date.now()` / `new Date()` uvnitř** –
   čas se předává parametrem. Každá funkce v `lib/` má testy.
 - Typy entit jako discriminated union podle `type` (karty).
-- Import: nejdřív čistá funkce vytvoří **plán sloučení**, ten se zobrazí v náhledu a teprve pak se
-  zapíše do DB v jedné transakci. Import nikdy nic nemaže.
+- Import: nejdřív čistá funkce vytvoří **plán sloučení** (`lib/import/merge.ts`), ten se zobrazí v náhledu
+  a teprve pak se zapíše do DB v jedné transakci (`db/repo/import.ts`). Import nikdy nic nemaže.
+  Zod schéma importu je jedno (`lib/import/schema.ts`) – používá ho import, hromadné přidání,
+  `validate:content` i synchronizace `content/` (`db/repo/contentSync.ts`).
+- Hlavní balíček hlídej: zod, papaparse, ukázková data a KaTeX se načítají líně (dynamický import).
 - **Dexie schéma se nikdy nemění na místě.** Každá změna = nová `db.version(n).stores(...).upgrade(...)`
-  a zvýšení `SCHEMA_VERSION` + migrace záloh v `lib/backup`. Aktualizace nesmí smazat data.
+  a zvýšení `SCHEMA_VERSION` (`lib/schemaVersion.ts`) + migrace záloh v `lib/backup.ts`. Aktualizace nesmí smazat data.
 - Studijní den začíná v `dayStartHour` (výchozí 4:00) – pro frontu, série, heatmapu a statistiky
   vždy používat `lib/studyDay`, nikdy kalendářní datum přímo.
 - Čeština: tvary podle čísla jen přes `lib/plural` (`Intl.PluralRules('cs')`), data/čísla přes

@@ -14,11 +14,10 @@ import type {
 } from '../lib/model';
 
 /**
- * Verze schématu databáze i záloh.
  * PRAVIDLO: schéma se nikdy nemění na místě. Každá změna = nové db.version(n) s upgrade()
- * a zvýšení SCHEMA_VERSION (+ migrace záloh v lib/backup).
+ * a zvýšení SCHEMA_VERSION v lib/schemaVersion.ts (+ migrace záloh BACKUP_MIGRATIONS v lib/backup.ts).
  */
-export const SCHEMA_VERSION = 1;
+export { SCHEMA_VERSION } from '../lib/schemaVersion';
 
 export const DB_NAME = 'vsb-zkousky';
 
