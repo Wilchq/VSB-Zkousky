@@ -31,7 +31,7 @@ async function copy(text: string, what: string) {
 
 export default function ImportHelpPage() {
   return (
-    <>
+    <div className="mx-auto max-w-4xl">
       <BackLink to="/import" label="Import" />
       <PageHeader title="Nápověda k importu" description="Jak dostat studijní materiály do aplikace." />
 
@@ -124,6 +124,6 @@ export default function ImportHelpPage() {
           </pre>
         </section>
       </div>
-    </>
+    </div>
   );
 }

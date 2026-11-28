@@ -1,7 +1,11 @@
 # CLAUDE.md – konvence projektu VSB-Zkoušky
 
-Webová aplikace na učení ke zkouškám (spaced repetition, kvízy, zkušební testy).
-Celé zadání: `docs/zadani.md` – při pochybnostech vždy platí zadání.
+Webová aplikace na učení ke zkouškám (spaced repetition, kvízy, zkušební testy, studijní balíčky s obrázky).
+
+- **Zadání:** `docs/zadani.md` (v1) a `docs/zadani-v2.md` (v2 – verze pro počítač, studijní balíčky,
+  obrázky, záloha ZIP, dokončení MVP). **Když si odporují, platí v2.** Co v2 nemění, platí podle v1.
+- Postup tvorby studijních balíčků (prompt, formát, skripty): `docs/balicek.md` (od milníku C).
+- Aplikace je **primárně pro počítač** (1280–1920 px, Chrome/Edge/Firefox); mobil musí zůstat použitelný.
 
 - Repozitář: `Wilchq/VSB-Zkousky` → nasazení na `https://wilchq.github.io/VSB-Zkousky/`
 - `base` ve `vite.config.ts`: `/VSB-Zkousky/`
@@ -14,7 +18,8 @@ Celé zadání: `docs/zadani.md` – při pochybnostech vždy platí zadání.
 
 Vite + React + TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`, dark mode přes třídu `.dark`
 na `<html>`), React Router (`HashRouter`), Zustand, Dexie, zod, react-markdown + remark-gfm +
-remark-math + rehype-katex (KaTeX načítat dynamicky), papaparse, vite-plugin-pwa,
+remark-math + rehype-katex (KaTeX načítat dynamicky), papaparse, `fflate` (ZIP – jen líně na importu
+a při záloze), vite-plugin-pwa,
 `@fontsource-variable/inter` (do `src/assets/fonts/` zkopírované jen latinské subsety kvůli
 velikosti offline cache), lucide-react (ikony), Vitest, ESLint.
 
@@ -28,7 +33,9 @@ velikosti offline cache), lucide-react (ikony), Vitest, ESLint.
 | `npm test` | Vitest (jednorázově) |
 | `npm run typecheck` | `tsc` bez výstupu |
 | `npm run lint` | ESLint, nulová tolerance varování |
-| `npm run validate:content` | kontrola souborů v `content/` |
+| `npm run validate:content` | kontrola `content/*.json` i balíčků-složek `content/<název>/` (obrázky, limity) |
+| `npm run balicek:check -- <složka nebo .zip>` | kontrola studijního balíčku stejnými pravidly jako aplikace |
+| `npm run balicek:pack -- <složka>` | kontrola + zabalení do `balicky/<název>.zip` |
 
 Před každým pushem: `typecheck`, `lint`, `test`, `validate:content`, `build`.
 
@@ -44,11 +51,13 @@ src/
   components/   znovupoužitelné komponenty (Card, RatingButtons, Markdown, Heatmap, Modal, …);
                 styles.ts = sdílené třídy tlačítek a polí, actions.ts = UI akce (dialog + DB + toast)
   pages/        stránky podle routů (lazy loaded přes React.lazy)
-  data/         ukázková data (předmět „Ukázka – Biologie“)
-content/        studijní materiály v repozitáři (JSON, jeden soubor = jeden předmět)
-scripts/        validate-content.ts
-docs/           zadani.md
+  data/         ukázková data (předmět „Ukázka – Biologie“, vlastní SVG obrázky)
+content/        studijní materiály v repozitáři: `*.json` nebo složky `<název>/balicek.json + obrazky/`
+scripts/        validate-content.ts, balicek-check.ts, balicek-pack.ts
+docs/           zadani.md, zadani-v2.md, balicek.md
 public/         ikony, statické soubory
+materialy/      (mimo git) podklady pro lokální zpracování přes Claude Code – cesta B
+balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
 ```
 
 ## Pravidla kódu
@@ -62,7 +71,9 @@ public/         ikony, statické soubory
   a teprve pak se zapíše do DB v jedné transakci (`db/repo/import.ts`). Import nikdy nic nemaže.
   Zod schéma importu je jedno (`lib/import/schema.ts`) – používá ho import, hromadné přidání,
   `validate:content` i synchronizace `content/` (`db/repo/contentSync.ts`).
-- Hlavní balíček hlídej: zod, papaparse, ukázková data a KaTeX se načítají líně (dynamický import).
+- Hlavní balíček hlídej: zod, papaparse, fflate, ukázková data a KaTeX se načítají líně (dynamický import).
+- Rozvržení: přehledové stránky až `max-w-6xl` s mřížkou, text poznámek max ~72 znaků, sezení učení
+  vycentrované s kartou ~760–860 px. Ikonová tlačítka mají `title` i `aria-label`, klikatelné prvky stav při najetí.
 - **Dexie schéma se nikdy nemění na místě.** Každá změna = nová `db.version(n).stores(...).upgrade(...)`
   a zvýšení `SCHEMA_VERSION` (`lib/schemaVersion.ts`) + migrace záloh v `lib/backup.ts`. Aktualizace nesmí smazat data.
 - Studijní den začíná v `dayStartHour` (výchozí 4:00) – pro frontu, série, heatmapu a statistiky
@@ -75,10 +86,19 @@ public/         ikony, statické soubory
 - Sezení učení (opakování, kvíz, test) běží ve `FocusLayout` bez navigace; stav se po každé odpovědi
   ukládá do `ActiveRun`. Aktuální čas v obsluhách událostí přes `currentTime()` (`components/clock.ts`).
 - Barvy předmětů jen z palety (`src/lib/palette.ts`), nikdy libovolná barva.
+- **Obrázky** (od milníku B): metadata v `images`, data v `imageBlobs` (`ArrayBuffer` + MIME, ne `Blob`),
+  náhledy v `imageThumbs`, galerie okruhu v `topicImages`. Id obrázku = SHA-256 obsahu (deduplikace).
+  V Markdownu a v `card.image` se na obrázek odkazuje `obrazek:<id>`. `Card.imageRefs` a `Note.imageRefs`
+  se přepočítávají při každém uložení přes `collectImageRefs` (`lib/images.ts`). Po smazání čehokoli
+  se ve stejné transakci smažou obrázky, na které už nic neodkazuje. Dekódování, převod a hash obrázků
+  jsou za rozhraním, které jde v testech nahradit. SVG zobrazovat vždy jen přes `<img>`.
 - Velikost balíčků řešit lazy loadingem, **nezvyšovat** `chunkSizeWarningLimit`.
 - Commity česky, konvenční prefix: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`.
 
-## Formát importu (verze 1)
+## Formát importu (verze 1 a 2)
+
+Verze 2 = verze 1 + volitelná pole pro obrázky a zdroje (`zadani-v2.md`, sekce 4.3–4.4). Verze 1 se dál
+přijímá beze změny. Ukázka verze 1:
 
 ```json
 {
@@ -106,7 +126,48 @@ public/         ikony, statické soubory
 - **Každé zpětné lomítko v JSON zdvojit** (`\\frac`, `\\sqrt`), nový řádek = `\n`.
 - `id`: `[a-z0-9-]+`; v importu z chatu volitelné, **v `content/` povinné a unikátní napříč všemi soubory**.
 
-## Jak přidat nový studijní materiál do `content/`
+Nová pole verze 2 (`"verze": 2`):
+
+| Pole | Kde | Pravidlo |
+|---|---|---|
+| `obrazky` | okruh | galerie `[{ soubor, popis, zdroj? }]` |
+| `soubor` | galerie | `obrazky/<název>.<webp\|png\|jpg\|jpeg\|svg>`, název `[a-z0-9_-]`, v okruhu unikátní |
+| `popis` | galerie | povinný, neprázdný (popisek i alt) |
+| `zdroj` | galerie, poznámka, karta | volitelné, např. „Přednáška 3, str. 12“ |
+| `obrazek` | karta | cesta k obrázku u otázky |
+| `obrazekPopis` | karta | alt obrázku karty – **nesmí prozradit odpověď** |
+
+- Obrázky v Markdownu: `![popis](obrazky/soubor.webp)`. Každá odkazovaná cesta musí v balíčku existovat.
+- JSON s odkazy na obrázky vložený jako text (bez ZIPu) = chyba „importuj celý balíček .zip“.
+
+## Studijní balíček (ZIP)
+
+```
+biologie-prednaska-02.zip
+├── balicek.json      (formát verze 2)
+└── obrazky/          (webp/png/jpg/svg)
+```
+
+Limity: ZIP ≤ 200 MB, ≤ 500 obrázků, obrázek ≤ 10 MB. Typ obrázku se ověřuje podle obsahu.
+Velké rastry (> 2000 px nebo > 1,5 MB) se převedou na WebP. Tři cesty (zadání v2, 4.1):
+**A** Claude v chatu → ZIP → import v aplikaci; **B** Claude Code lokálně v `materialy/` → `balicky/`;
+**C** Claude Code do `content/` (jen vlastní texty, repozitář je veřejný).
+
+### Cesta B – lokální zpracování přes Claude Code (nic z toho necommitovat)
+
+1. Podklady jsou v `materialy/<předmět>/` (PDF, prezentace, fotky – vše mimo git).
+2. Balíček připrav ve složce `balicky/<předmet>-<tema>/` (`balicek.json` + `obrazky/`) **přesně podle
+   promptu „Balíček s obrázky“** (`lib/import/prompt.ts`, zadání v2 sekce 4.10): okruhy podle kapitol,
+   poznámky vlastními slovy, jen užitečné obrázky (WebP, ≤ 1600 px), karty v poměru 50/25/15/10,
+   karta s obrázkem jen když obrázek neprozradí odpověď, nic si nevymýšlet, zdvojená zpětná lomítka.
+3. `npm run balicek:check -- balicky/<název>` a oprav všechny chyby.
+4. `npm run balicek:pack -- balicky/<název>` → `balicky/<název>.zip`, ten uživatel přetáhne do aplikace.
+
+## Jak přidat nový studijní materiál do `content/` (cesta C)
+
+**Jen vlastní texty uživatele.** Texty a obrázky převzaté z přednášek do `content/` nepatří
+(repozitář je veřejný, autorská práva) – pro ně je cesta A nebo B. Kromě `content/*.json` jde použít
+i složku `content/<název>/balicek.json` + `content/<název>/obrazky/` (jen vlastní obrázky).
 
 1. **Převeď poznámky uživatele do formátu výše** – jeden soubor na předmět, např. `content/biologie.json`.
    Pokud soubor předmětu už existuje, **doplň** do něj (nové okruhy / karty), nevytvářej nový.

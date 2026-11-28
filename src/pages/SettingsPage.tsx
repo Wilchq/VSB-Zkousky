@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { DataSettings } from '../components/DataSettings';
+import { InstallSettings } from '../components/InstallSettings';
 import { LearningSettings } from '../components/LearningSettings';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
@@ -21,7 +22,7 @@ export default function SettingsPage() {
   const hasSample = useLiveQuery(() => db.subjects.filter((s) => s.isSample).count().then((n) => n > 0), [], false);
 
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <PageHeader title="Nastavení" />
 
       <section className={`${cardClass} p-5`}>
@@ -64,8 +65,9 @@ export default function SettingsPage() {
       )}
 
       <DataSettings />
+      <InstallSettings />
 
       <p className="mt-8 text-center text-sm text-muted">Verze aplikace {__APP_VERSION__}</p>
-    </>
+    </div>
   );
 }

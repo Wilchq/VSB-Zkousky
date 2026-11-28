@@ -40,7 +40,7 @@ export default function SubjectsPage() {
       {overviews.length === 0 ? (
         <NoSubjects />
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {overviews.map((o) => (
             <SubjectCard key={o.subject.id} overview={o} today={today} to={`/subjects/${o.subject.id}`} />
           ))}

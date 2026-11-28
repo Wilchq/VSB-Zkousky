@@ -68,8 +68,8 @@ export default function CardEditorPage() {
   if (!subject || !topic || (!isNew && !card)) return <EmptyState title="Karta nenalezena" />;
 
   return (
-    <div className="subject-color" style={subjectColorStyle(subject.color)}>
-      <CardEditor key={cardId} back={`/subjects/${subject.id}/topics/${topic.id}`} topicId={topic.id} topicName={topic.name} card={card ?? undefined} />
+    <div className="subject-color mx-auto max-w-3xl" style={subjectColorStyle(subject.color)}>
+      <CardEditor key={cardId} back={`/subjects/${subject.id}/topics/${topic.id}?tab=cards`} topicId={topic.id} topicName={topic.name} card={card ?? undefined} />
     </div>
   );
 }
@@ -149,6 +149,7 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
             type="button"
             aria-pressed={card.starred}
             aria-label={card.starred ? 'Odebrat hvězdičku' : 'Označit hvězdičkou'}
+            title={card.starred ? 'Odebrat hvězdičku' : 'Označit hvězdičkou'}
             className="grid size-11 place-items-center rounded-xl text-muted hover:bg-surface-2"
             onClick={() => void setCardStarred(db, card.id, !card.starred)}
           >
@@ -234,6 +235,7 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
                     checked={form.correctIndex === i}
                     onChange={() => set('correctIndex', i)}
                     aria-label={`Možnost ${i + 1} je správná`}
+                    title="Správná možnost"
                   />
                   <input
                     className={inputClass}
@@ -245,6 +247,7 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
                     type="button"
                     className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface-2 disabled:opacity-30"
                     aria-label={`Odebrat možnost ${i + 1}`}
+                    title="Odebrat možnost"
                     disabled={form.options.length <= MCQ_MIN_OPTIONS}
                     onClick={() =>
                       setForm((f) => ({

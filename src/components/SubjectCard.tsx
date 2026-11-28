@@ -21,7 +21,7 @@ export function SubjectCard({ overview, today, to, footer, dueToday }: SubjectCa
   const examPassed = subject.examDate ? subject.examDate < today : false;
   return (
     <article
-      className="subject-color relative overflow-hidden rounded-2xl border border-border bg-surface"
+      className="subject-color relative overflow-hidden rounded-2xl border border-border bg-surface transition-shadow hover:border-subject/50 hover:shadow-md"
       style={subjectColorStyle(subject.color)}
     >
       <div className="absolute inset-y-0 left-0 w-1.5 bg-subject" aria-hidden="true" />

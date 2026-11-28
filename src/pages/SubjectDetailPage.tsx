@@ -62,6 +62,8 @@ export default function SubjectDetailPage() {
     <div className="subject-color" style={subjectColorStyle(subject.color)}>
       <BackLink to="/subjects" label="Předměty" />
 
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0">
       <header className={`${cardClass} relative overflow-hidden p-5 pl-7`}>
         <div className="absolute inset-y-0 left-0 w-1.5 bg-subject" aria-hidden="true" />
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -77,10 +79,10 @@ export default function SubjectDetailPage() {
             {subject.examNote && <p className="mt-1 text-muted">{subject.examNote}</p>}
           </div>
           <div className="flex gap-1">
-            <button type="button" className={iconBtn} aria-label="Upravit předmět" onClick={() => setEditing(true)}>
+            <button type="button" className={iconBtn} aria-label="Upravit předmět" title="Upravit předmět" onClick={() => setEditing(true)}>
               <Pencil size={20} aria-hidden="true" />
             </button>
-            <button type="button" className={iconBtn} aria-label="Smazat předmět" onClick={() => void onDeleteSubject()}>
+            <button type="button" className={iconBtn} aria-label="Smazat předmět" title="Smazat předmět" onClick={() => void onDeleteSubject()}>
               <Trash2 size={20} aria-hidden="true" />
             </button>
           </div>
@@ -99,21 +101,6 @@ export default function SubjectDetailPage() {
           </div>
         )}
       </header>
-
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <Link to={`/learn/review?subject=${subject.id}`} className={buttonClass('primary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
-          <GraduationCap size={20} aria-hidden="true" />
-          Opakovat
-        </Link>
-        <Link to={`/learn/quiz?subject=${subject.id}`} className={buttonClass('secondary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
-          <ListChecks size={20} aria-hidden="true" />
-          Kvíz
-        </Link>
-        <Link to={`/learn/exam?subject=${subject.id}`} className={buttonClass('secondary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
-          <ClipboardCheck size={20} aria-hidden="true" />
-          Test
-        </Link>
-      </div>
 
       <section className="mt-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -154,6 +141,7 @@ export default function SubjectDetailPage() {
                     type="button"
                     className={iconBtn}
                     aria-label={`Posunout okruh ${topic.name} nahoru`}
+                    title="Posunout nahoru"
                     disabled={i === 0}
                     onClick={() => void moveTopic(db, topic.id, -1)}
                   >
@@ -163,6 +151,7 @@ export default function SubjectDetailPage() {
                     type="button"
                     className={iconBtn}
                     aria-label={`Posunout okruh ${topic.name} dolů`}
+                    title="Posunout dolů"
                     disabled={i === topics.length - 1}
                     onClick={() => void moveTopic(db, topic.id, 1)}
                   >
@@ -175,7 +164,24 @@ export default function SubjectDetailPage() {
         )}
       </section>
 
-      <section className="mt-6" aria-labelledby="exam-history">
+        </div>
+        <aside className="space-y-6">
+      <div className="grid grid-cols-3 gap-2">
+        <Link to={`/learn/review?subject=${subject.id}`} className={buttonClass('primary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
+          <GraduationCap size={20} aria-hidden="true" />
+          Opakovat
+        </Link>
+        <Link to={`/learn/quiz?subject=${subject.id}`} className={buttonClass('secondary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
+          <ListChecks size={20} aria-hidden="true" />
+          Kvíz
+        </Link>
+        <Link to={`/learn/exam?subject=${subject.id}`} className={buttonClass('secondary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
+          <ClipboardCheck size={20} aria-hidden="true" />
+          Test
+        </Link>
+      </div>
+
+      <section aria-labelledby="exam-history">
         <h2 id="exam-history" className="mb-3 text-lg font-bold">
           Historie zkušebních testů
         </h2>
@@ -199,6 +205,9 @@ export default function SubjectDetailPage() {
           </ul>
         )}
       </section>
+
+        </aside>
+      </div>
 
       <SubjectFormDialog open={editing} onClose={() => setEditing(false)} subject={subject} />
       <TextPromptDialog

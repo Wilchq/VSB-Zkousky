@@ -16,7 +16,7 @@ export function BackupBanner() {
   return (
     <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
       <p className="min-w-0 flex-1">
-        {lastBackupAt ? 'Poslední záloha je starší než týden.' : 'Zatím nemáš žádnou zálohu.'} Data jsou jen v tomto zařízení.
+        {lastBackupAt ? 'Poslední záloha je starší než týden.' : 'Zatím nemáš žádnou zálohu.'} Data jsou jen v tomto prohlížeči.
       </p>
       <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => void downloadBackup()}>
         <Download size={16} aria-hidden="true" />
