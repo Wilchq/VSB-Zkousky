@@ -90,6 +90,7 @@ export default function NoteReaderPage() {
             <Markdown className="text-[17px]" headingIdPrefix={`n-${note.id}`}>
               {note.content}
             </Markdown>
+            {note.source && <p className="mt-3 text-sm text-muted">Zdroj: {note.source}</p>}
           </section>
         ))}
       </article>

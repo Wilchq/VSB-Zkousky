@@ -6,6 +6,7 @@ import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { Markdown } from '../components/Markdown';
 import { MistakeList } from '../components/practice/MistakeList';
+import { CardQuestionImage } from '../components/images/CardQuestionImage';
 import { OptionButton, type OptionState } from '../components/practice/OptionButton';
 import { useStudyKeys } from '../components/review/keyboard';
 import { buttonClass, cardClass, inputClass } from '../components/styles';
@@ -213,6 +214,7 @@ function QuizQuestion({ card, question, onDone }: { card: Card; question: Practi
         <p className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">
           {card.type === 'flashcard' ? 'Otevřená otázka' : CARD_TYPE_LABELS[card.type]}
         </p>
+        <CardQuestionImage card={card} />
         <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{card.question}</Markdown>
 
         {choice ? (

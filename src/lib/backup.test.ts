@@ -41,6 +41,27 @@ describe('záloha', () => {
     expect(parsed.backup?.data.examAttempts).toEqual([]);
   });
 
+  it('stará záloha verze 1 (bez obrázků) se převede na verzi 2', () => {
+    const v1 = {
+      format: 'studijni-zaloha',
+      verzeSchematu: 1,
+      exportovano: '2026-01-01T00:00:00.000Z',
+      data: {
+        ...SAMPLE_BACKUP_DATA,
+        images: undefined,
+        topicImages: undefined,
+        notes: SAMPLE_BACKUP_DATA.notes.map(({ imageRefs: _r, ...n }) => ({ ...n, content: '# x' })),
+        cards: SAMPLE_BACKUP_DATA.cards.map(({ imageRefs: _r, ...c }) => c),
+      },
+    };
+    const parsed = parseBackupText(JSON.stringify(v1));
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.migratedFrom).toBe(1);
+    expect(parsed.backup?.verzeSchematu).toBe(2);
+    expect(parsed.backup?.data.cards.every((c) => Array.isArray(c.imageRefs) && c.imageRefs.length === 0)).toBe(true);
+    expect(parsed.backup?.data.images).toEqual([]);
+  });
+
   it('chybějící migrace = srozumitelná chyba', () => {
     const old = { format: 'studijni-zaloha', verzeSchematu: 0, exportovano: 'x', data: {} };
     expect(parseBackupText(JSON.stringify(old), { schemaVersion: 1, migrations: {} }).errors[0]).toMatch(/Chybí migrace/);

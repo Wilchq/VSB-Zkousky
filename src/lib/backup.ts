@@ -4,6 +4,7 @@ import type {
   Card,
   ContentSync,
   ExamAttempt,
+  ImageMeta,
   Note,
   ReviewLog,
   ReviewState,
@@ -11,6 +12,7 @@ import type {
   StudySession,
   Subject,
   Topic,
+  TopicImage,
 } from './model';
 import { PALETTE_KEYS } from './palette';
 import { formatLocalDate } from './studyDay';
@@ -33,6 +35,9 @@ export interface BackupData {
   activeRuns: ActiveRun[];
   contentSync: ContentSync[];
   settings: Settings[];
+  /** Metadata obrázků – binární data jsou v ZIPu ve složce obrazky/. */
+  images: ImageMeta[];
+  topicImages: TopicImage[];
 }
 
 export interface BackupFile {
@@ -55,6 +60,8 @@ export const BACKUP_TABLES = [
   'activeRuns',
   'contentSync',
   'settings',
+  'images',
+  'topicImages',
 ] as const satisfies readonly (keyof BackupData)[];
 
 export function createBackup(data: BackupData, now: number): BackupFile {
@@ -89,6 +96,8 @@ const noteSchema = z.object({
   title: z.string(),
   content: z.string(),
   sourceKey: optStr,
+  source: optStr,
+  imageRefs: z.array(z.string()),
   updatedAt: z.number(),
 });
 
@@ -100,9 +109,31 @@ const cardBase = {
   tags: z.array(z.string()),
   starred: z.boolean(),
   sourceKey: optStr,
+  source: optStr,
+  image: z.object({ imageId: z.string(), alt: z.string() }).optional(),
+  imageRefs: z.array(z.string()),
   createdAt: z.number(),
   updatedAt: z.number(),
 };
+
+const imageMetaSchema = z.object({
+  id: z.string().regex(/^[0-9a-f]{64}$/),
+  mime: z.enum(['image/webp', 'image/png', 'image/jpeg', 'image/svg+xml']),
+  width: z.number(),
+  height: z.number(),
+  bytes: z.number(),
+  createdAt: z.number(),
+});
+
+const topicImageSchema = z.object({
+  id: z.string(),
+  topicId: z.string(),
+  imageId: z.string(),
+  caption: z.string(),
+  source: optStr,
+  order: z.number(),
+  sourceKey: optStr,
+});
 
 const cardSchema = z.discriminatedUnion('type', [
   z.object({ ...cardBase, type: z.literal('flashcard'), answer: z.string() }),
@@ -195,6 +226,8 @@ const backupDataSchema = z.object({
   activeRuns: z.array(activeRunSchema),
   contentSync: z.array(contentSyncSchema),
   settings: z.array(settingsSchema),
+  images: z.array(imageMetaSchema),
+  topicImages: z.array(topicImageSchema),
 });
 
 const backupHeaderSchema = z.object({
@@ -209,8 +242,18 @@ const backupHeaderSchema = z.object({
 /** Migrace dat zálohy z verze `n` na `n + 1`. Přidává se spolu s novou db.version(). */
 export type BackupMigration = (data: Record<string, unknown>) => Record<string, unknown>;
 
+const withImageRefs = (rows: unknown): unknown =>
+  Array.isArray(rows) ? rows.map((r) => (typeof r === 'object' && r !== null ? { imageRefs: [], ...r } : r)) : rows;
+
 export const BACKUP_MIGRATIONS: Record<number, BackupMigration> = {
-  // Příklad: 1: (data) => ({ ...data, novaTabulka: [] }),
+  // 1 → 2: obrázky – prázdné tabulky obrázků a imageRefs u karet a poznámek.
+  1: (data) => ({
+    ...data,
+    notes: withImageRefs(data.notes),
+    cards: withImageRefs(data.cards),
+    images: [],
+    topicImages: [],
+  }),
 };
 
 export function migrateBackupData(

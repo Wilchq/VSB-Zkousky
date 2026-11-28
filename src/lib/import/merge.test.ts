@@ -13,6 +13,7 @@ const flash = (id: string, topicId: string, question: string, answer: string, so
   answer,
   tags: [],
   starred: false,
+  imageRefs: [],
   sourceKey,
   createdAt: 0,
   updatedAt: 0,
@@ -104,8 +105,8 @@ describe('plán sloučení', () => {
       subjects: [subject('s1', 'Biologie')],
       topics: [topic('t1', 's1', 'A')],
       notes: [
-        { id: 'n1', topicId: 't1', title: 'Shrnutí', content: 'old', updatedAt: 0 },
-        { id: 'n2', topicId: 't1', title: 'Jiná', content: 'x', sourceKey: 'bio-p2', updatedAt: 0 },
+        { id: 'n1', topicId: 't1', title: 'Shrnutí', content: 'old', imageRefs: [], updatedAt: 0 },
+        { id: 'n2', topicId: 't1', title: 'Jiná', content: 'x', sourceKey: 'bio-p2', imageRefs: [], updatedAt: 0 },
       ],
     };
     const plan = buildMergePlan(
@@ -133,7 +134,7 @@ describe('plán sloučení', () => {
       subjects: [subject('s1', 'Biologie')],
       topics: [topic('t1', 's1', 'A')],
       cards: [flash('c1', 't1', 'Q', 'A')],
-      notes: [{ id: 'n1', topicId: 't1', title: 'N', content: 'x', updatedAt: 0 }],
+      notes: [{ id: 'n1', topicId: 't1', title: 'N', content: 'x', imageRefs: [], updatedAt: 0 }],
     };
     const plan = buildMergePlan(file([{ nazev: 'A', poznamky: [{ nadpis: 'N', obsah: 'x' }], karty: [{ typ: 'flashcard', otazka: 'Q', odpoved: 'A' }] }]), existing);
     expect(plan.totals).toMatchObject({ newCards: 0, updatedCards: 0, unchangedCards: 1, newNotes: 0, updatedNotes: 0, unchangedNotes: 1 });

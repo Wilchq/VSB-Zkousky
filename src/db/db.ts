@@ -4,6 +4,8 @@ import type {
   Card,
   ContentSync,
   ExamAttempt,
+  ImageData,
+  ImageMeta,
   Note,
   ReviewLog,
   ReviewState,
@@ -11,6 +13,7 @@ import type {
   StudySession,
   Subject,
   Topic,
+  TopicImage,
 } from '../lib/model';
 
 /**
@@ -33,6 +36,10 @@ export type AppDB = Dexie & {
   activeRuns: EntityTable<ActiveRun, 'id'>;
   contentSync: EntityTable<ContentSync, 'fileKey'>;
   settings: EntityTable<Settings, 'id'>;
+  images: EntityTable<ImageMeta, 'id'>;
+  imageBlobs: EntityTable<ImageData, 'id'>;
+  imageThumbs: EntityTable<ImageData, 'id'>;
+  topicImages: EntityTable<TopicImage, 'id'>;
 };
 
 export function createDb(name = DB_NAME): AppDB {
@@ -53,8 +60,33 @@ export function createDb(name = DB_NAME): AppDB {
     settings: 'id',
   });
 
-  // Další verze přidávej sem, např.:
-  // db.version(2).stores({ ... }).upgrade(async (tx) => { ... });
+  // Verze 2 – obrázky (zadání v2, sekce 8): metadata, data a náhledy odděleně, galerie okruhů,
+  // multiEntry indexy imageRefs u karet a poznámek.
+  db.version(2)
+    .stores({
+      notes: 'id, topicId, sourceKey, *imageRefs',
+      cards: 'id, topicId, type, sourceKey, starred, *imageRefs',
+      images: 'id, createdAt',
+      imageBlobs: 'id',
+      imageThumbs: 'id',
+      topicImages: 'id, topicId, imageId, [topicId+order], sourceKey',
+    })
+    .upgrade(async (tx) => {
+      await tx
+        .table('notes')
+        .toCollection()
+        .modify((n: { imageRefs?: string[] }) => {
+          if (!Array.isArray(n.imageRefs)) n.imageRefs = [];
+        });
+      await tx
+        .table('cards')
+        .toCollection()
+        .modify((c: { imageRefs?: string[] }) => {
+          if (!Array.isArray(c.imageRefs)) c.imageRefs = [];
+        });
+    });
+
+  // Další verze přidávej sem: db.version(3).stores({ ... }).upgrade(...)
 
   return db;
 }
@@ -75,6 +107,10 @@ export function allTables(d: AppDB = db) {
     d.activeRuns,
     d.contentSync,
     d.settings,
+    d.images,
+    d.imageBlobs,
+    d.imageThumbs,
+    d.topicImages,
   ];
 }
 

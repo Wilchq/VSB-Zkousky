@@ -1,10 +1,52 @@
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { normalizeMath } from '../lib/markdown';
 import { headingId } from '../lib/toc';
+import { markdownImages, parseImageUrl } from '../lib/images';
+import { openImageViewer, type ViewerItem } from '../store/viewer';
+import { StoredImage } from './images/StoredImage';
+
+/** Povolí interní odkazy `obrazek:<id>`, ostatní adresy ošetří výchozí funkcí react-markdown. */
+function urlTransform(url: string): string {
+  return parseImageUrl(url) ? url : defaultUrlTransform(url);
+}
+
+/** Obrázky z jednoho Markdownu pro procházení šipkami v prohlížeči. */
+function viewerItems(markdown: string): ViewerItem[] {
+  return markdownImages(markdown)
+    .map((img) => ({ id: parseImageUrl(img.target), alt: img.alt }))
+    .filter((x): x is { id: string; alt: string } => !!x.id)
+    .map((x) => ({ imageId: x.id, caption: x.alt || undefined }));
+}
+
+function imageComponents(markdown: string, inline: boolean): Components {
+  return {
+    img: ({ src, alt }) => {
+      const id = typeof src === 'string' ? parseImageUrl(src) : null;
+      const text = alt ?? '';
+      if (!id) {
+        // Obrázek z internetu (funguje jen online).
+        return <img src={typeof src === 'string' ? src : undefined} alt={text} loading="lazy" decoding="async" className="max-w-full rounded-lg" />;
+      }
+      const open = (el: HTMLElement) => {
+        const items = viewerItems(markdown);
+        openImageViewer(items, Math.max(0, items.findIndex((i) => i.imageId === id)), el);
+      };
+      if (inline) {
+        return <StoredImage imageId={id} alt={text} maxHeight="45vh" className="mx-auto my-2" onOpen={open} />;
+      }
+      return (
+        <span className="md-figure my-4 block">
+          <StoredImage imageId={id} alt={text} maxHeight="70vh" className="mx-auto" onOpen={open} />
+          {text && <span className="mt-1.5 block text-center text-sm text-muted">{text}</span>}
+        </span>
+      );
+    },
+  };
+}
 
 const INLINE_COMPONENTS: Components = {
   p: ({ children }) => <>{children}</>,
@@ -49,18 +91,21 @@ export default function MarkdownRenderer({
   className?: string;
   headingIdPrefix?: string;
 }) {
-  const components = inline
+  const normalized = normalizeMath(children);
+  const base = inline
     ? { ...BLOCK_COMPONENTS, ...INLINE_COMPONENTS }
     : headingIdPrefix
       ? { ...BLOCK_COMPONENTS, ...headingComponents(headingIdPrefix) }
       : BLOCK_COMPONENTS;
+  const components = normalized.includes('![') ? { ...base, ...imageComponents(normalized, !!inline) } : base;
   const content = (
     <ReactMarkdown
+      urlTransform={urlTransform}
       remarkPlugins={[remarkGfm, remarkMath]}
       rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false }]]}
       components={components}
     >
-      {normalizeMath(children)}
+      {normalized}
     </ReactMarkdown>
   );
   return inline ? <span className={`md-inline ${className}`}>{content}</span> : <div className={`md ${className}`}>{content}</div>;

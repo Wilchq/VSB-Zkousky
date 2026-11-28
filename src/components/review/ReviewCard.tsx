@@ -6,6 +6,7 @@ import { shuffle } from '../../lib/shuffle';
 import { Markdown } from '../Markdown';
 import { buttonClass, inputClass } from '../styles';
 import { useStudyKeys } from './keyboard';
+import { CardQuestionImage } from '../images/CardQuestionImage';
 import { RatingBar } from './RatingBar';
 
 interface ReviewCardProps {
@@ -21,10 +22,11 @@ export function ReviewCard({ card, preview, onRate, busy }: ReviewCardProps) {
   return <ChoiceCard card={card} preview={preview} onRate={onRate} busy={busy} />;
 }
 
-function Question({ card }: { card: Card }) {
+function Question({ card, withImage = true }: { card: Card; withImage?: boolean }) {
   return (
     <>
       <p className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">{CARD_TYPE_LABELS[card.type]}</p>
+      {withImage && <CardQuestionImage card={card} />}
       <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{card.question}</Markdown>
     </>
   );
@@ -79,7 +81,7 @@ function FlipCard({ card, preview, onRate, busy }: ReviewCardProps & { card: Ext
             </button>
           </div>
           <div className={`${faceClass} flip-back`} inert={!flipped} aria-live="polite">
-            <Question card={card} />
+            <Question card={card} withImage={false} />
             <hr className="my-4 border-border" />
             {card.type === 'open' && own.trim() ? (
               <div className="grid gap-3 sm:grid-cols-2">
