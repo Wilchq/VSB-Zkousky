@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, CalendarClock, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, ClipboardCheck, GraduationCap, ListChecks, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
@@ -9,9 +9,9 @@ import { SubjectFormDialog } from '../components/SubjectFormDialog';
 import { TextPromptDialog } from '../components/TextPromptDialog';
 import { buttonClass, cardClass } from '../components/styles';
 import { db } from '../db/db';
-import { useSubject, useSubjectOverviews, useTopicCounts, useTopics } from '../db/hooks';
+import { useExamAttempts, useSubject, useSubjectOverviews, useTopicCounts, useTopics } from '../db/hooks';
 import { countSubjectContent, createTopic, deleteSubject, moveTopic } from '../db/repo/content';
-import { examCountdown, formatDay } from '../lib/format';
+import { examCountdown, formatDateTime, formatDay } from '../lib/format';
 import { subjectColorStyle } from '../lib/palette';
 import { plural, WORDS } from '../lib/plural';
 import { confirmDialog } from '../store/dialog';
@@ -27,6 +27,7 @@ export default function SubjectDetailPage() {
   const counts = useTopicCounts(subjectId);
   const overview = useSubjectOverviews()?.find((o) => o.subject.id === subjectId);
   const today = useToday();
+  const attempts = useExamAttempts(subjectId);
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [addingTopic, setAddingTopic] = useState(false);
@@ -99,6 +100,21 @@ export default function SubjectDetailPage() {
         )}
       </header>
 
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        <Link to={`/learn/review?subject=${subject.id}`} className={buttonClass('primary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
+          <GraduationCap size={20} aria-hidden="true" />
+          Opakovat
+        </Link>
+        <Link to={`/learn/quiz?subject=${subject.id}`} className={buttonClass('secondary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
+          <ListChecks size={20} aria-hidden="true" />
+          Kvíz
+        </Link>
+        <Link to={`/learn/exam?subject=${subject.id}`} className={buttonClass('secondary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
+          <ClipboardCheck size={20} aria-hidden="true" />
+          Test
+        </Link>
+      </div>
+
       <section className="mt-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">Okruhy</h2>
@@ -155,6 +171,31 @@ export default function SubjectDetailPage() {
                 </li>
               );
             })}
+          </ul>
+        )}
+      </section>
+
+      <section className="mt-6" aria-labelledby="exam-history">
+        <h2 id="exam-history" className="mb-3 text-lg font-bold">
+          Historie zkušebních testů
+        </h2>
+        {!attempts || attempts.length === 0 ? (
+          <p className="text-muted">Zatím žádný test. Vyzkoušej si nanečisto, jak bys u zkoušky dopadl.</p>
+        ) : (
+          <ul className={`${cardClass} divide-y divide-border`}>
+            {attempts.map((a) => (
+              <li key={a.id} className="flex items-center gap-4 px-4 py-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-2 text-xl font-bold" aria-label={`Známka ${a.grade}`}>
+                  {a.grade}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold tabular-nums">
+                    {a.percent} % <span className="font-normal text-muted">({a.correctCount}/{a.questionCount})</span>
+                  </p>
+                  <p className="text-sm text-muted">{formatDateTime(a.finishedAt)}</p>
+                </div>
+              </li>
+            ))}
           </ul>
         )}
       </section>

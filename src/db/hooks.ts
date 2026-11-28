@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
-import type { Card, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { Card, ExamAttempt, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
+import { loadExamRun, loadQuizRun } from './repo/practice';
 import type { SrsRunState } from '../lib/srsSession';
 import { useSettingsStore } from '../store/settings';
 import { loadDueSummary, loadSrsRun, type DueSummary } from './repo/review';
@@ -104,4 +106,17 @@ export function useActiveSrsRun(today: string): SrsRunState | null | undefined {
     const run = await loadSrsRun(db);
     return run && run.studyDay === today && run.position < run.queue.length ? run : null;
   }, [today]);
+}
+
+/** Rozpracovaný kvíz a test. */
+export function useActivePracticeRuns(): { quiz: QuizRunState | null; exam: ExamRunState | null } | undefined {
+  return useLiveQuery(async () => ({ quiz: await loadQuizRun(db), exam: await loadExamRun(db) }));
+}
+
+/** Historie zkušebních testů předmětu (nejnovější první). */
+export function useExamAttempts(subjectId: string | undefined): ExamAttempt[] | undefined {
+  return useLiveQuery(
+    async () => (subjectId ? (await db.examAttempts.where('subjectId').equals(subjectId).toArray()).sort((a, b) => b.finishedAt - a.finishedAt) : []),
+    [subjectId],
+  );
 }
