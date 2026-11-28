@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, type AppDB } from '../db';
 import { buildMergePlan } from '../../lib/import/merge';
 import { parseImportText } from '../../lib/import/parse';
-import { SAMPLE_IMPORT_JSON } from '../../lib/import/sampleJson';
+import { TEXT_SAMPLE_JSON as SAMPLE_IMPORT_JSON } from '../../lib/import/sampleJson';
 import { applyMergePlan, loadExistingForMerge } from './import';
 import { createCard, createSubject, createTopic } from './content';
 
@@ -29,19 +29,19 @@ async function importText(text: string, now = NOW) {
 describe('zápis importu', () => {
   it('import ukázky vytvoří předmět, okruh, poznámku a karty', async () => {
     const { result } = await importText(SAMPLE_IMPORT_JSON);
-    expect(result.totals.newCards).toBe(5);
+    expect(result.totals.newCards).toBe(4);
     expect(await db.subjects.count()).toBe(1);
     expect(await db.topics.count()).toBe(1);
     expect(await db.notes.count()).toBe(1);
-    expect(await db.cards.count()).toBe(5);
+    expect(await db.cards.count()).toBe(4);
   });
 
   it('opakovaný import stejného souboru nevytvoří duplikáty', async () => {
     await importText(SAMPLE_IMPORT_JSON);
     const { plan } = await importText(SAMPLE_IMPORT_JSON, NOW + 1000);
-    expect(plan.totals).toMatchObject({ newCards: 0, updatedCards: 0, unchangedCards: 5, newNotes: 0 });
+    expect(plan.totals).toMatchObject({ newCards: 0, updatedCards: 0, unchangedCards: 4, newNotes: 0 });
     expect(await db.subjects.count()).toBe(1);
-    expect(await db.cards.count()).toBe(5);
+    expect(await db.cards.count()).toBe(4);
   });
 
   it('aktualizace zachová postup, záznamy i hvězdičku; nic se nemaže', async () => {
@@ -62,7 +62,7 @@ describe('zápis importu', () => {
     expect(await db.cards.get(own.id)).toBeDefined();
     expect(await db.subjects.count()).toBe(1);
     expect(await db.topics.count()).toBe(1);
-    expect(await db.cards.count()).toBe(6);
+    expect(await db.cards.count()).toBe(5);
     expect((await db.subjects.get(s.id))?.color).toBe('green');
   });
 });

@@ -12,7 +12,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",
     "validate:content": "tsx scripts/validate-content.ts",
-    "generate-pwa-assets": "pwa-assets-generator"
+    "generate-pwa-assets": "pwa-assets-generator",
+    "balicek:check": "tsx scripts/balicek.ts check",
+    "balicek:pack": "tsx scripts/balicek.ts pack"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

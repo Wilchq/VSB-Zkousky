@@ -1,4 +1,5 @@
-import type { Card, CardContent, Note, Subject, Topic } from '../model';
+import type { Card, CardContent, Note, Subject, Topic, TopicImage } from '../model';
+import { imageUrl, rewriteImageTargets } from '../images';
 import { normalizeName } from '../normalize';
 import { importCardToContent } from './convert';
 import type { ImportFile } from './format';
@@ -35,6 +36,19 @@ export interface PlanCounts {
   newNotes: number;
   updatedNotes: number;
   unchangedNotes: number;
+  newGallery: number;
+  updatedGallery: number;
+  unchangedGallery: number;
+}
+
+export interface GalleryPlan {
+  action: ItemAction;
+  existingId?: string;
+  imageId: string;
+  caption: string;
+  source?: string;
+  /** Cesta v balíčku (párovací klíč). */
+  sourceKey: string;
 }
 
 export interface TopicPlan {
@@ -43,6 +57,7 @@ export interface TopicPlan {
   existingId?: string;
   cards: CardPlan[];
   notes: NotePlan[];
+  gallery: GalleryPlan[];
   counts: PlanCounts;
 }
 
@@ -57,11 +72,14 @@ export interface ExistingData {
   topics: readonly Topic[];
   cards: readonly Card[];
   notes: readonly Note[];
+  topicImages?: readonly TopicImage[];
 }
 
 export interface MergeOptions {
   /** Importovat do tohoto předmětu místo párování podle názvu ze souboru. */
   targetSubjectId?: string;
+  /** Obrázky balíčku: cesta v balíčku → id uloženého obrázku (SHA-256). */
+  images?: ReadonlyMap<string, string>;
 }
 
 const emptyCounts = (): PlanCounts => ({
@@ -71,6 +89,9 @@ const emptyCounts = (): PlanCounts => ({
   newNotes: 0,
   updatedNotes: 0,
   unchangedNotes: 0,
+  newGallery: 0,
+  updatedGallery: 0,
+  unchangedGallery: 0,
 });
 
 function sameArray<T>(a: readonly T[], b: readonly T[]): boolean {
@@ -83,6 +104,8 @@ export function cardContentEquals(card: Card, content: CardContent): boolean {
   if (card.question !== content.question) return false;
   if ((card.explanation ?? '') !== (content.explanation ?? '')) return false;
   if (!sameArray(card.tags, content.tags)) return false;
+  if ((card.source ?? '') !== (content.source ?? '')) return false;
+  if ((card.image?.imageId ?? '') !== (content.image?.imageId ?? '') || (card.image?.alt ?? '') !== (content.image?.alt ?? '')) return false;
   switch (content.type) {
     case 'flashcard':
     case 'open':
@@ -105,6 +128,15 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
   const notesBySourceKey = new Map(existing.notes.filter((n) => n.sourceKey).map((n) => [n.sourceKey as string, n]));
   const usedCards = new Set<string>();
   const usedNotes = new Set<string>();
+  const usedGallery = new Set<string>();
+
+  // Cesty obrázků v balíčku → interní odkazy; porovnání „beze změny“ až po přepsání.
+  const pathMap = new Map<string, string>();
+  for (const [path, id] of options.images ?? []) {
+    pathMap.set(path, imageUrl(id));
+    pathMap.set(`./${path}`, imageUrl(id));
+  }
+  const rewrite = (md: string) => (pathMap.size ? rewriteImageTargets(md, pathMap) : md);
 
   const topicPlans = new Map<string, TopicPlan>();
 
@@ -113,15 +145,39 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
     let plan = topicPlans.get(key);
     if (!plan) {
       const existingTopic = subjectTopics.find((et) => normalizeName(et.name) === key);
-      plan = { name: existingTopic?.name ?? t.nazev.trim(), existingId: existingTopic?.id, cards: [], notes: [], counts: emptyCounts() };
+      plan = { name: existingTopic?.name ?? t.nazev.trim(), existingId: existingTopic?.id, cards: [], notes: [], gallery: [], counts: emptyCounts() };
       topicPlans.set(key, plan);
     }
     const topicId = plan.existingId;
     const topicCards = topicId ? existing.cards.filter((c) => c.topicId === topicId) : [];
     const topicNotes = topicId ? existing.notes.filter((n) => n.topicId === topicId) : [];
+    const topicGallery = topicId ? (existing.topicImages ?? []).filter((g) => g.topicId === topicId) : [];
+    const galleryCaptions = new Map((t.obrazky ?? []).map((g) => [g.soubor, g.popis.trim()]));
+
+    for (const img of t.obrazky ?? []) {
+      const imageId = options.images?.get(img.soubor);
+      if (!imageId) continue;
+      const caption = img.popis.trim();
+      const source = img.zdroj?.trim() || undefined;
+      const match = topicGallery.find((g) => g.sourceKey === img.soubor && !usedGallery.has(g.id));
+      if (match) {
+        usedGallery.add(match.id);
+        const unchanged = match.imageId === imageId && match.caption === caption && (match.source ?? '') === (source ?? '');
+        plan.gallery.push({ action: unchanged ? 'unchanged' : 'update', existingId: match.id, imageId, caption, source, sourceKey: img.soubor });
+        if (unchanged) plan.counts.unchangedGallery++;
+        else plan.counts.updatedGallery++;
+      } else {
+        plan.gallery.push({ action: 'new', imageId, caption, source, sourceKey: img.soubor });
+        plan.counts.newGallery++;
+      }
+    }
 
     for (const ic of t.karty ?? []) {
-      const content = importCardToContent(ic);
+      const content = importCardToContent(ic, {
+        rewrite,
+        imageId: (path) => options.images?.get(path),
+        galleryCaption: (path) => galleryCaptions.get(path),
+      });
       let match: Card | undefined;
       if (ic.id) {
         const byKey = cardsBySourceKey.get(ic.id);
@@ -135,6 +191,9 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
       }
       if (match) {
         usedCards.add(match.id);
+        // Zdroj a obrázek, které import neuvádí, zůstanou (např. ručně přidané).
+        if (content.source === undefined && match.source) content.source = match.source;
+        if (content.image === undefined && match.image) content.image = match.image;
         const unchanged = cardContentEquals(match, content) && match.topicId === topicId && (!ic.id || match.sourceKey === ic.id);
         plan.cards.push({ action: unchanged ? 'unchanged' : 'update', existingId: match.id, content, sourceKey: ic.id ?? match.sourceKey });
         if (unchanged) plan.counts.unchangedCards++;
@@ -146,6 +205,8 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
     }
 
     for (const n of t.poznamky ?? []) {
+      const noteContent = rewrite(n.obsah);
+      const noteSource = n.zdroj?.trim() || undefined;
       let match: Note | undefined;
       if (n.id) {
         const byKey = notesBySourceKey.get(n.id);
@@ -157,12 +218,25 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
       }
       if (match) {
         usedNotes.add(match.id);
-        const unchanged = match.title === n.nadpis.trim() && match.content === n.obsah && match.topicId === topicId && (!n.id || match.sourceKey === n.id);
-        plan.notes.push({ action: unchanged ? 'unchanged' : 'update', existingId: match.id, title: n.nadpis.trim(), content: n.obsah, sourceKey: n.id ?? match.sourceKey });
+        const effectiveSource = noteSource ?? match.source;
+        const unchanged =
+          match.title === n.nadpis.trim() &&
+          match.content === noteContent &&
+          (match.source ?? '') === (effectiveSource ?? '') &&
+          match.topicId === topicId &&
+          (!n.id || match.sourceKey === n.id);
+        plan.notes.push({
+          action: unchanged ? 'unchanged' : 'update',
+          existingId: match.id,
+          title: n.nadpis.trim(),
+          content: noteContent,
+          sourceKey: n.id ?? match.sourceKey,
+          source: effectiveSource,
+        });
         if (unchanged) plan.counts.unchangedNotes++;
         else plan.counts.updatedNotes++;
       } else {
-        plan.notes.push({ action: 'new', title: n.nadpis.trim(), content: n.obsah, sourceKey: n.id });
+        plan.notes.push({ action: 'new', title: n.nadpis.trim(), content: noteContent, sourceKey: n.id, source: noteSource });
         plan.counts.newNotes++;
       }
     }
@@ -179,5 +253,9 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
 /** Má plán vůbec nějakou změnu? */
 export function planHasChanges(plan: MergePlan): boolean {
   const t = plan.totals;
-  return !plan.subject.existingId || plan.topics.some((x) => !x.existingId) || t.newCards + t.updatedCards + t.newNotes + t.updatedNotes > 0;
+  return (
+    !plan.subject.existingId ||
+    plan.topics.some((x) => !x.existingId) ||
+    t.newCards + t.updatedCards + t.newNotes + t.updatedNotes + t.newGallery + t.updatedGallery > 0
+  );
 }

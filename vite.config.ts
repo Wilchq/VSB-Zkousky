@@ -17,6 +17,17 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Obrázky balíčků z content/ zvlášť – nejsou v offline cache (po synchronizaci jsou v IndexedDB).
+        assetFileNames: (info) =>
+          (info.originalFileNames ?? []).some((n) => n.replace(/\\/g, '/').includes('content/'))
+            ? 'assets/content/[name]-[hash][extname]'
+            : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -45,6 +56,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,json}'],
+        globIgnores: ['assets/content/**'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
       },

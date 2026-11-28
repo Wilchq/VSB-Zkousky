@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeImportResult } from './summary';
 
-const t = (newCards = 0, updatedCards = 0, newNotes = 0) => ({ newCards, updatedCards, unchangedCards: 0, newNotes, updatedNotes: 0, unchangedNotes: 0 });
+const t = (newCards = 0, updatedCards = 0, newNotes = 0) => ({ newCards, updatedCards, unchangedCards: 0, newNotes, updatedNotes: 0, unchangedNotes: 0, newGallery: 0, updatedGallery: 0, unchangedGallery: 0 });
 
 describe('souhrn importu', () => {
   it('tvary podle čísla', () => {

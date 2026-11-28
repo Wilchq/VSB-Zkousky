@@ -4,6 +4,8 @@ import { CARD_TYPE_LABELS } from '../lib/model';
 import { plural, WORDS } from '../lib/plural';
 import { Markdown } from './Markdown';
 import { cardClass } from './styles';
+import { StoredImage } from './images/StoredImage';
+import { openImageViewer } from '../store/viewer';
 
 const ACTION_LABEL: Record<ItemAction, string> = { new: 'nová', update: 'aktualizace', unchanged: 'beze změny' };
 const ACTION_STYLE: Record<ItemAction, string> = {
@@ -15,6 +17,7 @@ const ACTION_STYLE: Record<ItemAction, string> = {
 function CountsLine({ counts }: { counts: PlanCounts }) {
   const parts = [`nové ${counts.newCards}`, `aktualizované ${counts.updatedCards}`, `beze změny ${counts.unchangedCards}`];
   const notes = counts.newNotes + counts.updatedNotes + counts.unchangedNotes;
+  const gallery = counts.newGallery + counts.updatedGallery + counts.unchangedGallery;
   return (
     <p className="text-xs text-muted">
       Karty: {parts.join(' · ')}
@@ -22,6 +25,12 @@ function CountsLine({ counts }: { counts: PlanCounts }) {
         <>
           <br />
           Poznámky: nové {counts.newNotes} · aktualizované {counts.updatedNotes}
+        </>
+      )}
+      {gallery > 0 && (
+        <>
+          <br />
+          Galerie: nové {counts.newGallery} · aktualizované {counts.updatedGallery} · beze změny {counts.unchangedGallery}
         </>
       )}
     </p>
@@ -62,6 +71,11 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
               Poznámky: nové {t.newNotes} · aktualizované {t.updatedNotes} · beze změny {t.unchangedNotes}
             </p>
           )}
+          {t.newGallery + t.updatedGallery + t.unchangedGallery > 0 && (
+            <p className="text-sm font-medium">
+              Galerie: nové {t.newGallery} · aktualizované {t.updatedGallery} · beze změny {t.unchangedGallery}
+            </p>
+          )}
           <p className="mt-1 text-xs text-muted">
             Celkem {plural(t.newCards + t.updatedCards + t.unchangedCards, WORDS.card)} v souboru. Import nic nemaže.
           </p>
@@ -92,6 +106,34 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
       {topic && (
         <section className={`${cardClass} min-w-0`} aria-label={`Detail okruhu ${topic.name}`}>
           <h3 className="border-b border-border px-4 py-3 font-bold">{topic.name}</h3>
+          {topic.gallery.length > 0 && (
+            <div className="border-b border-border p-4">
+              <p className="mb-2 text-sm font-semibold">Obrázky v galerii</p>
+              <ul className="flex flex-wrap gap-3">
+                {topic.gallery.map((g, i) => (
+                  <li key={g.sourceKey} className="w-32 text-xs">
+                    <div className="flex h-24 items-center justify-center rounded-lg bg-surface-2/60 p-1">
+                      <StoredImage
+                        imageId={g.imageId}
+                        alt={g.caption}
+                        variant="thumb"
+                        maxHeight="5.5rem"
+                        onOpen={(el) =>
+                          openImageViewer(
+                            topic.gallery.map((x) => ({ imageId: x.imageId, caption: x.caption, source: x.source })),
+                            i,
+                            el,
+                          )
+                        }
+                      />
+                    </div>
+                    <p className="mt-1 line-clamp-2">{g.caption}</p>
+                    <span className={`mt-0.5 inline-block rounded-full px-1.5 py-0.5 font-semibold ${ACTION_STYLE[g.action]}`}>{ACTION_LABEL[g.action]}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <ul className="max-h-[70dvh] divide-y divide-border overflow-y-auto">
             {topic.notes.map((n, j) => (
               <li key={`n${j}`} className="px-4 py-2 text-sm">
