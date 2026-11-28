@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { validateContentFiles } from './contentValidation';
+
+const file = (predmet: string, karty: unknown[], poznamky: unknown[] = []) =>
+  JSON.stringify({ verze: 1, predmet, okruhy: [{ nazev: 'Okruh', poznamky, karty }] });
+
+const card = (id?: string, otazka = `Otázka ${id}`) => ({ ...(id && { id }), typ: 'flashcard', otazka, odpoved: 'A' });
+
+describe('validate:content', () => {
+  it('platné soubory', () => {
+    const r = validateContentFiles([
+      { name: 'bio.json', text: file('Biologie', [card('bio-o-1'), card('bio-o-2')], [{ id: 'bio-o-p1', nadpis: 'N', obsah: 'x' }]) },
+      { name: 'chem.json', text: file('Chemie', [card('chem-o-1')]) },
+    ]);
+    expect(r.map((x) => x.errors)).toEqual([[], []]);
+    expect(r[0].file?.okruhy[0].karty).toHaveLength(2);
+  });
+
+  it('chybějící id', () => {
+    const r = validateContentFiles([{ name: 'bio.json', text: file('Biologie', [card('bio-o-1'), card(undefined, 'Bez id')], [{ nadpis: 'N', obsah: 'x' }]) }]);
+    expect(r[0].errors).toEqual([
+      'Okruh 1 („Okruh“), poznámka 1: chybí povinné pole „id“ (v content/ je povinné).',
+      'Okruh 1 („Okruh“), karta 2: chybí povinné pole „id“ (v content/ je povinné).',
+    ]);
+    expect(r[0].file).toBeUndefined();
+  });
+
+  it('duplicitní id v jednom souboru i napříč soubory', () => {
+    const r = validateContentFiles([
+      { name: 'bio.json', text: file('Biologie', [card('x-1'), card('x-1', 'Jiná')]) },
+      { name: 'chem.json', text: file('Chemie', [card('chem-1')]) },
+      { name: 'fyz.json', text: file('Fyzika', [card('chem-1', 'Fyzika?')]) },
+    ]);
+    expect(r[0].errors).toContain('Okruh 1 („Okruh“), karta 2: id „x-1“ už je použité (Okruh 1 („Okruh“), karta 1).');
+    expect(r[1].errors).toEqual([]);
+    expect(r[2].errors).toEqual(['Okruh „Okruh“: id „chem-1“ už je použité v souboru chem.json (id musí být unikátní napříč všemi soubory).']);
+  });
+
+  it('neplatný JSON', () => {
+    expect(validateContentFiles([{ name: 'x.json', text: '{ "verze": 1, ' }])[0].errors[0]).toMatch(/Neplatný JSON/);
+  });
+});

@@ -1,3 +1,4 @@
+import { BackupBanner } from '../components/BackupBanner';
 import { PageHeader } from '../components/PageHeader';
 import { PageFallback } from '../components/Layout';
 import { NoSubjects } from '../components/NoSubjects';
@@ -16,6 +17,7 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader title="Nástěnka" />
+      <BackupBanner />
       {overviews.length === 0 ? (
         <NoSubjects />
       ) : (

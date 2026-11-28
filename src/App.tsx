@@ -11,6 +11,7 @@ const NoteReaderPage = lazy(() => import('./pages/NoteReaderPage'));
 const NoteEditorPage = lazy(() => import('./pages/NoteEditorPage'));
 const CardEditorPage = lazy(() => import('./pages/CardEditorPage'));
 const ImportPage = lazy(() => import('./pages/ImportPage'));
+const ImportHelpPage = lazy(() => import('./pages/ImportHelpPage'));
 const StatsPage = lazy(() => import('./pages/StatsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -29,6 +30,7 @@ export function App() {
           <Route path="subjects/:subjectId/topics/:topicId/notes/:noteId" element={<NoteEditorPage />} />
           <Route path="subjects/:subjectId/topics/:topicId/cards/:cardId" element={<CardEditorPage />} />
           <Route path="import" element={<ImportPage />} />
+          <Route path="import/help" element={<ImportHelpPage />} />
           <Route path="stats" element={<StatsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />

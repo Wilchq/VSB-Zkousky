@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpenText, ChevronRight, FilePlus2, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { BookOpenText, ChevronRight, FilePlus2, ListPlus, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
+import { BulkAddDialog } from '../components/BulkAddDialog';
 import { CardStatusBadge } from '../components/CardStatusBadge';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
@@ -33,6 +34,7 @@ export default function TopicPage() {
   const tab: Tab = params.get('tab') === 'notes' ? 'notes' : 'cards';
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   if (subject === undefined || topic === undefined || !cards || !notes) return <PageFallback />;
   if (!subject || !topic) {
@@ -101,6 +103,10 @@ export default function TopicPage() {
       {tab === 'cards' ? (
         <section role="tabpanel" id="panel-cards" aria-labelledby="tab-cards">
           <div className="mb-3 flex flex-wrap justify-end gap-2">
+            <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => setBulkOpen(true)}>
+              <ListPlus size={16} aria-hidden="true" />
+              Hromadně přidat
+            </button>
             <Link to={`${base}/cards/new`} className={buttonClass('primary', 'sm')}>
               <Plus size={16} aria-hidden="true" />
               Přidat kartu
@@ -164,6 +170,7 @@ export default function TopicPage() {
           )}
         </section>
       )}
+      <BulkAddDialog open={bulkOpen} onClose={() => setBulkOpen(false)} subject={subject} topic={topic} />
       <TextPromptDialog
         open={renaming}
         title="Přejmenovat okruh"

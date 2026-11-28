@@ -1,0 +1,53 @@
+import type { ImportFile } from './format';
+import { parseImportText } from './parse';
+import { normalizeName } from '../normalize';
+
+export interface ContentFileInput {
+  name: string;
+  text: string;
+}
+
+export interface ContentFileReport {
+  name: string;
+  errors: string[];
+  warnings: string[];
+  file?: ImportFile;
+}
+
+/**
+ * Validace souborů ve složce content/: stejné schéma jako import, ale `id` je povinné
+ * a musí být unikátní napříč VŠEMI soubory.
+ */
+export function validateContentFiles(files: readonly ContentFileInput[]): ContentFileReport[] {
+  const reports: ContentFileReport[] = files.map((f) => {
+    const r = parseImportText(f.text, { requireIds: true });
+    return { name: f.name, errors: [...r.errors], warnings: [...r.warnings], file: r.data };
+  });
+
+  const idOwners = new Map<string, string>();
+  const subjectOwners = new Map<string, string>();
+  for (const report of reports) {
+    if (!report.file) continue;
+    const subjectKey = normalizeName(report.file.predmet);
+    const otherSubjectFile = subjectOwners.get(subjectKey);
+    if (otherSubjectFile) {
+      report.warnings.push(`Předmět „${report.file.predmet}“ je i v souboru ${otherSubjectFile} – obsah se sloučí do jednoho předmětu.`);
+    } else {
+      subjectOwners.set(subjectKey, report.name);
+    }
+    for (const topic of report.file.okruhy) {
+      const ids = [...(topic.poznamky ?? []).map((n) => n.id), ...(topic.karty ?? []).map((c) => c.id)];
+      for (const id of ids) {
+        if (!id) continue;
+        const owner = idOwners.get(id);
+        if (owner && owner !== report.name) {
+          report.errors.push(`Okruh „${topic.nazev}“: id „${id}“ už je použité v souboru ${owner} (id musí být unikátní napříč všemi soubory).`);
+        } else {
+          idOwners.set(id, report.name);
+        }
+      }
+    }
+    if (report.errors.length > 0) report.file = undefined;
+  }
+  return reports;
+}

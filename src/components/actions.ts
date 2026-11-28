@@ -1,6 +1,5 @@
 import { db } from '../db/db';
 import { deleteSampleData } from '../db/repo/content';
-import { loadSampleData } from '../db/repo/sample';
 import { confirmDialog } from '../store/dialog';
 import { useSettingsStore } from '../store/settings';
 import { toast } from '../store/toast';
@@ -25,7 +24,54 @@ export async function askDeleteSampleData(): Promise<boolean> {
 export async function loadSample(): Promise<string> {
   const now = Date.now();
   const today = toStudyDay(now, useSettingsStore.getState().settings.dayStartHour);
+  const { loadSampleData } = await import('../db/repo/sample');
   const id = await loadSampleData(db, now, today);
   toast('Ukázkový předmět byl načten.', 'success');
   return id;
+}
+
+/* ---------- Obsah z repozitáře (content/) ---------- */
+
+let syncRunning = false;
+
+/** Při startu sloučí změněné soubory z content/ a ukáže toast. */
+export async function runContentSync(): Promise<void> {
+  if (syncRunning) return;
+  syncRunning = true;
+  try {
+    const { contentFileLoaders } = await import('../db/contentFiles');
+    if (Object.keys(contentFileLoaders).length === 0 && (await db.contentSync.count()) === 0) return;
+    const { syncContentFiles } = await import('../db/repo/contentSync');
+    const { describeImportResult } = await import('../lib/import/summary');
+    const results = await syncContentFiles(db, contentFileLoaders, Date.now());
+    for (const r of results) {
+      if (r.errors.length > 0) {
+        toast(`Soubor ${r.fileKey} se nepodařilo načíst: ${r.errors[0]}`, 'error');
+      } else if (r.totals && r.subjectName) {
+        const t = r.totals;
+        if (t.newCards + t.updatedCards + t.newNotes + t.updatedNotes > 0) toast(describeImportResult(r.subjectName, t), 'success');
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  } finally {
+    syncRunning = false;
+  }
+}
+
+/* ---------- Záloha ---------- */
+
+/** Stáhne zálohu všech dat a uloží datum poslední zálohy. */
+export async function downloadBackup(silent = false): Promise<void> {
+  const [{ exportAllData }, { backupFileName, createBackup }, { downloadTextFile }] = await Promise.all([
+    import('../db/repo/backup'),
+    import('../lib/backup'),
+    import('./browser'),
+  ]);
+  const now = Date.now();
+  // Datum zálohy uložíme před exportem, ať je i v záloze samotné.
+  await useSettingsStore.getState().update({ lastBackupAt: now });
+  const data = await exportAllData(db);
+  downloadTextFile(backupFileName(now), JSON.stringify(createBackup(data, now), null, 1));
+  if (!silent) toast('Záloha byla stažena.', 'success');
 }

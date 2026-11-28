@@ -18,7 +18,8 @@ export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
   show: (message, tone = 'info') => {
     const id = nextId++;
-    set((s) => ({ toasts: [...s.toasts, { id, message, tone }] }));
+    // Najednou nejvýše 3 oznámení – nejstarší zmizí.
+    set((s) => ({ toasts: [...s.toasts, { id, message, tone }].slice(-3) }));
     window.setTimeout(() => get().dismiss(id), 5000);
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),

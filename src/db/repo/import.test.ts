@@ -1,0 +1,68 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createDb, type AppDB } from '../db';
+import { buildMergePlan } from '../../lib/import/merge';
+import { parseImportText } from '../../lib/import/parse';
+import { SAMPLE_IMPORT_JSON } from '../../lib/import/sampleJson';
+import { applyMergePlan, loadExistingForMerge } from './import';
+import { createCard, createSubject, createTopic } from './content';
+
+let db: AppDB;
+let n = 0;
+beforeEach(() => {
+  db = createDb(`import-${n++}`);
+});
+afterEach(async () => {
+  db.close();
+  await db.delete();
+});
+
+const NOW = 1_700_000_000_000;
+
+async function importText(text: string, now = NOW) {
+  const parsed = parseImportText(text);
+  if (!parsed.data) throw new Error(parsed.errors.join('\n'));
+  const plan = buildMergePlan(parsed.data, await loadExistingForMerge(db));
+  return { plan, result: await applyMergePlan(db, plan, now) };
+}
+
+describe('zápis importu', () => {
+  it('import ukázky vytvoří předmět, okruh, poznámku a karty', async () => {
+    const { result } = await importText(SAMPLE_IMPORT_JSON);
+    expect(result.totals.newCards).toBe(5);
+    expect(await db.subjects.count()).toBe(1);
+    expect(await db.topics.count()).toBe(1);
+    expect(await db.notes.count()).toBe(1);
+    expect(await db.cards.count()).toBe(5);
+  });
+
+  it('opakovaný import stejného souboru nevytvoří duplikáty', async () => {
+    await importText(SAMPLE_IMPORT_JSON);
+    const { plan } = await importText(SAMPLE_IMPORT_JSON, NOW + 1000);
+    expect(plan.totals).toMatchObject({ newCards: 0, updatedCards: 0, unchangedCards: 5, newNotes: 0 });
+    expect(await db.subjects.count()).toBe(1);
+    expect(await db.cards.count()).toBe(5);
+  });
+
+  it('aktualizace zachová postup, záznamy i hvězdičku; nic se nemaže', async () => {
+    const s = await createSubject(db, { name: 'Biologie', color: 'green' }, NOW);
+    const t = await createTopic(db, s.id, 'Buňka');
+    const card = await createCard(db, t.id, { type: 'flashcard', question: 'Co je mitochondrie?', answer: 'stará', tags: [] }, NOW);
+    const own = await createCard(db, t.id, { type: 'flashcard', question: 'Moje vlastní karta', answer: 'x', tags: [] }, NOW);
+    await db.cards.update(card.id, { starred: true });
+    await db.reviewStates.put({ cardId: card.id, ease: 2.2, intervalDays: 12, reps: 4, lapses: 1, dueDay: '2026-05-01', state: 'review' });
+    await db.reviewLogs.add({ id: 'l1', cardId: card.id, topicId: t.id, subjectId: s.id, timestamp: NOW, studyDay: '2026-04-01', mode: 'srs', rating: 3, correct: true, wasNew: false, durationMs: 1 });
+
+    await importText(SAMPLE_IMPORT_JSON);
+
+    const updated = await db.cards.get(card.id);
+    expect(updated).toMatchObject({ starred: true, createdAt: NOW, type: 'flashcard', answer: 'Organela zajišťující buněčné dýchání.' });
+    expect(await db.reviewStates.get(card.id)).toMatchObject({ intervalDays: 12, reps: 4 });
+    expect(await db.reviewLogs.count()).toBe(1);
+    expect(await db.cards.get(own.id)).toBeDefined();
+    expect(await db.subjects.count()).toBe(1);
+    expect(await db.topics.count()).toBe(1);
+    expect(await db.cards.count()).toBe(6);
+    expect((await db.subjects.get(s.id))?.color).toBe('green');
+  });
+});
