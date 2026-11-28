@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { DataSettings } from '../components/DataSettings';
+import { LearningSettings } from '../components/LearningSettings';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
 import { db } from '../db/db';
@@ -49,6 +50,8 @@ export default function SettingsPage() {
           </div>
         </fieldset>
       </section>
+
+      <LearningSettings />
 
       {hasSample && (
         <section className={`${cardClass} mt-4 p-5`}>
