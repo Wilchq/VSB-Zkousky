@@ -5,6 +5,10 @@ import { FocusLayout, Layout } from './components/Layout';
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const LearnPage = lazy(() => import('./pages/LearnPage'));
 const ReviewPage = lazy(() => import('./pages/ReviewPage'));
+const QuizSetupPage = lazy(() => import('./pages/QuizSetupPage'));
+const QuizRunPage = lazy(() => import('./pages/QuizRunPage'));
+const ExamSetupPage = lazy(() => import('./pages/ExamSetupPage'));
+const ExamRunPage = lazy(() => import('./pages/ExamRunPage'));
 const SubjectsPage = lazy(() => import('./pages/SubjectsPage'));
 const SubjectDetailPage = lazy(() => import('./pages/SubjectDetailPage'));
 const TopicPage = lazy(() => import('./pages/TopicPage'));
@@ -24,6 +28,8 @@ export function App() {
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
           <Route path="learn" element={<LearnPage />} />
+          <Route path="learn/quiz" element={<QuizSetupPage />} />
+          <Route path="learn/exam" element={<ExamSetupPage />} />
           <Route path="subjects" element={<SubjectsPage />} />
           <Route path="subjects/:subjectId" element={<SubjectDetailPage />} />
           <Route path="subjects/:subjectId/topics/:topicId" element={<TopicPage />} />
@@ -38,6 +44,8 @@ export function App() {
         </Route>
         <Route element={<FocusLayout />}>
           <Route path="learn/review" element={<ReviewPage />} />
+          <Route path="learn/quiz/run" element={<QuizRunPage />} />
+          <Route path="learn/exam/run" element={<ExamRunPage />} />
         </Route>
       </Routes>
     </HashRouter>

@@ -6,7 +6,9 @@ import { NoSubjects } from '../components/NoSubjects';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
 import { db } from '../db/db';
-import { useActiveSrsRun, useDueSummary, useSubjects } from '../db/hooks';
+import { useActivePracticeRuns, useActiveSrsRun, useDueSummary, useSubjects } from '../db/hooks';
+import { discardRun, EXAM_RUN_ID, finishQuiz } from '../db/repo/practice';
+import { formatClock, remainingMs } from '../lib/practice';
 import { finishSrsRun } from '../db/repo/review';
 import { subjectColorStyle } from '../lib/palette';
 import { plural, WORDS } from '../lib/plural';
@@ -19,11 +21,12 @@ export default function LearnPage() {
   const subjects = useSubjects();
   const due = useDueSummary(today);
   const activeRun = useActiveSrsRun(today);
+  const practice = useActivePracticeRuns();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const highlight = params.get('subject');
 
-  if (!subjects || !due || activeRun === undefined) return <PageFallback />;
+  if (!subjects || !due || activeRun === undefined || !practice) return <PageFallback />;
   if (subjects.length === 0) {
     return (
       <>
@@ -45,9 +48,71 @@ export default function LearnPage() {
     if (ok) await finishSrsRun(db, activeRun, currentTime());
   }
 
+  const quizRun = practice.quiz;
+  const examRun = practice.exam;
+  const subjectName = (id: string) => subjects?.find((s) => s.id === id)?.name ?? '';
+
+  async function discardQuiz() {
+    if (!quizRun) return;
+    const ok = await confirmDialog({ title: 'Zahodit rozpracovaný kvíz?', message: 'Odpovědi už zapsané ve statistikách zůstanou.', confirmLabel: 'Zahodit' });
+    if (ok) await finishQuiz(db, quizRun, currentTime());
+  }
+
+  async function discardExam() {
+    const ok = await confirmDialog({ title: 'Zahodit rozpracovaný test?', message: 'Test se neuloží do historie.', confirmLabel: 'Zahodit', danger: true });
+    if (ok) await discardRun(db, EXAM_RUN_ID);
+  }
+
   return (
     <>
       <PageHeader title="Učit se" />
+
+      {examRun && (
+        <section className={`${cardClass} mb-5 border-accent p-5`} aria-labelledby="active-exam">
+          <h2 id="active-exam" className="text-lg font-bold">
+            Rozpracovaný zkušební test
+          </h2>
+          <p className="mt-1 text-muted">
+            {subjectName(examRun.subjectId)} ·{' '}
+            {examRun.phase === 'selfEval'
+              ? 'čeká na vyhodnocení otevřených otázek'
+              : remainingMs(examRun.deadline, currentTime()) > 0
+                ? `zbývá ${formatClock(remainingMs(examRun.deadline, currentTime()))}`
+                : 'čas vypršel – po otevření se odevzdá'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={buttonClass('primary')} onClick={() => navigate('/learn/exam/run')}>
+              <Play size={18} aria-hidden="true" />
+              Pokračovat
+            </button>
+            <button type="button" className={buttonClass('secondary')} onClick={() => void discardExam()}>
+              <Trash2 size={18} aria-hidden="true" />
+              Zahodit
+            </button>
+          </div>
+        </section>
+      )}
+
+      {quizRun && (
+        <section className={`${cardClass} mb-5 border-accent p-5`} aria-labelledby="active-quiz">
+          <h2 id="active-quiz" className="text-lg font-bold">
+            Rozpracovaný kvíz
+          </h2>
+          <p className="mt-1 text-muted">
+            {subjectName(quizRun.subjectId)} · otázka {quizRun.index + 1} z {quizRun.questions.length}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={buttonClass('primary')} onClick={() => navigate('/learn/quiz/run')}>
+              <Play size={18} aria-hidden="true" />
+              Pokračovat
+            </button>
+            <button type="button" className={buttonClass('secondary')} onClick={() => void discardQuiz()}>
+              <Trash2 size={18} aria-hidden="true" />
+              Zahodit
+            </button>
+          </div>
+        </section>
+      )}
 
       {activeRun && (
         <section className={`${cardClass} mb-5 border-accent p-5`} aria-labelledby="active-run">
@@ -119,20 +184,20 @@ export default function LearnPage() {
       </section>
 
       <section className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="Další režimy">
-        <div className={`${cardClass} p-5 opacity-70`}>
+        <Link to={`/learn/quiz${highlight ? `?subject=${highlight}` : ''}`} className={`${cardClass} block p-5 hover:border-accent`}>
           <h2 className="flex items-center gap-2 font-bold">
             <ListChecks size={20} aria-hidden="true" />
             Kvíz
           </h2>
-          <p className="mt-1 text-sm text-muted">Procvičení vybraných okruhů bez vlivu na plán opakování. Přibude v dalším milníku.</p>
-        </div>
-        <div className={`${cardClass} p-5 opacity-70`}>
+          <p className="mt-1 text-sm text-muted">Procvičení vybraných okruhů a typů otázek. Neovlivní plán opakování.</p>
+        </Link>
+        <Link to={`/learn/exam${highlight ? `?subject=${highlight}` : ''}`} className={`${cardClass} block p-5 hover:border-accent`}>
           <h2 className="flex items-center gap-2 font-bold">
             <ClipboardCheck size={20} aria-hidden="true" />
             Zkušební test
           </h2>
-          <p className="mt-1 text-sm text-muted">Simulace zkoušky s časovým limitem a známkou. Přibude v dalším milníku.</p>
-        </div>
+          <p className="mt-1 text-sm text-muted">Simulace zkoušky: časový limit, bez nápověd, na konci známka.</p>
+        </Link>
       </section>
     </>
   );
