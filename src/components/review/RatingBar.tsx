@@ -30,7 +30,7 @@ export function RatingBar({ ratings, preview, onRate, disabled }: RatingBarProps
           className={`flex min-h-14 flex-col items-center justify-center rounded-xl border-2 px-1 py-1.5 font-semibold transition-colors disabled:opacity-50 ${STYLES[r]}`}
         >
           <span className="text-[15px] leading-tight">{RATING_LABELS[r]}</span>
-          <span className="text-xs font-medium opacity-90">{preview[r]}</span>
+          <span className="text-xs font-medium">{preview[r]}</span>
         </button>
       ))}
     </div>

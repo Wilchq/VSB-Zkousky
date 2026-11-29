@@ -3,9 +3,10 @@ import { useInstallPrompt } from './install';
 import { buttonClass, cardClass } from './styles';
 import { toast } from '../store/toast';
 
-/** Instalace aplikace na PC (Chrome/Edge). Když už běží nainstalovaná, jen to oznámí. */
+/** Instalace aplikace na PC (Chrome/Edge). Když už běží nainstalovaná, sekce se nezobrazí. */
 export function InstallSettings() {
   const { available, standalone, install } = useInstallPrompt();
+  if (standalone) return null;
   return (
     <section id="instalace" className={`${cardClass} mt-4 scroll-mt-6 p-5`}>
       <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -13,9 +14,7 @@ export function InstallSettings() {
         Instalace
       </h2>
       <p className="mt-1 text-muted">Nainstalovaná aplikace se otevírá ve vlastním okně, má ikonu na ploše a funguje i offline.</p>
-      {standalone ? (
-        <p className="mt-3 text-sm font-medium text-success">Aplikace běží nainstalovaná ve vlastním okně.</p>
-      ) : available ? (
+      {available ? (
         <button
           type="button"
           className={buttonClass('primary', 'md', 'mt-3')}

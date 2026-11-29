@@ -168,7 +168,7 @@ export default function ReviewPage() {
   if (empty) {
     return (
       <div className="pt-6">
-        <EmptyState title="Pro dnešek máš hotovo 🎉">
+        <EmptyState title="Pro dnešek máš hotovo 🎉" heading="h1">
           <p>Další karty přijdou zítra. Mezitím si můžeš udělat kvíz nebo zkušební test.</p>
           <Link to="/" className={buttonClass('primary', 'md', 'mt-4')}>
             Zpět na nástěnku
@@ -213,6 +213,7 @@ export default function ReviewPage() {
 
   return (
     <div className="subject-color flex min-h-[calc(100dvh-1rem)] flex-col" style={subject ? subjectColorStyle(subject.color) : undefined}>
+      <h1 className="sr-only">Opakování karet</h1>
       <div className="mb-3 flex items-center gap-2">
         <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void exit()} aria-label="Ukončit sezení (Esc)" title="Ukončit sezení (Esc)">
           <X size={18} aria-hidden="true" />

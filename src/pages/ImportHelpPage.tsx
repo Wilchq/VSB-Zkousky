@@ -101,7 +101,7 @@ export default function ImportHelpPage() {
           </div>
           <details className="mt-3">
             <summary className="cursor-pointer text-sm font-medium text-accent">Zobrazit celý prompt</summary>
-            <pre className="mt-2 max-h-96 overflow-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed whitespace-pre-wrap">{prompt}</pre>
+            <pre tabIndex={0} aria-label="Text promptu" className="mt-2 max-h-96 overflow-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed whitespace-pre-wrap">{prompt}</pre>
           </details>
         </section>
 
@@ -133,8 +133,8 @@ export default function ImportHelpPage() {
         </section>
 
         <section role="note" className="rounded-2xl border-2 border-warning bg-warning/10 p-5">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-warning">
-            <AlertTriangle size={22} aria-hidden="true" />
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <AlertTriangle size={22} className="text-warning" aria-hidden="true" />
             Zpětná lomítka ve vzorcích zdvoj
           </h2>
           <p className="mt-2">
@@ -192,7 +192,7 @@ export default function ImportHelpPage() {
               Zkopírovat ukázkový JSON
             </button>
           </div>
-          <pre className="mt-3 max-h-96 overflow-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed">
+          <pre tabIndex={0} aria-label="Ukázkový JSON" className="mt-3 max-h-96 overflow-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed">
             <code>{SAMPLE_IMPORT_JSON}</code>
           </pre>
         </section>
