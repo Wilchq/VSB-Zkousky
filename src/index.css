@@ -16,7 +16,7 @@
   --accent-soft: #e3e6f6;
   --danger: #b42318;
   --success: #1f7a3f;
-  --warning: #9a5b00;
+  --warning: #855000;
   color-scheme: light;
 }
 
@@ -181,9 +181,9 @@ body {
 
 /* Barvy hodnoticích tlačítek */
 :root {
-  --rate-again: #b42318;
-  --rate-hard: #9a5b00;
-  --rate-good: #1f7a3f;
+  --rate-again: #a11d14;
+  --rate-hard: #7f4b00;
+  --rate-good: #176634;
   --rate-easy: #1d4ed8;
 }
 .dark {

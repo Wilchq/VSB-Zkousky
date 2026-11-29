@@ -137,7 +137,7 @@ export default function QuizRunPage() {
   if (run === null) {
     return (
       <div className="pt-6">
-        <EmptyState title="Žádný rozpracovaný kvíz">
+        <EmptyState title="Žádný rozpracovaný kvíz" heading="h1">
           <Link to="/learn/quiz" className={buttonClass('primary', 'md', 'mt-3')}>
             Nový kvíz
           </Link>
@@ -149,6 +149,7 @@ export default function QuizRunPage() {
 
   return (
     <div className="subject-color flex min-h-[calc(100dvh-1rem)] flex-col" style={subject ? subjectColorStyle(subject.color) : undefined}>
+      <h1 className="sr-only">Kvíz</h1>
       <div className="mb-3 flex items-center gap-2">
         <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void exit()} aria-label="Přerušit kvíz (Esc)" title="Přerušit kvíz (Esc)">
           <X size={18} aria-hidden="true" />

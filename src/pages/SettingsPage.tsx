@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Monitor, Moon, Palette, Sun, type LucideIcon } from 'lucide-react';
 import { askDeleteSampleData } from '../components/actions';
 import { DataSettings, DeleteAllSettings, ImageSettings, ImportSettings } from '../components/DataSettings';
+import { useInstallPrompt } from '../components/install';
 import { InstallSettings } from '../components/InstallSettings';
 import { ExamSettings, LearningSettings } from '../components/LearningSettings';
 import { PageHeader } from '../components/PageHeader';
@@ -16,14 +17,14 @@ const THEME_OPTIONS: { value: ThemeSetting; label: string; icon: LucideIcon }[] 
   { value: 'system', label: 'Podle systému', icon: Monitor },
 ];
 
-function sections(hasSample: boolean): { id: string; label: string }[] {
+function sections(hasSample: boolean, installed: boolean): { id: string; label: string }[] {
   return [
     { id: 'vzhled', label: 'Vzhled' },
     { id: 'uceni', label: 'Učení' },
     { id: 'test', label: 'Zkušební test' },
     { id: 'zaloha', label: 'Data a záloha' },
     { id: 'obrazky', label: 'Obrázky' },
-    { id: 'instalace', label: 'Instalace' },
+    ...(installed ? [] : [{ id: 'instalace', label: 'Instalace' }]),
     { id: 'import', label: 'Import' },
     ...(hasSample ? [{ id: 'ukazka', label: 'Ukázková data' }] : []),
     { id: 'smazat', label: 'Smazat všechna data' },
@@ -60,6 +61,7 @@ function SectionMenu({ items }: { items: { id: string; label: string }[] }) {
 
 export default function SettingsPage() {
   const { theme } = useSettings();
+  const { standalone } = useInstallPrompt();
   const update = useSettingsStore((s) => s.update);
   const hasSample = useLiveQuery(() => db.subjects.filter((s) => s.isSample).count().then((n) => n > 0), [], false);
 
@@ -67,7 +69,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-5xl">
       <PageHeader title="Nastavení" />
       <div className="xl:grid xl:grid-cols-[12rem_minmax(0,1fr)] xl:gap-8">
-        <SectionMenu items={sections(hasSample)} />
+        <SectionMenu items={sections(hasSample, standalone)} />
         <div className="max-w-3xl min-w-0">
           <section id="vzhled" className={`${cardClass} scroll-mt-6 p-5`} aria-labelledby="vzhled-title">
             <h2 id="vzhled-title" className="mb-3 flex items-center gap-2 text-lg font-semibold">

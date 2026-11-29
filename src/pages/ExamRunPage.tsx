@@ -136,7 +136,7 @@ export default function ExamRunPage() {
   if (run === null || !ctx) {
     return (
       <div className="pt-6">
-        <EmptyState title="Žádný rozpracovaný test">
+        <EmptyState title="Žádný rozpracovaný test" heading="h1">
           <Link to="/learn/exam" className={buttonClass('primary', 'md', 'mt-3')}>
             Nový zkušební test
           </Link>
@@ -154,6 +154,7 @@ export default function ExamRunPage() {
 
   return (
     <div className="subject-color flex min-h-[calc(100dvh-1rem)] flex-col pb-4" style={ctx.subject ? subjectColorStyle(ctx.subject.color) : undefined}>
+      <h1 className="sr-only">Zkušební test</h1>
       <div className="sticky top-0 z-10 -mx-4 mb-3 flex items-center gap-2 bg-bg/95 px-4 py-2 backdrop-blur">
         <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => void leave()} aria-label="Opustit test" title="Opustit test">
           <X size={18} aria-hidden="true" />
