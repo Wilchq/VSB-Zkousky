@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { formatDateTime } from "../../lib/format";
-import { subjectColorStyle, type PaletteKey } from "../../lib/palette";
-import type { ExamPoint } from "../../lib/stats";
+import { useState } from 'react';
+import { formatDateTime } from '../../lib/format';
+import { subjectColorStyle, type PaletteKey } from '../../lib/palette';
+import type { ExamPoint } from '../../lib/stats';
 
 interface Series {
   subjectId: string;
@@ -16,9 +16,9 @@ const LEFT = 36;
 const RIGHT = 12;
 const TOP = 10;
 const BOTTOM = 24;
-const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
-  day: "numeric",
-  month: "numeric",
+const dateFormat = new Intl.DateTimeFormat('cs-CZ', {
+  day: 'numeric',
+  month: 'numeric',
 });
 
 /** Spojnicový graf úspěšnosti zkušebních testů v čase po předmětech. */
@@ -29,17 +29,9 @@ export function ExamLineChart({ series }: { series: Series[] }) {
   const minT = Math.min(...all.map((p) => p.finishedAt));
   const maxT = Math.max(...all.map((p) => p.finishedAt));
   const span = Math.max(maxT - minT, 1);
-  const x = (t: number) =>
-    all.length === 1 || maxT === minT
-      ? LEFT + (W - LEFT - RIGHT) / 2
-      : LEFT + ((t - minT) / span) * (W - LEFT - RIGHT);
+  const x = (t: number) => (all.length === 1 || maxT === minT ? LEFT + (W - LEFT - RIGHT) / 2 : LEFT + ((t - minT) / span) * (W - LEFT - RIGHT));
   const y = (pct: number) => TOP + (1 - pct / 100) * (H - TOP - BOTTOM);
-  const description = series
-    .map(
-      (s) =>
-        `${s.name}: ${s.points.length} pokusů, poslední ${s.points[s.points.length - 1].percent} %`,
-    )
-    .join("; ");
+  const description = series.map((s) => `${s.name}: ${s.points.length} pokusů, poslední ${s.points[s.points.length - 1].percent} %`).join('; ');
 
   return (
     <div>
@@ -53,20 +45,8 @@ export function ExamLineChart({ series }: { series: Series[] }) {
         >
           {[0, 25, 50, 75, 100].map((v) => (
             <g key={v}>
-              <line
-                x1={LEFT}
-                x2={W - RIGHT}
-                y1={y(v) + 0.5}
-                y2={y(v) + 0.5}
-                stroke="var(--border)"
-              />
-              <text
-                x={LEFT - 6}
-                y={y(v) + 3}
-                textAnchor="end"
-                fontSize={10}
-                className="fill-muted"
-              >
+              <line x1={LEFT} x2={W - RIGHT} y1={y(v) + 0.5} y2={y(v) + 0.5} stroke="var(--border)" />
+              <text x={LEFT - 6} y={y(v) + 3} textAnchor="end" fontSize={10} className="fill-muted">
                 {v} %
               </text>
             </g>
@@ -75,31 +55,19 @@ export function ExamLineChart({ series }: { series: Series[] }) {
             {dateFormat.format(new Date(minT))}
           </text>
           {maxT !== minT && (
-            <text
-              x={W - RIGHT}
-              y={H - 6}
-              fontSize={10}
-              textAnchor="end"
-              className="fill-muted"
-            >
+            <text x={W - RIGHT} y={H - 6} fontSize={10} textAnchor="end" className="fill-muted">
               {dateFormat.format(new Date(maxT))}
             </text>
           )}
           {series.map((s) => (
-            <g
-              key={s.subjectId}
-              className="subject-color"
-              style={subjectColorStyle(s.color)}
-            >
+            <g key={s.subjectId} className="subject-color" style={subjectColorStyle(s.color)}>
               {s.points.length > 1 && (
                 <polyline
                   fill="none"
                   stroke="var(--subject)"
                   strokeWidth={2.5}
                   strokeLinejoin="round"
-                  points={s.points
-                    .map((p) => `${x(p.finishedAt)},${y(p.percent)}`)
-                    .join(" ")}
+                  points={s.points.map((p) => `${x(p.finishedAt)},${y(p.percent)}`).join(' ')}
                 />
               )}
               {s.points.map((p) => (
@@ -123,21 +91,12 @@ export function ExamLineChart({ series }: { series: Series[] }) {
       </div>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
         <p aria-live="polite" className="min-h-5 text-muted">
-          {hover
-            ? `${hover.s.name}: ${hover.p.percent} % · ${formatDateTime(hover.p.finishedAt)}`
-            : "Najeď na bod pro detail."}
+          {hover ? `${hover.s.name}: ${hover.p.percent} % · ${formatDateTime(hover.p.finishedAt)}` : 'Najeď na bod pro detail.'}
         </p>
         <ul className="flex flex-wrap gap-3 text-xs" aria-label="Legenda">
           {series.map((s) => (
-            <li
-              key={s.subjectId}
-              className="subject-color flex items-center gap-1.5"
-              style={subjectColorStyle(s.color)}
-            >
-              <span
-                className="inline-block size-3 rounded-full bg-subject"
-                aria-hidden="true"
-              />
+            <li key={s.subjectId} className="subject-color flex items-center gap-1.5" style={subjectColorStyle(s.color)}>
+              <span className="inline-block size-3 rounded-full bg-subject" aria-hidden="true" />
               {s.name}
             </li>
           ))}

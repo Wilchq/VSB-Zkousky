@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
-import { computeStreaks } from '../lib/stats';
+import { computeStreaks, topicRows, weakestTopics, type TopicRow } from '../lib/stats';
+import { addDays } from '../lib/studyDay';
 import type { Card, ExamAttempt, Note, ReviewState, Subject, Topic } from '../lib/model';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
@@ -127,5 +128,25 @@ export function useStreak(today: string): { current: number; longest: number } |
   return useLiveQuery(async () => {
     const days = (await db.reviewLogs.orderBy('studyDay').uniqueKeys()) as string[];
     return computeStreaks(days, today);
+  }, [today]);
+}
+
+/** Data pro nástěnku: kolik karet je dnes zopakováno a nejslabší okruhy za 30 dní. */
+export function useDashboardStats(today: string): { reviewedToday: number; weak: (TopicRow & { topicName: string; subjectName: string })[] } | undefined {
+  return useLiveQuery(async () => {
+    const from = addDays(today, -29);
+    const [todayLogs, recent, topics, subjects] = await Promise.all([
+      db.reviewLogs.where('studyDay').equals(today).toArray(),
+      db.reviewLogs.where('studyDay').between(from, today, true, true).toArray(),
+      db.topics.toArray(),
+      db.subjects.toArray(),
+    ]);
+    const topicName = new Map(topics.map((t) => [t.id, t.name]));
+    const subjectName = new Map(subjects.map((s) => [s.id, s.name]));
+    const rows = topicRows(topics, recent, new Map(), today);
+    return {
+      reviewedToday: todayLogs.filter((l) => l.mode === 'srs').length,
+      weak: weakestTopics(rows).map((r) => ({ ...r, topicName: topicName.get(r.topicId) ?? '—', subjectName: subjectName.get(r.subjectId) ?? '—' })),
+    };
   }, [today]);
 }
