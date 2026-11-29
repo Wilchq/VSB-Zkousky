@@ -1,27 +1,27 @@
-import { useState } from "react";
-import { formatDay } from "../../lib/format";
-import { monthlySummary, type HeatCell } from "../../lib/stats";
-import { plural, WORDS } from "../../lib/plural";
+import { useState } from 'react';
+import { formatDay } from '../../lib/format';
+import { monthlySummary, type HeatCell } from '../../lib/stats';
+import { plural, WORDS } from '../../lib/plural';
 
 const CELL = 12;
 const GAP = 3;
 const LEFT = 22;
 const TOP = 16;
-const DAY_LABELS = ["Po", "", "St", "", "Pá", "", ""];
-const monthFormat = new Intl.DateTimeFormat("cs-CZ", { month: "short" });
+const DAY_LABELS = ['Po', '', 'St', '', 'Pá', '', ''];
+const monthFormat = new Intl.DateTimeFormat('cs-CZ', { month: 'short' });
 
-const monthYearFormat = new Intl.DateTimeFormat("cs-CZ", {
-  month: "long",
-  year: "numeric",
+const monthYearFormat = new Intl.DateTimeFormat('cs-CZ', {
+  month: 'long',
+  year: 'numeric',
 });
 
 function monthName(month: string): string {
-  const [y, m] = month.split("-").map(Number);
+  const [y, m] = month.split('-').map(Number);
   return monthYearFormat.format(new Date(y, m - 1, 1));
 }
 
 function monthLabel(day: string): string {
-  const [y, m] = day.split("-").map(Number);
+  const [y, m] = day.split('-').map(Number);
   return monthFormat.format(new Date(y, m - 1, 1));
 }
 
@@ -44,29 +44,16 @@ export function Heatmap({ weeks }: { weeks: HeatCell[][] }) {
         >
           {weeks.map((week, w) => {
             const first = week[0].day;
-            const showMonth =
-              w === 0 || monthLabel(first) !== monthLabel(weeks[w - 1][0].day);
+            const showMonth = w === 0 || monthLabel(first) !== monthLabel(weeks[w - 1][0].day);
             return showMonth && w < weeks.length - 1 ? (
-              <text
-                key={`m${w}`}
-                x={LEFT + w * (CELL + GAP)}
-                y={10}
-                className="fill-muted"
-                fontSize={9}
-              >
+              <text key={`m${w}`} x={LEFT + w * (CELL + GAP)} y={10} className="fill-muted" fontSize={9}>
                 {monthLabel(first)}
               </text>
             ) : null;
           })}
           {DAY_LABELS.map((label, d) =>
             label ? (
-              <text
-                key={label}
-                x={0}
-                y={TOP + d * (CELL + GAP) + CELL - 2}
-                className="fill-muted"
-                fontSize={9}
-              >
+              <text key={label} x={0} y={TOP + d * (CELL + GAP) + CELL - 2} className="fill-muted" fontSize={9}>
                 {label}
               </text>
             ) : null,
@@ -82,7 +69,7 @@ export function Heatmap({ weeks }: { weeks: HeatCell[][] }) {
                   height={CELL}
                   rx={2.5}
                   fill={`var(--heat-${cell.level})`}
-                  stroke={selected?.day === cell.day ? "var(--text)" : "none"}
+                  stroke={selected?.day === cell.day ? 'var(--text)' : 'none'}
                   strokeWidth={1.5}
                   onPointerEnter={() => setSelected(cell)}
                   onClick={() => setSelected(cell)}
@@ -96,29 +83,18 @@ export function Heatmap({ weeks }: { weeks: HeatCell[][] }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
         <p aria-live="polite" className="min-h-5 text-muted">
-          {selected
-            ? `${formatDay(selected.day)}: ${plural(selected.count, WORDS.answer)}`
-            : "Najeď nebo klepni na den pro detail."}
+          {selected ? `${formatDay(selected.day)}: ${plural(selected.count, WORDS.answer)}` : 'Najeď nebo klepni na den pro detail.'}
         </p>
-        <div
-          className="flex items-center gap-1 text-xs text-muted"
-          aria-hidden="true"
-        >
+        <div className="flex items-center gap-1 text-xs text-muted" aria-hidden="true">
           méně
           {[0, 1, 2, 3, 4].map((l) => (
-            <span
-              key={l}
-              className="inline-block size-3 rounded-sm"
-              style={{ background: `var(--heat-${l})` }}
-            />
+            <span key={l} className="inline-block size-3 rounded-sm" style={{ background: `var(--heat-${l})` }} />
           ))}
           více
         </div>
       </div>
       <details className="mt-2 text-sm">
-        <summary className="cursor-pointer font-medium text-accent">
-          Souhrn po měsících
-        </summary>
+        <summary className="cursor-pointer font-medium text-accent">Souhrn po měsících</summary>
         <table className="mt-2 w-full max-w-md text-left">
           <thead>
             <tr className="border-b border-border">
@@ -137,10 +113,7 @@ export function Heatmap({ weeks }: { weeks: HeatCell[][] }) {
             {monthlySummary(weeks)
               .reverse()
               .map((m) => (
-                <tr
-                  key={m.month}
-                  className="border-b border-border last:border-0"
-                >
+                <tr key={m.month} className="border-b border-border last:border-0">
                   <td className="py-1">{monthName(m.month)}</td>
                   <td className="py-1 text-right tabular-nums">{m.days}</td>
                   <td className="py-1 text-right tabular-nums">{m.answers}</td>

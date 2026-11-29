@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { formatDay } from "../../lib/format";
-import { percent } from "../../lib/duration";
-import { plural, WORDS } from "../../lib/plural";
-import { niceTicks, type DayCorrectWrong } from "../../lib/stats";
+import { useState } from 'react';
+import { formatDay } from '../../lib/format';
+import { percent } from '../../lib/duration';
+import { plural, WORDS } from '../../lib/plural';
+import { niceTicks, type DayCorrectWrong } from '../../lib/stats';
 
 const H = 200;
 const TOP = 8;
@@ -12,7 +12,7 @@ const BAR = 22;
 const GAP = 8;
 
 function shortDay(day: string): string {
-  const [, m, d] = day.split("-").map(Number);
+  const [, m, d] = day.split('-').map(Number);
   return `${d}. ${m}.`;
 }
 
@@ -41,20 +41,8 @@ export function AnswersChart({ data }: { data: DayCorrectWrong[] }) {
         >
           {ticks.map((t) => (
             <g key={t}>
-              <line
-                x1={LEFT}
-                x2={width}
-                y1={y(t) + 0.5}
-                y2={y(t) + 0.5}
-                stroke="var(--border)"
-              />
-              <text
-                x={LEFT - 6}
-                y={y(t) + 3}
-                textAnchor="end"
-                fontSize={10}
-                className="fill-muted"
-              >
+              <line x1={LEFT} x2={width} y1={y(t) + 0.5} y2={y(t) + 0.5} stroke="var(--border)" />
+              <text x={LEFT - 6} y={y(t) + 3} textAnchor="end" fontSize={10} className="fill-muted">
                 {t}
               </text>
             </g>
@@ -65,48 +53,13 @@ export function AnswersChart({ data }: { data: DayCorrectWrong[] }) {
             const hw = (d.wrong / top) * chartH;
             const dim = selected !== null && selected !== i;
             return (
-              <g
-                key={d.day}
-                onPointerEnter={() => setSelected(i)}
-                onClick={() => setSelected(i)}
-                opacity={dim ? 0.55 : 1}
-              >
-                <rect
-                  x={x - GAP / 2}
-                  y={0}
-                  width={BAR + GAP}
-                  height={TOP + chartH}
-                  fill="transparent"
-                />
-                {d.correct > 0 && (
-                  <rect
-                    x={x}
-                    y={TOP + chartH - hc}
-                    width={BAR}
-                    height={hc}
-                    fill="var(--success)"
-                    rx={2}
-                  />
-                )}
-                {d.wrong > 0 && (
-                  <rect
-                    x={x}
-                    y={TOP + chartH - hc - hw}
-                    width={BAR}
-                    height={hw}
-                    fill="var(--danger)"
-                    rx={2}
-                  />
-                )}
+              <g key={d.day} onPointerEnter={() => setSelected(i)} onClick={() => setSelected(i)} opacity={dim ? 0.55 : 1}>
+                <rect x={x - GAP / 2} y={0} width={BAR + GAP} height={TOP + chartH} fill="transparent" />
+                {d.correct > 0 && <rect x={x} y={TOP + chartH - hc} width={BAR} height={hc} fill="var(--success)" rx={2} />}
+                {d.wrong > 0 && <rect x={x} y={TOP + chartH - hc - hw} width={BAR} height={hw} fill="var(--danger)" rx={2} />}
                 <title>{`${formatDay(d.day)}: ${plural(d.correct + d.wrong, WORDS.answer)}, správně ${d.correct} (${percent(d.correct, d.correct + d.wrong)} %)`}</title>
                 {i % 5 === (data.length - 1) % 5 && (
-                  <text
-                    x={x + BAR / 2}
-                    y={H - 5}
-                    textAnchor="middle"
-                    fontSize={10}
-                    className="fill-muted"
-                  >
+                  <text x={x + BAR / 2} y={H - 5} textAnchor="middle" fontSize={10} className="fill-muted">
                     {shortDay(d.day)}
                   </text>
                 )}
@@ -118,16 +71,12 @@ export function AnswersChart({ data }: { data: DayCorrectWrong[] }) {
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
         <p aria-live="polite" className="min-h-5 text-muted">
           {sel
-            ? `${formatDay(sel.day)}: ${plural(sel.correct + sel.wrong, WORDS.answer)}, správně ${sel.correct}, chybně ${sel.wrong}${sel.correct + sel.wrong ? ` (${percent(sel.correct, sel.correct + sel.wrong)} %)` : ""}`
+            ? `${formatDay(sel.day)}: ${plural(sel.correct + sel.wrong, WORDS.answer)}, správně ${sel.correct}, chybně ${sel.wrong}${sel.correct + sel.wrong ? ` (${percent(sel.correct, sel.correct + sel.wrong)} %)` : ''}`
             : `Celkem ${plural(sum, WORDS.answer)}, úspěšnost ${percent(sumCorrect, sum)} %.`}
         </p>
-        <p
-          className="flex items-center gap-3 text-xs text-muted"
-          aria-hidden="true"
-        >
+        <p className="flex items-center gap-3 text-xs text-muted" aria-hidden="true">
           <span className="flex items-center gap-1">
-            <span className="inline-block size-3 rounded-sm bg-success" />{" "}
-            správně
+            <span className="inline-block size-3 rounded-sm bg-success" /> správně
           </span>
           <span className="flex items-center gap-1">
             <span className="inline-block size-3 rounded-sm bg-danger" /> chybně
@@ -135,9 +84,7 @@ export function AnswersChart({ data }: { data: DayCorrectWrong[] }) {
         </p>
       </div>
       <details className="mt-1 text-sm">
-        <summary className="cursor-pointer font-medium text-accent">
-          Zobrazit jako tabulku
-        </summary>
+        <summary className="cursor-pointer font-medium text-accent">Zobrazit jako tabulku</summary>
         <table className="mt-2 w-full max-w-md text-left">
           <thead>
             <tr className="border-b border-border">
