@@ -9,7 +9,9 @@ import { Markdown } from '../components/Markdown';
 import { buttonClass, cardClass, inputClass, labelClass } from '../components/styles';
 import { db } from '../db/db';
 import { useCard, useReviewStates, useSubject, useTopic } from '../db/hooks';
-import { createCard, deleteCard, resetCardProgress, setCardStarred, updateCard } from '../db/repo/content';
+import { countRemovedClozeCards, createCard, deleteCard, resetCardProgress, saveClozeGroup, setCardStarred, updateCard } from '../db/repo/content';
+import { clozeBack, clozeFront, clozeGapCount } from '../lib/cloze';
+import { plural, WORDS } from '../lib/plural';
 import { cardStatus } from '../lib/cardStatus';
 import { MCQ_MAX_OPTIONS, MCQ_MIN_OPTIONS, parseTags, validateCardContent } from '../lib/cardValidation';
 import { formatDay } from '../lib/format';
@@ -21,7 +23,7 @@ import { subjectColorStyle } from '../lib/palette';
 import { confirmDialog } from '../store/dialog';
 import { toast } from '../store/toast';
 
-const CARD_TYPES: CardType[] = ['flashcard', 'mcq', 'truefalse', 'open'];
+const CARD_TYPES: CardType[] = ['flashcard', 'mcq', 'truefalse', 'open', 'cloze'];
 
 interface FormState {
   type: CardType;
@@ -51,7 +53,7 @@ function initialForm(card?: Card): FormState {
   };
 }
 
-function toContent(f: FormState): CardContent {
+function toContent(f: FormState, card?: Card): CardContent {
   const common = {
     question: f.question.trim(),
     explanation: f.explanation.trim() || undefined,
@@ -67,6 +69,8 @@ function toContent(f: FormState): CardContent {
       return { ...common, type: 'mcq', options: f.options.map((o) => o.trim()), correctIndex: f.correctIndex };
     case 'truefalse':
       return { ...common, type: 'truefalse', correctBool: f.correctBool };
+    case 'cloze':
+      return { ...common, type: 'cloze', clozeIndex: card?.type === 'cloze' ? card.clozeIndex : 1 };
   }
 }
 
@@ -98,11 +102,24 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   async function save(addAnother: boolean) {
-    const content = toContent(form);
+    const content = toContent(form, card);
     const problems = validateCardContent(content);
     setErrors(problems);
     if (problems.length > 0) return;
-    if (card) {
+    if (content.type === 'cloze') {
+      const removed = card ? await countRemovedClozeCards(db, card, content.question) : 0;
+      if (removed > 0) {
+        const ok = await confirmDialog({
+          title: 'Odebrat mezery?',
+          message: `Text má méně mezer než dřív. Karty zrušených mezer (${removed}) se smažou i s postupem učení.`,
+          confirmLabel: 'Uložit a smazat',
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      const r = await saveClozeGroup(db, topicId, card, content, Date.now());
+      toast(r.created > 0 && !card ? `Doplňovačka uložena – ${plural(r.created, WORDS.card)}, jedna na každou mezeru.` : 'Doplňovačka byla uložena.', 'success');
+    } else if (card) {
       await updateCard(db, card.id, content, Date.now());
       toast('Karta byla uložena.', 'success');
     } else {
@@ -150,7 +167,7 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
     void save(false);
   }
 
-  const content = toContent(form);
+  const content = toContent(form, card);
 
   return (
     <form onSubmit={onSubmit} noValidate>
@@ -204,7 +221,7 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
       <div className="space-y-5">
         <fieldset>
           <legend className={labelClass}>Typ karty</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {CARD_TYPES.map((t) => (
               <label
                 key={t}
@@ -221,8 +238,14 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
 
         <div>
           <label htmlFor="card-question" className={labelClass}>
-            {form.type === 'truefalse' ? 'Tvrzení' : 'Otázka'}
+            {form.type === 'truefalse' ? 'Tvrzení' : form.type === 'cloze' ? 'Text s mezerami' : 'Otázka'}
           </label>
+          {form.type === 'cloze' && (
+            <p id="cloze-help" className="mb-1.5 text-sm text-muted">
+              Mezeru napiš jako <code>{'{{odpověď}}'}</code>, s nápovědou <code>{'{{odpověď::nápověda}}'}</code>. Každá mezera je samostatná karta
+              {clozeGapCount(form.question) > 0 && <> – teď {plural(clozeGapCount(form.question), WORDS.card)}</>}.
+            </p>
+          )}
           <ImageTextarea id="card-question" rows={3} className={inputClass} value={form.question} onValueChange={(v) => set('question', v)} />
         </div>
 
@@ -362,8 +385,18 @@ function CardPreview({ content }: { content: CardContent }) {
   return (
     <div className={`${cardClass} mt-2 space-y-3 p-4`}>
       {content.image && <StoredImage imageId={content.image.imageId} alt={content.image.alt} maxHeight="45vh" className="mx-auto" />}
-      <Markdown className="text-xl font-semibold">{content.question || '…'}</Markdown>
-      <hr className="border-border" />
+      {content.type === 'cloze' ? (
+        <>
+          <Markdown className="text-xl font-semibold">{clozeFront(content.question, content.clozeIndex) || '…'}</Markdown>
+          <hr className="border-border" />
+          <Markdown className="cloze-back text-xl">{clozeBack(content.question, content.clozeIndex) || '…'}</Markdown>
+        </>
+      ) : (
+        <>
+          <Markdown className="text-xl font-semibold">{content.question || '…'}</Markdown>
+          <hr className="border-border" />
+        </>
+      )}
       {(content.type === 'flashcard' || content.type === 'open') && <Markdown>{content.answer || '…'}</Markdown>}
       {content.type === 'mcq' && (
         <ol className="space-y-1">

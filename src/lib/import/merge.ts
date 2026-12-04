@@ -2,8 +2,8 @@ import type { Card, CardContent, LearningStyle, Lesson, LessonContent, Note, Sub
 import { imageUrl, rewriteImageTargets } from '../images';
 import { normalizeName } from '../normalize';
 import { findCycle } from '../lesson/graph';
-import { importCardToContent, importLessonToContent } from './convert';
-import type { ImportFile } from './format';
+import { clozeSourceKey, importCardToContents, importLessonToContent } from './convert';
+import { importCardText, type ImportFile } from './format';
 
 /**
  * Plán sloučení importu s existujícími daty – čistá funkce bez databáze.
@@ -129,6 +129,12 @@ function sameArray<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+/** Karta a importovaný obsah jsou stejná „pozice“: obě doplňovačky se stejnou mezerou, nebo obě jiné karty. */
+export function sameClozeSlot(card: Card, content: CardContent): boolean {
+  if (content.type === 'cloze') return card.type === 'cloze' && card.clozeIndex === content.clozeIndex;
+  return card.type !== 'cloze';
+}
+
 /** Má karta stejný obsah jako importovaná? */
 export function cardContentEquals(card: Card, content: CardContent): boolean {
   if (card.type !== content.type) return false;
@@ -145,6 +151,8 @@ export function cardContentEquals(card: Card, content: CardContent): boolean {
       return card.type === 'mcq' && card.correctIndex === content.correctIndex && sameArray(card.options, content.options);
     case 'truefalse':
       return card.type === 'truefalse' && card.correctBool === content.correctBool;
+    case 'cloze':
+      return card.type === 'cloze' && card.clozeIndex === content.clozeIndex;
   }
 }
 
@@ -245,43 +253,47 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
     }
 
     for (const ic of t.karty ?? []) {
-      const content = importCardToContent(ic, {
+      let lessonLink: CardPlan['lessonLink'];
+      if (ic.lekce) {
+        if (knownLesson(ic.lekce)) lessonLink = { key: ic.lekce, ...(ic.stranka && { pageId: ic.stranka }) };
+        else dropped(`Okruh „${t.nazev}“, karta „${importCardText(ic).slice(0, 40)}“`, 'lekce', ic.lekce);
+      }
+      const link = lessonLink ? { lessonLink } : {};
+      const contents = importCardToContents(ic, {
         rewrite,
         imageId: (path) => options.images?.get(path),
         galleryCaption: (path) => galleryCaptions.get(path),
       });
-      let match: Card | undefined;
-      if (ic.id) {
-        const byKey = cardsBySourceKey.get(ic.id);
-        if (byKey && !usedCards.has(byKey.id)) match = byKey;
-      }
-      if (!match) {
-        const q = normalizeName(content.question);
-        match = topicCards.find(
-          (c) => !usedCards.has(c.id) && normalizeName(c.question) === q && (!ic.id || !c.sourceKey || c.sourceKey === ic.id),
-        );
-      }
-      let lessonLink: CardPlan['lessonLink'];
-      if (ic.lekce) {
-        if (knownLesson(ic.lekce)) lessonLink = { key: ic.lekce, ...(ic.stranka && { pageId: ic.stranka }) };
-        else dropped(`Okruh „${t.nazev}“, karta „${ic.otazka.slice(0, 40)}“`, 'lekce', ic.lekce);
-      }
-      const link = lessonLink ? { lessonLink } : {};
-      if (match) {
-        usedCards.add(match.id);
-        // Zdroj a obrázek, které import neuvádí, zůstanou (např. ručně přidané).
-        if (content.source === undefined && match.source) content.source = match.source;
-        if (content.image === undefined && match.image) content.image = match.image;
-        const linkUnchanged =
-          !lessonLink ||
-          (match.lessonId !== undefined && match.lessonId === lessonsByKey.get(lessonLink.key)?.id && (match.lessonPageId ?? '') === (lessonLink.pageId ?? ''));
-        const unchanged = cardContentEquals(match, content) && match.topicId === topicId && (!ic.id || match.sourceKey === ic.id) && linkUnchanged;
-        plan.cards.push({ action: unchanged ? 'unchanged' : 'update', existingId: match.id, content, sourceKey: ic.id ?? match.sourceKey, ...link });
-        if (unchanged) plan.counts.unchangedCards++;
-        else plan.counts.updatedCards++;
-      } else {
-        plan.cards.push({ action: 'new', content, sourceKey: ic.id, ...link });
-        plan.counts.newCards++;
+      // Doplňovačka = jedna karta na mezeru, každá s vlastním klíčem „id#n“.
+      for (const content of contents) {
+        const key = ic.id && content.type === 'cloze' ? clozeSourceKey(ic.id, content.clozeIndex) : ic.id;
+        let match: Card | undefined;
+        if (key) {
+          const byKey = cardsBySourceKey.get(key);
+          if (byKey && !usedCards.has(byKey.id)) match = byKey;
+        }
+        if (!match) {
+          const q = normalizeName(content.question);
+          match = topicCards.find(
+            (c) => !usedCards.has(c.id) && normalizeName(c.question) === q && sameClozeSlot(c, content) && (!key || !c.sourceKey || c.sourceKey === key),
+          );
+        }
+        if (match) {
+          usedCards.add(match.id);
+          // Zdroj a obrázek, které import neuvádí, zůstanou (např. ručně přidané).
+          if (content.source === undefined && match.source) content.source = match.source;
+          if (content.image === undefined && match.image) content.image = match.image;
+          const linkUnchanged =
+            !lessonLink ||
+            (match.lessonId !== undefined && match.lessonId === lessonsByKey.get(lessonLink.key)?.id && (match.lessonPageId ?? '') === (lessonLink.pageId ?? ''));
+          const unchanged = cardContentEquals(match, content) && match.topicId === topicId && (!key || match.sourceKey === key) && linkUnchanged;
+          plan.cards.push({ action: unchanged ? 'unchanged' : 'update', existingId: match.id, content, sourceKey: key ?? match.sourceKey, ...link });
+          if (unchanged) plan.counts.unchangedCards++;
+          else plan.counts.updatedCards++;
+        } else {
+          plan.cards.push({ action: 'new', content, sourceKey: key, ...link });
+          plan.counts.newCards++;
+        }
       }
     }
 

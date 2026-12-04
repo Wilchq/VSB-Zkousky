@@ -5,6 +5,35 @@ export interface QueueCard {
   topicId: string;
   createdAt: number;
   lessonId?: string;
+  /** Typ a text karty – sourozenci doplňovačky (stejný text) nemají jít po sobě. */
+  type?: string;
+  question?: string;
+}
+
+/** Klíč sourozenců: mezery jedné doplňovačky v jednom okruhu. Jiné karty sourozence nemají. */
+export function siblingKey(card: Pick<QueueCard, 'type' | 'topicId' | 'question'>): string | undefined {
+  return card.type === 'cloze' ? `${card.topicId}\n${card.question ?? ''}` : undefined;
+}
+
+/**
+ * Přeskládá pořadí tak, aby dva sourozenci nešli po sobě, pokud to jde (jinak zachová pořadí).
+ * `before` = klíč karty, která jde těsně před seznamem.
+ */
+export function spreadSiblings<T>(items: readonly T[], keyOf: (item: T) => string | undefined, before?: string): T[] {
+  const pending = [...items];
+  const out: T[] = [];
+  let last = before;
+  while (pending.length > 0) {
+    let i = pending.findIndex((x) => {
+      const k = keyOf(x);
+      return k === undefined || k !== last;
+    });
+    if (i < 0) i = 0;
+    const [item] = pending.splice(i, 1);
+    out.push(item);
+    last = keyOf(item);
+  }
+  return out;
 }
 
 export interface QueueInput {
@@ -42,9 +71,10 @@ export function isHeldByLesson(card: Pick<QueueCard, 'lessonId'>, heldLessons: R
  * Denní fronta: nejdřív karty k opakování (dueDay ≤ dnes) podle dueDay, nejvýše maxReviewsPerDay;
  * potom nové karty (limit newCardsPerDay − dnes už začaté) podle pořadí okruhů a data vytvoření.
  * Nové karty neuvolněných lekcí se přeskočí; karty, které už stav opakování mají, se opakují vždy.
+ * Sourozenci doplňovačky se rozprostřou, aby nešli po sobě (sezení = opakování, pak nové).
  */
 export function buildDailyQueue(input: QueueInput): DailyQueue {
-  const due: { id: string; dueDay: string; rank: number; createdAt: number }[] = [];
+  const due: { id: string; dueDay: string; rank: number; createdAt: number; key?: string }[] = [];
   const fresh: QueueCard[] = [];
   for (const card of input.cards) {
     const state = input.states.get(card.id);
@@ -52,7 +82,7 @@ export function buildDailyQueue(input: QueueInput): DailyQueue {
       if (!isHeldByLesson(card, input.heldLessons)) fresh.push(card);
     }
     else if (state && state.dueDay <= input.today) {
-      due.push({ id: card.id, dueDay: state.dueDay, rank: input.topicRank.get(card.topicId) ?? 0, createdAt: card.createdAt });
+      due.push({ id: card.id, dueDay: state.dueDay, rank: input.topicRank.get(card.topicId) ?? 0, createdAt: card.createdAt, key: siblingKey(card) });
     }
   }
   due.sort((a, b) => a.dueDay.localeCompare(b.dueDay) || a.rank - b.rank || a.createdAt - b.createdAt);
@@ -60,9 +90,11 @@ export function buildDailyQueue(input: QueueInput): DailyQueue {
   fresh.sort((a, b) => rank(a) - rank(b) || a.createdAt - b.createdAt);
 
   const newLimit = Math.max(0, input.newCardsPerDay - input.newStartedToday);
+  const reviews = spreadSiblings(due.slice(0, Math.max(0, input.maxReviewsPerDay)), (d) => d.key);
+  const news = spreadSiblings(fresh.slice(0, newLimit), siblingKey, reviews.at(-1)?.key);
   return {
-    reviews: due.slice(0, Math.max(0, input.maxReviewsPerDay)).map((d) => d.id),
-    news: fresh.slice(0, newLimit).map((c) => c.id),
+    reviews: reviews.map((d) => d.id),
+    news: news.map((c) => c.id),
     dueTotal: due.length,
   };
 }

@@ -48,7 +48,7 @@ Před každým pushem: `typecheck`, `lint`, `test`, `validate:content`, `build`.
 ```
 src/
   lib/          čistá logika bez Reactu a Dexie (srs, queue, import/{schema,parse,merge}, csv,
-                backup, stats, studyDay, grading, plural, normalize, shuffle, format);
+                backup, stats, studyDay, grading, plural, normalize, shuffle, format, cloze);
                 lib/lesson/ = cesta učení, stránky čtečky, bloky a odpovědi, odhad času,
                 graf předpokladů, kontrola a úpravy v editoru (path, pages, blocks, estimate,
                 graph, book, validate, edit)
@@ -88,6 +88,10 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
 - Lekce: čtečka i editor se načítají líně. Odpovědi na bloky jsou v `blockResponses` pod `id` bloku
   (proto interaktivní bloky mají id). Karty s `lessonId` jdou do fronty až po dočtení / uvolnění lekce.
   Lekce se nezamykají – aplikace jen doporučuje pořadí podle předpokladů (bez kruhů, `lib/lesson/graph`).
+- Doplňovačka (`ClozeCard`, `lib/cloze.ts`): `question` = celý text s mezerami, `clozeIndex` = zkoušená mezera (od 1).
+  Import ji rozepíše na kartu na mezeru (`importCardToContents`, klíč `id#n`), editor ukládá celou skupinu
+  (`saveClozeGroup`), sourozenci (stejný text v okruhu) nejdou ve frontě po sobě (`spreadSiblings`).
+  Pro zobrazení otázky karty vždy `cardFront(card)`, ne `card.question`.
 - Hlavní balíček hlídej: zod, papaparse, fflate, ukázková data a KaTeX se načítají líně (dynamický import).
 - Rozvržení: přehledové stránky až `max-w-6xl` s mřížkou, text poznámek max ~72 znaků, sezení učení
   vycentrované s kartou ~760–860 px. Ikonová tlačítka mají `title` i `aria-label`, klikatelné prvky stav při najetí.
@@ -136,7 +140,7 @@ přijímá beze změny. Ukázka verze 1:
 }
 ```
 
-- `typ`: `flashcard` | `mcq` | `truefalse` | `open`.
+- `typ`: `flashcard` | `mcq` | `truefalse` | `open` (+ `doplnovacka` od verze 3).
 - `flashcard`, `open`: povinné `odpoved`. `mcq`: `moznosti` (2–6 unikátních neprázdných) + `spravna`
   (index od 0). `truefalse`: `spravna` = `true`/`false`. `vysvetleni`, `stitky` volitelné.
 - Markdown a KaTeX (`$…$`, `$$…$$`) ve všech textových polích.
@@ -166,6 +170,7 @@ Verze 3 (`"verze": 3`, `zadani-v3.md` sekce 4) = verze 2 + styl a lekce:
 | `stranky` | lekce | `[{ id, nadpis?, bloky }]`, 1–30 stránek |
 | `bloky` | stránka | `text`, `odhadni`, `proc`, `kontrola`, `vlastnimi-slovy`, `kroky`, `rozbal`, `pomucka`, `hacek`, `shrnuti`, `pojmy` |
 | `lekce`, `stranka` | karta | vazba karty na lekci a stránku s výkladem |
+| `typ: "doplnovacka"`, `text` | karta | doplňovačka: `{{odpověď}}` / `{{odpověď::nápověda}}`, každá mezera = karta |
 
 Ukázka se všemi bloky: `LESSON_SAMPLE_JSON` (`lib/import/sampleJson.ts`), prompt „Učebnice (lekce)“.
 

@@ -1,5 +1,5 @@
 import { markdownImages } from '../images';
-import type { ImportBlock, ImportCard, ImportFile } from './format';
+import { importCardText, type ImportBlock, type ImportCard, type ImportFile } from './format';
 
 export interface PackageImageRef {
   /** Cesta v balíčku, např. obrazky/bunka.webp */
@@ -14,7 +14,7 @@ export function isPackageTarget(target: string): boolean {
 }
 
 function cardTexts(card: ImportCard): string[] {
-  const texts = [card.otazka, card.vysvetleni ?? ''];
+  const texts = [importCardText(card), card.vysvetleni ?? ''];
   if (card.typ === 'flashcard' || card.typ === 'open') texts.push(card.odpoved);
   if (card.typ === 'mcq') texts.push(...card.moznosti);
   return texts;

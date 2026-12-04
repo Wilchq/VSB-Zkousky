@@ -115,10 +115,17 @@ v `docs/zadani-v3.md` (sekce 4) a v Nápovědě aplikace.
 | `proc`, `minuty`, `obtiznost`, `zdroj` | lekce | volitelné; minuty 3–60, obtížnost 1–3 |
 | `id`, `nadpis`, `bloky` | stránka | id povinné a v lekci unikátní |
 | `lekce`, `stranka` | karta | id lekce a stránky s výkladem |
+| `typ: "doplnovacka"`, `text` | karta | doplňovačka – text s mezerami `{{odpověď}}` / `{{odpověď::nápověda}}` (bez `otazka`) |
 
 Typy bloků: `text`, `odhadni`, `proc`, `kontrola` (`druh` mcq / truefalse / open, `povinna`),
 `vlastnimi-slovy`, `kroky`, `rozbal`, `pomucka`, `hacek`, `shrnuti`, `pojmy`. Interaktivní bloky
 mají `id` unikátní v lekci – podle něj aplikace páruje uložené odpovědi.
+
+**Doplňovačka** (`{ "typ": "doplnovacka", "text": "Hlavní město {{Francie}} je {{Paříž::město}}.", "vysvetleni": "…" }`):
+každá mezera je samostatná karta v opakování (mezery jednoho textu nejdou po sobě), na líci je mezera skrytá
+jako `[…]` nebo `[nápověda]`, na rubu doplněná a zvýrazněná. V kvízu a testu se chová jako otevřená otázka
+se sebehodnocením. Párovací klíč mezery je `id#číslo` – přidaná mezera = nová karta, ostatní si nechají postup.
+Mezery uvnitř vzorců (`$…$`) nejsou podporované.
 
 Lekce jde napsat i ručně v aplikaci: **Učebnice → předmět → Přidat lekci** (editor s náhledem).
 

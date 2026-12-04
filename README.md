@@ -19,7 +19,8 @@ jsou jen v tvém prohlížeči.
   Čtení se počítá do série a heatmapy.
 - **Předměty a okruhy** s datem zkoušky a odpočtem. Každý okruh má záložky Poznámky, Karty a Obrázky.
 - **Poznámky** v Markdownu se vzorci (KaTeX) a obrázky. Při čtení je vpravo obsah, který zvýrazňuje aktuální sekci.
-- **Čtyři typy karet:** kartička, výběr z možností, pravda/nepravda a otevřená otázka. Karta může mít obrázek u otázky.
+- **Pět typů karet:** kartička, výběr z možností, pravda/nepravda, otevřená otázka a doplňovačka
+  (`{{odpověď}}` v textu – každá mezera je samostatná karta). Karta může mít obrázek u otázky.
 - **Opakování v rozestupech** (SM-2) s hodnocením Znovu / Těžké / Dobré / Snadné a denními limity.
   Studijní den začíná ve 4:00, takže učení po půlnoci se počítá do předchozího dne.
 - **Kvíz** z vybraných okruhů a **zkušební test** s časovým limitem, známkou a rozborem chyb.

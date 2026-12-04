@@ -30,7 +30,7 @@ POSTUP
    - "open": "otazka" + vzorová "odpoved"
    - Poměr zhruba 50 % flashcard, 25 % mcq, 15 % truefalse, 10 % open. Podle stylu:
      - "porozumeni": méně karet, převážně „proč / jak / co se stane, když“ a použití na nový příklad,
-     - "pamet": hodně krátkých karet, jedna informace na kartu, kde to dává smysl, i v obou směrech (pojem → význam i význam → pojem),
+     - "pamet": hodně krátkých karet, jedna informace na kartu, kde to dává smysl, i v obou směrech (pojem → význam i význam → pojem); na výčty, definice a značky můžeš použít doplňovačku: { "typ": "doplnovacka", "text": "Varianta genu je {{alela}}.", "vysvetleni": "…" } – každá mezera {{…}} je samostatná karta, nápověda se píše {{odpověď::nápověda}},
      - "mix": obojí.
    - Jedna karta = jedna myšlenka. Odpovědi stručné a přesné.
    - U mcq střídej pozici správné odpovědi a špatné možnosti dělej věrohodné. U truefalse ať je zhruba polovina tvrzení nepravdivých.
@@ -83,7 +83,8 @@ POSTUP
    - převážně „proč / jak / co když“ a použití na nový příklad,
    - čisté memorovací kartičky jen tam, kde to jinak nejde (značky, konstanty, názvy),
    - ve "vysvetleni" každé karty logika a odkaz na lekci,
-   - typy "flashcard", "mcq" (4 možnosti, "spravna" = index od 0), "truefalse", "open"; u mcq střídej pozici správné odpovědi.
+   - typy "flashcard", "mcq" (4 možnosti, "spravna" = index od 0), "truefalse", "open"; u mcq střídej pozici správné odpovědi,
+   - na značky a názvy, které se musí pamatovat, můžeš použít doplňovačku: { "typ": "doplnovacka", "text": "Symbol sodíku je {{Na}}." } – každá mezera {{…}} je samostatná karta, nápověda {{odpověď::nápověda}}.
 7. Interaktivním blokům (odhadni, proc, kontrola, vlastnimi-slovy, kroky) dej "id" unikátní v lekci. Každé stránce dej "id".
 8. Používej jen informace z materiálů, nic si nevymýšlej. Uváděj "zdroj". Vzorce piš v LaTeXu mezi $…$ a v JSON KAŽDÉ zpětné lomítko zdvoj (\\frac, \\sqrt). Nové řádky v textu piš jako \n.
 9. Obrázky jako v balíčku: jen užitečná schémata a diagramy, WebP (kvalita kolem 80), delší strana nejvýš 1600 px, v galerii okruhu ("obrazky") s "popis" a "zdroj", v textu ![popis](obrazky/nazev.webp).

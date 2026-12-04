@@ -5,6 +5,7 @@ import { DELIMITER_LABELS, parseCsvCards } from '../lib/csv';
 import type { ImportCard } from '../lib/import/format';
 import { buildMergePlan } from '../lib/import/merge';
 import { parseCardListText } from '../lib/import/parse';
+import { clozeGapCount } from '../lib/cloze';
 import { describeImportResult } from '../lib/import/summary';
 import type { Subject, Topic } from '../lib/model';
 import { plural, WORDS } from '../lib/plural';
@@ -122,7 +123,7 @@ function BulkAddForm({ onClose, subject, topic }: BulkAddDialogProps) {
             {jsonResult
               ? jsonResult.errors.length > 0
                 ? `Chyb: ${jsonResult.errors.length}`
-                : plural(cards.length, WORDS.card)
+                : plural(cards.reduce((n, c) => n + (c.typ === 'doplnovacka' ? clozeGapCount(c.text) : 1), 0), WORDS.card)
               : 'Zatím žádné karty.'}
           </p>
           <div className="mt-3">

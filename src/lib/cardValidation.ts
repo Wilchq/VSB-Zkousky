@@ -1,3 +1,4 @@
+import { validateClozeText } from './cloze';
 import type { CardContent } from './model';
 
 export const MCQ_MIN_OPTIONS = 2;
@@ -5,6 +6,7 @@ export const MCQ_MAX_OPTIONS = 6;
 
 /** Ověří obsah karty z editoru. Vrací seznam českých chyb (prázdný = v pořádku). */
 export function validateCardContent(card: CardContent): string[] {
+  if (card.type === 'cloze') return validateClozeText(card.question);
   const errors: string[] = [];
   if (!card.question.trim()) errors.push('Vyplň otázku.');
   switch (card.type) {

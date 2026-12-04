@@ -9,6 +9,7 @@ export const SAMPLE_BACKUP_DATA: BackupData = {
     { id: 'c1', topicId: 't1', type: 'flashcard', question: 'Q', answer: 'A', tags: ['a'], starred: true, imageRefs: [], lessonId: 'les1', lessonPageId: 'uvod', createdAt: 3, updatedAt: 3 },
     { id: 'c2', topicId: 't1', type: 'mcq', question: 'Q2', options: ['a', 'b'], correctIndex: 1, tags: [], starred: false, imageRefs: [], sourceKey: 'bio-1', createdAt: 4, updatedAt: 4 },
     { id: 'c3', topicId: 't1', type: 'truefalse', question: 'T', correctBool: false, explanation: 'E', tags: [], starred: false, imageRefs: [], createdAt: 5, updatedAt: 5 },
+    { id: 'c4', topicId: 't1', type: 'cloze', question: 'Hlavní město {{Francie}} je {{Paříž}}.', clozeIndex: 2, tags: [], starred: false, imageRefs: [], sourceKey: 'geo-1#2', createdAt: 6, updatedAt: 6 },
   ],
   reviewStates: [{ cardId: 'c1', ease: 2.35, intervalDays: 8, reps: 3, lapses: 1, dueDay: '2026-05-02', lastReviewedAt: 9, state: 'review' }],
   reviewLogs: [

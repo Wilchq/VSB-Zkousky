@@ -13,6 +13,8 @@ describe('prompty pro AI', () => {
     expect(PACKAGE_PROMPT.endsWith('Moje materiály jsou v příloze.')).toBe(true);
     expect(PACKAGE_PROMPT).toContain('"verze" je 3');
     expect(PACKAGE_PROMPT).toContain('stylZduvodneni');
+    expect(PACKAGE_PROMPT).toContain('"typ": "doplnovacka"');
+    expect(BOOK_PROMPT).toContain('"typ": "doplnovacka"');
   });
 
   it('„Učebnice (lekce)“ obsahuje ukázku s lekcemi a hlavní pravidlo', () => {

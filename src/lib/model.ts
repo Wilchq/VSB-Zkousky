@@ -46,7 +46,7 @@ export interface CardImage {
   alt: string;
 }
 
-export type CardType = 'flashcard' | 'mcq' | 'truefalse' | 'open';
+export type CardType = 'flashcard' | 'mcq' | 'truefalse' | 'open' | 'cloze';
 
 interface CardBase {
   id: string;
@@ -89,7 +89,16 @@ export interface TrueFalseCard extends CardBase {
   correctBool: boolean;
 }
 
-export type Card = FlashCard | OpenCard | McqCard | TrueFalseCard;
+/**
+ * Doplňovačka (zadání v3, sekce 4.6): `question` je celý text s mezerami `{{odpověď}}` / `{{odpověď::nápověda}}`,
+ * karta zkouší mezeru `clozeIndex` (od 1). Každá mezera je samostatná karta; sourozenci mají stejný text v okruhu.
+ */
+export interface ClozeCard extends CardBase {
+  type: 'cloze';
+  clozeIndex: number;
+}
+
+export type Card = FlashCard | OpenCard | McqCard | TrueFalseCard | ClozeCard;
 
 /** Obsahová část karty (bez identity a časových značek) – pro editor a import. */
 type ContentKeys = 'type' | 'question' | 'explanation' | 'tags' | 'source' | 'image';
@@ -98,7 +107,8 @@ export type CardContent =
   | Pick<FlashCard, ContentKeys | 'answer'>
   | Pick<OpenCard, ContentKeys | 'answer'>
   | Pick<McqCard, ContentKeys | 'options' | 'correctIndex'>
-  | Pick<TrueFalseCard, ContentKeys | 'correctBool'>;
+  | Pick<TrueFalseCard, ContentKeys | 'correctBool'>
+  | Pick<ClozeCard, ContentKeys | 'clozeIndex'>;
 
 /* ---------- Obrázky ---------- */
 
@@ -245,6 +255,7 @@ export const CARD_TYPE_LABELS: Record<CardType, string> = {
   mcq: 'Výběr z možností',
   truefalse: 'Pravda / nepravda',
   open: 'Otevřená otázka',
+  cloze: 'Doplňovačka',
 };
 
 /* ---------- Učebnice (zadání v3) ---------- */

@@ -7,7 +7,7 @@ import { CARD_TYPE_LABELS, type CardType } from '../../lib/model';
 import { plural, WORDS } from '../../lib/plural';
 import { cardClass, inputClass, labelClass } from '../styles';
 
-const ALL_TYPES: CardType[] = ['flashcard', 'mcq', 'truefalse', 'open'];
+const ALL_TYPES: CardType[] = ['flashcard', 'mcq', 'truefalse', 'open', 'cloze'];
 
 export interface SetupValue {
   subjectId: string;

@@ -11,6 +11,7 @@ import {
   deleteTopic,
   moveTopic,
   resetCardProgress,
+  saveClozeGroup,
   updateCard,
 } from './content';
 import { loadSampleData } from './sample';
@@ -105,7 +106,7 @@ describe('správa obsahu', () => {
     expect(counts.topics).toBe(3);
     expect(counts.cards).toBeGreaterThanOrEqual(18);
     const types = new Set((await db.cards.toArray()).map((c) => c.type));
-    expect(types).toEqual(new Set(['flashcard', 'mcq', 'truefalse', 'open']));
+    expect(types).toEqual(new Set(['flashcard', 'mcq', 'truefalse', 'open', 'cloze']));
 
     // tři vlastní SVG obrázky: v poznámce + galerii, u karty mcq a v lekci + galerii
     expect(await db.images.count()).toBe(3);
@@ -124,5 +125,36 @@ describe('správa obsahu', () => {
     expect(await db.subjects.toArray()).toEqual([s]);
     expect(await db.topics.count()).toBe(2);
     expect(await db.cards.count()).toBe(1);
+  });
+});
+
+describe('doplňovačka jako skupina karet', () => {
+  it('nová = karta na mezeru; úprava zachová postup a přidá / odebere mezery', async () => {
+    const s = await createSubject(db, { name: 'Zeměpis', color: 'blue' }, NOW);
+    const t = await createTopic(db, s.id, 'Evropa');
+    const text = 'Hlavní město {{Francie}} je {{Paříž}}.';
+    expect(await saveClozeGroup(db, t.id, undefined, { type: 'cloze', question: text, clozeIndex: 1, tags: [] }, NOW)).toEqual({ created: 2, updated: 0, removed: 0 });
+    const cards = await db.cards.toArray();
+    expect(cards.map((c) => (c.type === 'cloze' ? c.clozeIndex : 0)).sort()).toEqual([1, 2]);
+    const first = cards.find((c) => c.type === 'cloze' && c.clozeIndex === 1)!;
+    const second = cards.find((c) => c.type === 'cloze' && c.clozeIndex === 2)!;
+    await db.reviewStates.put({ cardId: first.id, ease: 2.5, intervalDays: 5, reps: 2, lapses: 0, dueDay: '2026-01-01', state: 'review' });
+
+    // Tři mezery: první dvě zůstanou, třetí je nová.
+    const three = `${text} Leží na {{Seině}}.`;
+    expect(await saveClozeGroup(db, t.id, second, { type: 'cloze', question: three, clozeIndex: 2, tags: [] }, NOW + 1)).toEqual({ created: 1, updated: 2, removed: 0 });
+    expect(await db.cards.count()).toBe(3);
+    expect((await db.cards.get(first.id))?.question).toBe(three);
+    expect(await db.reviewStates.get(first.id)).toBeDefined();
+
+    // Jedna mezera: karty 2 a 3 se smažou, první si nechá postup.
+    const updated = (await db.cards.get(first.id))!;
+    expect(await saveClozeGroup(db, t.id, updated, { type: 'cloze', question: 'Hlavní město Francie je {{Paříž}}.', clozeIndex: 1, tags: [] }, NOW + 2)).toEqual({
+      created: 0,
+      updated: 1,
+      removed: 2,
+    });
+    expect(await db.cards.count()).toBe(1);
+    expect(await db.reviewStates.get(first.id)).toBeDefined();
   });
 });

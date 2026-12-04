@@ -1,7 +1,7 @@
 import { SAMPLE_DATA } from '../../data/sample';
 import { SAMPLE_CELL_SVG, SAMPLE_METAPHASE_SVG, SAMPLE_MITOCHONDRION_SVG } from '../../data/sampleImages';
 import { SAMPLE_LESSONS } from '../../data/sampleLessons';
-import { importCardToContent, importLessonToContent } from '../../lib/import/convert';
+import { importCardToContents, importLessonToContent } from '../../lib/import/convert';
 import { collectImageRefs, collectLessonImageRefs, imageUrl, rewriteImageTargets, svgSize } from '../../lib/images';
 import { addDays } from '../../lib/studyDay';
 import type { Card, Lesson, Note, Subject, Topic, TopicImage } from '../../lib/model';
@@ -55,7 +55,10 @@ export async function loadSampleData(db: AppDB, now: number, today: string): Pro
     }
     (t.karty ?? []).forEach((c, i) => {
       // createdAt s posunem, aby se zachovalo pořadí karet z dat.
-      cards.push(buildCard(importCardToContent(c), { id: newId(), topicId: topic.id, starred: false, createdAt: now + i }, now));
+      // Doplňovačka dá kartu na každou mezeru.
+      importCardToContents(c).forEach((content, k) => {
+        cards.push(buildCard(content, { id: newId(), topicId: topic.id, starred: false, createdAt: now + i + k / 100 }, now));
+      });
     });
     const extra = SAMPLE_LESSONS[t.nazev];
     extra?.lessons.forEach((l, i) => {
@@ -76,9 +79,9 @@ export async function loadSampleData(db: AppDB, now: number, today: string): Pro
     });
     extra?.cards.forEach((c, i) => {
       const lessonId = c.lekce ? lessonIds.get(c.lekce) : undefined;
-      cards.push(
-        buildCard(importCardToContent(c), { id: newId(), topicId: topic.id, starred: false, createdAt: now + 50 + i, ...(lessonId && { lessonId, lessonPageId: c.stranka }) }, now),
-      );
+      for (const content of importCardToContents(c)) {
+        cards.push(buildCard(content, { id: newId(), topicId: topic.id, starred: false, createdAt: now + 50 + i, ...(lessonId && { lessonId, lessonPageId: c.stranka }) }, now));
+      }
     });
     if (order === 0) {
       gallery.push({

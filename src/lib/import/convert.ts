@@ -1,5 +1,6 @@
 import type { CardContent, Difficulty, LessonBlock, LessonContent, LessonPage } from '../model';
-import type { ImportBlock, ImportCard, ImportLesson } from './format';
+import { importCardText, type ImportBlock, type ImportCard, type ImportLesson } from './format';
+import { clozeGapCount } from '../cloze';
 
 export interface ConvertContext {
   /** Přepíše cesty obrázků v Markdownu (obrazky/x.webp → obrazek:<id>). */
@@ -14,10 +15,18 @@ export const DEFAULT_CARD_IMAGE_ALT = 'Obrázek k otázce';
 
 /** Převod karty z importního formátu na obsah karty v modelu. */
 export function importCardToContent(card: ImportCard, ctx: ConvertContext = {}): CardContent {
+  return importCardToContents(card, ctx)[0];
+}
+
+/**
+ * Převod karty z importu na obsahy karet v modelu: doplňovačka dá jednu kartu na každou mezeru
+ * (clozeIndex 1…n), ostatní typy právě jednu.
+ */
+export function importCardToContents(card: ImportCard, ctx: ConvertContext = {}): CardContent[] {
   const rw = ctx.rewrite ?? ((s: string) => s);
   const imageId = card.obrazek ? ctx.imageId?.(card.obrazek.replace(/^\.\//, '')) : undefined;
   const common = {
-    question: rw(card.otazka),
+    question: rw(importCardText(card)),
     explanation: card.vysvetleni !== undefined ? rw(card.vysvetleni) : undefined,
     tags: card.stitky ?? [],
     ...(card.zdroj?.trim() && { source: card.zdroj.trim() }),
@@ -30,14 +39,21 @@ export function importCardToContent(card: ImportCard, ctx: ConvertContext = {}):
   };
   switch (card.typ) {
     case 'flashcard':
-      return { ...common, type: 'flashcard', answer: rw(card.odpoved) };
+      return [{ ...common, type: 'flashcard', answer: rw(card.odpoved) }];
     case 'open':
-      return { ...common, type: 'open', answer: rw(card.odpoved) };
+      return [{ ...common, type: 'open', answer: rw(card.odpoved) }];
     case 'mcq':
-      return { ...common, type: 'mcq', options: card.moznosti.map(rw), correctIndex: card.spravna };
+      return [{ ...common, type: 'mcq', options: card.moznosti.map(rw), correctIndex: card.spravna }];
     case 'truefalse':
-      return { ...common, type: 'truefalse', correctBool: card.spravna };
+      return [{ ...common, type: 'truefalse', correctBool: card.spravna }];
+    case 'doplnovacka':
+      return Array.from({ length: Math.max(1, clozeGapCount(card.text)) }, (_, i) => ({ ...common, type: 'cloze' as const, clozeIndex: i + 1 }));
   }
+}
+
+/** Párovací klíč karty doplňovačky: id ze souboru + číslo mezery. */
+export function clozeSourceKey(id: string, clozeIndex: number): string {
+  return `${id}#${clozeIndex}`;
 }
 
 /** Převod bloku lekce z importu (české typy) na model (anglické typy). */

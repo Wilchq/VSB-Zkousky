@@ -4,7 +4,7 @@ export const SAMPLE_SUBJECT_NAME = 'Ukázka – Biologie';
 
 /** Ukázkový předmět – načítá se jen na vyžádání a má příznak isSample. */
 export const SAMPLE_DATA: ImportFile = {
-  verze: 1,
+  verze: 3,
   predmet: SAMPLE_SUBJECT_NAME,
   okruhy: [
     {
@@ -54,6 +54,11 @@ export const SAMPLE_DATA: ImportFile = {
       ],
       karty: [
         { typ: 'flashcard', otazka: 'Co je alela?', odpoved: 'Varianta (forma) genu.' },
+        {
+          typ: 'doplnovacka',
+          text: 'Varianta genu je {{alela}}. Zápis alel jedince je {{genotyp::zápis}}, pozorovatelný projev znaku je {{fenotyp::projev}}.',
+          vysvetleni: 'Genotyp je „recept“, fenotyp je to, co z receptu vidíme.',
+        },
         { typ: 'flashcard', otazka: 'Hardyho–Weinbergova rovnice?', odpoved: '$p^2 + 2pq + q^2 = 1$' },
         {
           typ: 'flashcard',

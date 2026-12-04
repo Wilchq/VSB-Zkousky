@@ -1,3 +1,4 @@
+import { cardFront } from '../lib/cloze';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BookOpen, BookOpenText, ChevronRight, FilePlus2, ListPlus, Pencil, Plus, Star, Trash2 } from 'lucide-react';
@@ -166,7 +167,7 @@ export default function TopicPage() {
                   <Link to={`${base}/cards/${card.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2/60">
                     <div className="min-w-0 flex-1">
                       <div className="line-clamp-2">
-                        <Markdown inline>{card.question}</Markdown>
+                        <Markdown inline>{cardFront(card)}</Markdown>
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
                         <span>{CARD_TYPE_LABELS[card.type]}</span>

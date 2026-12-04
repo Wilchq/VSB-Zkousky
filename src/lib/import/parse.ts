@@ -1,4 +1,4 @@
-import type { ImportCard, ImportFile } from './format';
+import { importCardText, type ImportCard, type ImportFile } from './format';
 import { normalizeName } from '../normalize';
 import { collectPackageImageRefs, IMAGES_NEED_PACKAGE_ERROR } from './packageRefs';
 import { lessonFileIssues } from './lessonChecks';
@@ -232,7 +232,7 @@ export function contentWarnings(file: ImportFile): string[] {
     }
     (topic.karty ?? []).forEach((card, j) => {
       const where = `Okruh ${i + 1} („${topic.nazev}“), karta ${j + 1}`;
-      const key = normalizeName(card.otazka);
+      const key = normalizeName(importCardText(card));
       const first = seen.get(key);
       if (first) out.push(`${where}: stejná otázka už v souboru je (${first.charAt(0).toLowerCase()}${first.slice(1)}).`);
       else seen.set(key, where);

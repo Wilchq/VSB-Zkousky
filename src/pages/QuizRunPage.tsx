@@ -1,3 +1,4 @@
+import { cardFront } from '../lib/cloze';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -217,7 +218,7 @@ function QuizQuestion({ card, question, onDone }: { card: Card; question: Practi
           {card.type === 'flashcard' ? 'Otevřená otázka' : CARD_TYPE_LABELS[card.type]}
         </p>
         <CardQuestionImage card={card} />
-        <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{card.question}</Markdown>
+        <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{cardFront(card)}</Markdown>
 
         {choice ? (
           <div className={`mt-5 grid gap-2 ${card.type === 'truefalse' ? 'grid-cols-2' : ''}`} role="group" aria-label="Možnosti odpovědi">

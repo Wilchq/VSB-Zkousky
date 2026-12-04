@@ -16,7 +16,7 @@ describe('záloha', () => {
     const parsed = parseBackupText(JSON.stringify(backup));
     expect(parsed.errors).toEqual([]);
     expect(parsed.backup?.data).toEqual(SAMPLE_BACKUP_DATA);
-    expect(backupSummary(parsed.backup!.data)).toMatchObject({ subjects: 1, cards: 3, reviewLogs: 1 });
+    expect(backupSummary(parsed.backup!.data)).toMatchObject({ subjects: 1, cards: 4, reviewLogs: 1 });
   });
 
   it('migrace starší verze zálohy', () => {
@@ -88,7 +88,7 @@ describe('záloha', () => {
     expect(parsed.backup?.data.lessonProgress).toEqual([]);
     expect(parsed.backup?.data.blockResponses).toEqual([]);
     expect(parsed.backup?.data.lessonActivity).toEqual([]);
-    expect(parsed.backup?.data.cards).toHaveLength(3);
+    expect(parsed.backup?.data.cards).toHaveLength(4);
     expect(parsed.backup?.data.images).toEqual(SAMPLE_BACKUP_DATA.images);
   });
 

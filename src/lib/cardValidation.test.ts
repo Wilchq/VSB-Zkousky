@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { parseTags, validateCardContent } from './cardValidation';
 
 describe('validace karty', () => {
+  it('doplňovačka kontroluje mezery', () => {
+    expect(validateCardContent({ type: 'cloze', question: 'Bez mezery', clozeIndex: 1, tags: [] })).toEqual(['Text musí mít aspoň jednu mezeru ve tvaru {{odpověď}}.']);
+    expect(validateCardContent({ type: 'cloze', question: 'A {{b}}', clozeIndex: 1, tags: [] })).toEqual([]);
+  });
+
   it('flashcard bez odpovědi', () => {
     expect(validateCardContent({ type: 'flashcard', question: 'Q', answer: ' ', tags: [] })).toEqual(['Vyplň odpověď.']);
   });

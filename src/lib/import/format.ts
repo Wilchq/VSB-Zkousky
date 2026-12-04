@@ -20,7 +20,6 @@ export interface ImportNote {
 
 interface ImportCardBase {
   id?: string;
-  otazka: string;
   vysvetleni?: string;
   stitky?: string[];
   zdroj?: string;
@@ -34,10 +33,17 @@ interface ImportCardBase {
 }
 
 export type ImportCard =
-  | (ImportCardBase & { typ: 'flashcard'; odpoved: string })
-  | (ImportCardBase & { typ: 'open'; odpoved: string })
-  | (ImportCardBase & { typ: 'mcq'; moznosti: string[]; spravna: number })
-  | (ImportCardBase & { typ: 'truefalse'; spravna: boolean });
+  | (ImportCardBase & { typ: 'flashcard'; otazka: string; odpoved: string })
+  | (ImportCardBase & { typ: 'open'; otazka: string; odpoved: string })
+  | (ImportCardBase & { typ: 'mcq'; otazka: string; moznosti: string[]; spravna: number })
+  | (ImportCardBase & { typ: 'truefalse'; otazka: string; spravna: boolean })
+  /** Doplňovačka (jen verze 3): text s mezerami {{odpověď}} / {{odpověď::nápověda}}, každá mezera = karta. */
+  | (ImportCardBase & { typ: 'doplnovacka'; text: string });
+
+/** Text karty z importu (otázka, u doplňovačky text s mezerami). */
+export function importCardText(card: ImportCard): string {
+  return card.typ === 'doplnovacka' ? card.text : card.otazka;
+}
 
 export interface ImportTopic {
   nazev: string;

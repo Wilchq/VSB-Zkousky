@@ -1,3 +1,4 @@
+import { cardFront } from '../../lib/cloze';
 import type { Card } from '../../lib/model';
 import { correctAnswerText } from '../../lib/practice';
 import { Markdown } from '../Markdown';
@@ -16,7 +17,7 @@ export function MistakeList({ mistakes }: { mistakes: Mistake[] }) {
     <ol className="space-y-3">
       {mistakes.map(({ card, given }, i) => (
         <li key={`${card.id}-${i}`} className={`${cardClass} p-4`}>
-          <Markdown className="font-semibold">{card.question}</Markdown>
+          <Markdown className="font-semibold">{cardFront(card)}</Markdown>
           <dl className="mt-2 grid gap-1 text-[15px] sm:grid-cols-[auto_1fr] sm:gap-x-3">
             <dt className="text-muted">Tvoje odpověď:</dt>
             <dd className="text-danger">{given.trim() ? given : '— bez odpovědi —'}</dd>

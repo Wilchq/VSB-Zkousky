@@ -1,3 +1,4 @@
+import { clozeAnswer } from './cloze';
 import type { Card } from './model';
 import { percent } from './duration';
 import { shuffle, type Rng } from './shuffle';
@@ -37,6 +38,8 @@ export function correctAnswerText(card: Card): string {
       return card.options[card.correctIndex];
     case 'truefalse':
       return card.correctBool ? 'Pravda' : 'Nepravda';
+    case 'cloze':
+      return clozeAnswer(card.question, card.clozeIndex);
   }
 }
 
