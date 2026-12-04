@@ -51,7 +51,9 @@ describe('umístění zvýraznění', () => {
 
   it('panel „už nesedí“ a citát s kontextem', () => {
     expect(lostHighlights([{ lost: true }, { lost: true, lostIgnored: true }, {}])).toEqual([{ lost: true }]);
-    expect(quoteWithContext({ prefix: 'abc  def ', exact: ' citát\n', suffix: ' konec' }, 4)).toEqual({ before: '…def ', quote: 'citát', after: ' kon…' });
+    expect(quoteWithContext({ prefix: 'abc  def ', exact: ' citát\n', suffix: ' konec' }, 4)).toEqual({ before: '…def ', quote: 'citát', after: '…' });
+    // useknuté slovo na okraji kontextu se vynechá
+    expect(quoteWithContext({ prefix: 'Buňka platí za ', exact: 'práci', suffix: ' molekulou ATP' }, 10)).toEqual({ before: '…platí za ', quote: 'práci', after: ' molekulou…' });
     expect(quoteWithContext({ prefix: 'Úvod ', exact: 'citát', suffix: '.' })).toEqual({ before: 'Úvod ', quote: 'citát', after: '.' });
   });
 });

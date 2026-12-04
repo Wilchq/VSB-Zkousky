@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MessageSquare } from 'lucide-react';
 import { db } from '../../db/db';
-import { applyAnchorUpdates } from '../../db/repo/highlights';
+import { applyAnchorUpdates, setHighlightHeadings } from '../../db/repo/highlights';
 import { highlightColorInfo, placeHighlights } from '../../lib/highlights';
 import type { Highlight, HighlightColor } from '../../lib/model';
+import { extractHeadings } from '../../lib/toc';
 import { useHighlightUi } from '../../store/highlightUi';
 import { currentTime } from '../clock';
 import { buildTextModel, offsetsToRange } from './dom';
@@ -44,13 +45,33 @@ function measure(container: HTMLElement, ranges: RangedHighlight[]): Marks {
  * Obal vykresleného Markdownu poznámky: po vykreslení (a po každé změně textu) ukotví zvýraznění,
  * uloží posunuté selektory / příznak „nesedí“ a zaregistruje rozsahy pro CSS Highlight API.
  */
-export function HighlightLayer({ noteId, highlights, children }: { noteId: string; highlights: readonly Highlight[]; children: ReactNode }) {
+/** Nadpis sekce (<section data-sec-line>), ve které rozsah začíná; '' = před prvním nadpisem. */
+function headingOfRange(range: Range, headings: ReadonlyMap<number, string>): string {
+  const node = range.startContainer;
+  const el = node instanceof Element ? node : node.parentElement;
+  const line = Number(el?.closest<HTMLElement>('section[data-sec-line]')?.dataset.secLine ?? 0);
+  return headings.get(line) ?? '';
+}
+
+export function HighlightLayer({
+  noteId,
+  content,
+  highlights,
+  children,
+}: {
+  noteId: string;
+  /** Markdown poznámky – pro nadpis sekce u zvýraznění. */
+  content: string;
+  highlights: readonly Highlight[];
+  children: ReactNode;
+}) {
+  const headings = useMemo(() => new Map(extractHeadings(content).map((h) => [h.line, h.text])), [content]);
   const outer = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [marks, setMarks] = useState<Marks>(NO_MARKS);
 
   useEffect(() => {
-    const box = content.current;
+    const box = contentRef.current;
     const container = outer.current;
     if (!box || !container) return;
     let frame = 0;
@@ -68,6 +89,11 @@ export function HighlightLayer({ noteId, highlights, children }: { noteId: strin
         return range ? [{ highlight: p.highlight, range }] : [];
       });
       registerLayer({ noteId, root, model, ranges });
+      const headingUpdates = ranges.flatMap(({ highlight: h, range }) => {
+        const heading = headingOfRange(range, headings);
+        return h.heading === heading ? [] : [{ id: h.id, heading }];
+      });
+      if (headingUpdates.length > 0) void setHighlightHeadings(db, headingUpdates, currentTime());
       remeasure();
     };
     const schedule = () => {
@@ -84,11 +110,11 @@ export function HighlightLayer({ noteId, highlights, children }: { noteId: strin
       mutations.disconnect();
       resize?.disconnect();
     };
-  }, [noteId, highlights]);
+  }, [noteId, highlights, headings]);
 
   // Odregistrace jen při odpojení – při změně zvýraznění vrstva zůstává (otevřená nabídka se nezavře).
   useEffect(() => {
-    const box = content.current;
+    const box = contentRef.current;
     return () => {
       if (box) unregisterLayer(noteId, box);
     };
@@ -107,7 +133,7 @@ export function HighlightLayer({ noteId, highlights, children }: { noteId: strin
           style={{ top: b.box.top, left: b.box.left, width: b.box.width, height: b.box.height }}
         />
       ))}
-      <div ref={content}>{children}</div>
+      <div ref={contentRef}>{children}</div>
       {marks.comments.map((c) => (
         <button
           key={c.id}

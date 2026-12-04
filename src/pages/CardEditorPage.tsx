@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, RotateCcw, Star, Trash2, X } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { CardStatusBadge } from '../components/CardStatusBadge';
@@ -38,17 +38,29 @@ interface FormState {
   image?: CardImage;
 }
 
-function initialForm(card?: Card): FormState {
+/** Předvyplnění nové karty (např. „Udělat kartu“ ze zvýraznění ve skriptech). */
+interface Prefill {
+  question?: string;
+  answer?: string;
+  source?: string;
+}
+
+/** Citát ze skript jako text karty: buňky tabulky oddělené pomlčkou, bez prázdných řádků navíc. */
+function quoteText(text: string): string {
+  return text.replace(/\t/g, ' – ').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function initialForm(card?: Card, prefill?: Prefill): FormState {
   return {
     type: card?.type ?? 'flashcard',
-    question: card?.question ?? '',
-    answer: card && (card.type === 'flashcard' || card.type === 'open') ? card.answer : '',
+    question: card?.question ?? prefill?.question ?? '',
+    answer: card && (card.type === 'flashcard' || card.type === 'open') ? card.answer : prefill?.answer ? quoteText(prefill.answer) : '',
     options: card?.type === 'mcq' ? [...card.options] : ['', '', '', ''],
     correctIndex: card?.type === 'mcq' ? card.correctIndex : 0,
     correctBool: card?.type === 'truefalse' ? card.correctBool : true,
     explanation: card?.explanation ?? '',
     tags: card?.tags.join(', ') ?? '',
-    source: card?.source ?? '',
+    source: card?.source ?? prefill?.source ?? '',
     image: card?.image,
   };
 }
@@ -80,20 +92,46 @@ export default function CardEditorPage() {
   const subject = useSubject(subjectId);
   const topic = useTopic(topicId);
   const card = useCard(isNew ? undefined : cardId);
+  const [params] = useSearchParams();
+  // Návrat na místo, odkud se karta zakládá (jen interní cesty aplikace).
+  const backParam = params.get('back');
+  const back = backParam?.startsWith('/') && !backParam.startsWith('//') ? backParam : null;
+  const prefill: Prefill | undefined = isNew
+    ? { question: params.get('question') ?? undefined, answer: params.get('answer') ?? undefined, source: params.get('source') ?? undefined }
+    : undefined;
 
   if (subject === undefined || topic === undefined || (!isNew && card === undefined)) return <PageFallback />;
   if (!subject || !topic || (!isNew && !card)) return <EmptyState title="Karta nenalezena" />;
 
   return (
     <div className="subject-color mx-auto max-w-3xl" style={subjectColorStyle(subject.color)}>
-      <CardEditor key={cardId} back={`/subjects/${subject.id}/topics/${topic.id}?tab=cards`} topicId={topic.id} topicName={topic.name} card={card ?? undefined} />
+      <CardEditor
+        key={cardId}
+        back={back ?? `/subjects/${subject.id}/topics/${topic.id}?tab=cards`}
+        backLabel={back ? (params.get('backLabel') ?? topic.name) : topic.name}
+        topicId={topic.id}
+        card={card ?? undefined}
+        prefill={prefill}
+      />
     </div>
   );
 }
 
-function CardEditor({ back, topicId, topicName, card }: { back: string; topicId: string; topicName: string; card?: Card }) {
+function CardEditor({
+  back,
+  backLabel,
+  topicId,
+  card,
+  prefill,
+}: {
+  back: string;
+  backLabel: string;
+  topicId: string;
+  card?: Card;
+  prefill?: Prefill;
+}) {
   const navigate = useNavigate();
-  const [form, setForm] = useState<FormState>(() => initialForm(card));
+  const [form, setForm] = useState<FormState>(() => initialForm(card, prefill));
   const [errors, setErrors] = useState<string[]>([]);
   const [preview, setPreview] = useState(false);
   const states = useReviewStates(card ? [card.id] : undefined);
@@ -171,7 +209,7 @@ function CardEditor({ back, topicId, topicName, card }: { back: string; topicId:
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <BackLink to={back} label={topicName} />
+      <BackLink to={back} label={backLabel} />
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{card ? 'Upravit kartu' : 'Nová karta'}</h1>
         {card && (

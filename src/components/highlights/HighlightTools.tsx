@@ -9,13 +9,22 @@ const HighlightOverlay = lazy(() => import('./HighlightOverlay'));
 const LostHighlightsPanel = lazy(() => import('./LostHighlightsPanel'));
 
 /** Ovládání zvýrazňování pro stránku (skripta, čtení okruhu) a upozornění na zvýraznění, která už nesedí. */
-export function HighlightTools({ highlights, noteTitle }: { highlights: readonly Highlight[]; noteTitle: (noteId: string) => string }) {
+export function HighlightTools({
+  highlights,
+  noteTitle,
+  cardLink,
+}: {
+  highlights: readonly Highlight[];
+  noteTitle: (noteId: string) => string;
+  /** Odkaz na editor nové karty předvyplněné ze zvýraznění („Udělat kartu“). */
+  cardLink?: (highlight: Highlight) => string | null;
+}) {
   const lost = useMemo(() => lostHighlights(highlights), [highlights]);
   const [panel, setPanel] = useState(false);
   return (
     <>
       <Suspense fallback={null}>
-        <HighlightOverlay />
+        <HighlightOverlay cardLink={cardLink} />
         {panel && <LostHighlightsPanel highlights={lost} noteTitle={noteTitle} onClose={() => setPanel(false)} />}
       </Suspense>
       {lost.length > 0 && (

@@ -1,9 +1,15 @@
 import { memo, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, useParams } from 'react-router-dom';
-import { BookmarkCheck, ChevronDown, ChevronRight, ListTree, Pencil, Printer, Upload } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { BookmarkCheck, ChevronDown, ChevronRight, ListTree, Pencil, Printer, Target, Upload } from 'lucide-react';
 import { db } from '../db/db';
-import { useNoteHighlights, useSubject, useSubjectNotes } from '../db/hooks';
+import { useNoteHighlights, useSectionMarks, useSubject, useSubjectNotes } from '../db/hooks';
+import { applySectionMarkUpdates } from '../db/repo/sectionMarks';
+import { currentTime } from '../components/clock';
+import { scrollToHighlight } from '../components/highlights/jump';
+import { HighlightedList } from '../components/script/HighlightedList';
+import { PriorityControl } from '../components/script/PriorityControl';
+import { SectionDecorations } from '../components/script/SectionDecorations';
 import { setScriptPosition } from '../db/repo/content';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
@@ -14,7 +20,8 @@ import { HighlightLayer } from '../components/highlights/HighlightLayer';
 import { HighlightTools } from '../components/highlights/HighlightTools';
 import { primeImageMeta } from '../components/images/imageUrls';
 import { buttonClass } from '../components/styles';
-import type { Highlight, Note } from '../lib/model';
+import type { Highlight, Note, SectionMark, SectionPriority } from '../lib/model';
+import { effectivePriorities, examSummary, noteSections, placeSectionMarks, type NoteSectionInfo, type SectionMarkUpdate } from '../lib/sections';
 import { subjectColorStyle } from '../lib/palette';
 import { plural, WORDS } from '../lib/plural';
 import {
@@ -38,6 +45,43 @@ const PREFILL_AHEAD = 25;
 const PREFILL_BEHIND = 8;
 const IO_SUPPORTED = typeof IntersectionObserver !== 'undefined';
 const NO_HIGHLIGHTS: readonly Highlight[] = [];
+
+type ScriptFilter = 'all' | 'exam' | 'highlights';
+const FILTERS: { value: ScriptFilter; label: string }[] = [
+  { value: 'all', label: 'Vše' },
+  { value: 'exam', label: 'Jen na zkoušku' },
+  { value: 'highlights', label: 'Jen zvýrazněné' },
+];
+
+/** Priority sekcí jedné poznámky; `sig` se mění jen se změnou priorit této poznámky (memo sekcí). */
+interface NoteMarks {
+  sig: string;
+  sections: NoteSectionInfo[];
+  own: Map<string, SectionPriority>;
+  effective: Map<string, SectionPriority | null>;
+  hasExam: boolean;
+}
+
+/** Priority všech sekcí skript: ukotvení uložených priorit, dědění a změny k uložení. */
+function computePriorities(notes: readonly Note[], marks: readonly SectionMark[]) {
+  const marksByNote = new Map<string, SectionMark[]>();
+  for (const m of marks) marksByNote.set(m.noteId, [...(marksByNote.get(m.noteId) ?? []), m]);
+  const perNote = new Map<string, NoteMarks>();
+  const updates: SectionMarkUpdate[] = [];
+  const all: NoteSectionInfo[] = [];
+  const allEffective = new Map<string, SectionPriority | null>();
+  for (const note of notes) {
+    const sections = noteSections(note);
+    const placed = placeSectionMarks(sections, marksByNote.get(note.id) ?? []);
+    updates.push(...placed.updates);
+    const effective = effectivePriorities(sections, placed.own);
+    effective.forEach((v, k) => allEffective.set(k, v));
+    all.push(...sections);
+    const sig = sections.map((x) => `${x.key}:${placed.own.get(x.key) ?? ''}:${effective.get(x.key) ?? ''}`).join('|');
+    perNote.set(note.id, { sig, sections, own: placed.own, effective, hasExam: sections.some((x) => effective.get(x.key) === 'exam') });
+  }
+  return { perNote, updates, all, effective: allEffective };
+}
 
 /**
  * Aktuální sekce mimo stav stránky: při posouvání se překreslí jen obsah vlevo, ne celý text skript.
@@ -102,7 +146,50 @@ export default function ScriptPage() {
   const noteOrder = useMemo(() => chapters.flatMap((ch) => ch.sections.map((s) => s.note.id)), [chapters]);
   const [store] = useState(createActiveStore);
   const highlights = useNoteHighlights(noteOrder);
-  const noteTitle = useCallback((noteId: string) => chapters.flatMap((ch) => ch.sections).find((s) => s.note.id === noteId)?.note.title ?? '', [chapters]);
+  const allNotes = useMemo(() => chapters.flatMap((ch) => ch.sections.map((s) => s.note)), [chapters]);
+  const noteTitle = useCallback((noteId: string) => allNotes.find((n) => n.id === noteId)?.title ?? '', [allNotes]);
+  const topicOfNote = useMemo(() => new Map(allNotes.map((n) => [n.id, n.topicId])), [allNotes]);
+
+  // Vymezení na zkoušku: priority sekcí, dědění, souhrn.
+  const marks = useSectionMarks(noteOrder);
+  const priorities = useMemo(() => computePriorities(allNotes, marks ?? []), [allNotes, marks]);
+  useEffect(() => {
+    if (priorities.updates.length > 0) void applySectionMarkUpdates(db, priorities.updates, currentTime());
+  }, [priorities.updates]);
+  const summary = useMemo(() => examSummary(priorities.all, priorities.effective), [priorities]);
+  const examKeys = useMemo(() => new Set([...priorities.effective].filter(([, p]) => p === 'exam').map(([k]) => k)), [priorities]);
+  const activeHighlights = useMemo(() => (highlights?.all ?? NO_HIGHLIGHTS).filter((h) => !h.lost), [highlights]);
+  // Počty zvýraznění v obsahu: u poznámky všechna, u nadpisu ta ze sekce s tímto nadpisem.
+  const hlCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    const add = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
+    for (const h of activeHighlights) {
+      const info = priorities.perNote.get(h.noteId);
+      if (!info) continue;
+      add(info.sections[0].key);
+      const sec = h.heading ? info.sections.find((x) => x.index >= 0 && x.heading === h.heading) : undefined;
+      if (sec) add(sec.key);
+    }
+    return counts;
+  }, [activeHighlights, priorities]);
+  const [filter, setFilter] = useState<ScriptFilter>('all');
+
+  // „Udělat kartu“ ze zvýraznění: editor karty v okruhu poznámky s odkazem zpět na místo ve skriptech.
+  const cardLink = useCallback(
+    (h: Highlight) => {
+      const topicId = topicOfNote.get(h.noteId);
+      if (!subjectId || !topicId) return null;
+      const params = new URLSearchParams({
+        answer: h.exact,
+        question: h.comment ?? '',
+        source: `Skripta – ${noteTitle(h.noteId)}`,
+        back: `/book/${subjectId}/skripta?hl=${h.id}`,
+        backLabel: 'Skripta',
+      });
+      return `/subjects/${subjectId}/topics/${topicId}/cards/new?${params}`;
+    },
+    [subjectId, topicOfNote, noteTitle],
+  );
 
   // Rozměry obrázků předem – obrázek má místo rezervované hned a text pod ním neposkakuje.
   const [imagesReady, setImagesReady] = useState(false);
@@ -185,6 +272,34 @@ export default function ScriptPage() {
     return () => cancelAnimationFrame(frame);
   }, [pendingJump]);
 
+  // Skok na zvýraznění (seznam „Jen zvýrazněné“, odkaz zpět z editoru karty): poznámku vykreslit, pak posunout.
+  const [pendingHighlight, setPendingHighlight] = useState<{ noteId: string; id: string } | null>(null);
+  const jumpToHighlight = useCallback(
+    (noteId: string, id: string) => {
+      setFilter('all');
+      renderNotes([noteId]);
+      setPendingHighlight({ noteId, id });
+    },
+    [renderNotes],
+  );
+  useEffect(() => {
+    if (!pendingHighlight) return;
+    const { noteId, id } = pendingHighlight;
+    return scrollToHighlight(noteId, id, () => document.getElementById(`note-${noteId}`)?.scrollIntoView({ block: 'start' }));
+  }, [pendingHighlight]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const hlParam = searchParams.get('hl');
+  // ?hl=<id> (návrat z editoru karty): skok se spustí jednou při vykreslení, parametr se pak z adresy odstraní.
+  const [handledHl, setHandledHl] = useState<string | null>(null);
+  if (hlParam && highlights && handledHl !== hlParam) {
+    setHandledHl(hlParam);
+    const target = highlights.all.find((h) => h.id === hlParam);
+    if (target) jumpToHighlight(target.noteId, target.id);
+  }
+  useEffect(() => {
+    if (hlParam && handledHl === hlParam) setSearchParams({}, { replace: true });
+  }, [hlParam, handledHl, setSearchParams]);
+
   // Tisk (i přes Ctrl+P): vykreslit všechny poznámky.
   useEffect(() => {
     const onBeforePrint = () => flushSync(() => setRenderAll(true));
@@ -222,9 +337,33 @@ export default function ScriptPage() {
               {plural(chapters.length, WORDS.topic)} · {plural(noteCount, WORDS.note)}
             </p>
           )}
+          {noteCount > 0 && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted" data-testid="exam-summary">
+              <Target size={15} className="text-subject" aria-hidden="true" />
+              <span>
+                Na zkoušku: {summary.examSections} z {plural(summary.totalSections, WORDS.section)} · {plural(activeHighlights.length, WORDS.highlight)}
+                {summary.examMinutes > 0 && <> · čtení sekcí na zkoušku asi {plural(summary.examMinutes, WORDS.minute)}</>}
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <BookViewToggle subjectId={subject.id} view="script" />
+          {noteCount > 0 && (
+            <div role="group" aria-label="Co zobrazit" className="inline-flex rounded-xl border border-border bg-surface-2 p-1">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  aria-pressed={filter === f.value}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${filter === f.value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+                  onClick={() => setFilter(f.value)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
           {noteCount > 0 && (
             <button type="button" className={buttonClass('secondary', 'md')} onClick={() => void print()} title="Vytisknout skripta nebo je uložit jako PDF">
               <Printer size={18} aria-hidden="true" />
@@ -250,10 +389,10 @@ export default function ScriptPage() {
       ) : (
         <div className="flex gap-10">
           <ScrollTracker toc={toc} store={store} subjectId={subject.id} stored={subject.scriptPosition} />
-          <DesktopToc chapters={chapters} toc={toc} store={store} onJump={jumpTo} />
+          <DesktopToc chapters={chapters} toc={toc} store={store} onJump={jumpTo} examKeys={examKeys} hlCounts={hlCounts} />
 
-          <article className="prose-width min-w-0 flex-1">
-            <HighlightTools highlights={highlights?.all ?? NO_HIGHLIGHTS} noteTitle={noteTitle} />
+          <article className={`prose-width min-w-0 flex-1 ${filter === 'exam' ? 'script-filter-exam' : ''}`}>
+            <HighlightTools highlights={highlights?.all ?? NO_HIGHLIGHTS} noteTitle={noteTitle} cardLink={cardLink} />
             {resume && (
               <button
                 type="button"
@@ -277,12 +416,23 @@ export default function ScriptPage() {
                 Obsah
               </summary>
               <div className="mt-2">
-                <ScriptToc chapters={chapters} toc={toc} store={store} onJump={jumpTo} />
+                <ScriptToc chapters={chapters} toc={toc} store={store} onJump={jumpTo} examKeys={examKeys} hlCounts={hlCounts} />
               </div>
             </details>
 
-            {chapters.map((ch) => (
-              <section key={ch.topic.id} className="script-chapter mb-12" aria-labelledby={ch.anchor}>
+            {filter === 'highlights' && <HighlightedList chapters={chapters} highlights={activeHighlights} onJump={jumpToHighlight} />}
+            {filter === 'exam' && summary.examSections === 0 && (
+              <EmptyState title="Zatím nic není označené „Na zkoušku“.">
+                <p>U poznámky nebo nadpisu klikni na vlaječku na okraji a vyber „Na zkoušku“. Podsekce prioritu zdědí.</p>
+              </EmptyState>
+            )}
+            {filter !== 'highlights' && chapters.map((ch) => (
+              <section
+                key={ch.topic.id}
+                className="script-chapter mb-12"
+                aria-labelledby={ch.anchor}
+                hidden={filter === 'exam' && !ch.sections.some((s) => priorities.perNote.get(s.note.id)?.hasExam)}
+              >
                 <h2 id={ch.anchor} className="mb-5 scroll-mt-6 border-b-2 border-subject pb-2 text-2xl font-bold tracking-tight">
                   {ch.topic.name}
                 </h2>
@@ -293,6 +443,8 @@ export default function ScriptPage() {
                     subjectId={subject.id}
                     topicId={ch.topic.id}
                     highlights={highlights?.get(s.note.id) ?? NO_HIGHLIGHTS}
+                    marks={priorities.perNote.get(s.note.id)}
+                    examOnly={filter === 'exam'}
                     visible={renderAll || !IO_SUPPORTED || (imagesReady && rendered.has(s.note.id))}
                     observer={observer}
                   />
@@ -386,70 +538,120 @@ function ScrollTracker({ toc, store, subjectId, stored }: { toc: ScriptTocEntry[
   return null;
 }
 
-/** Poznámka jako podkapitola; dokud se nevykreslí, drží odhadnutou výšku. */
-const NoteSection = memo(function NoteSection({
-  section,
-  subjectId,
-  topicId,
-  highlights,
-  visible,
-  observer,
-}: {
-  section: ScriptSection<Note>;
-  subjectId: string;
-  topicId: string;
-  highlights: readonly Highlight[];
-  visible: boolean;
-  observer: IntersectionObserver | null;
-}) {
-  const { note } = section;
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (visible || !el || !observer) return;
-    observer.observe(el);
-    return () => observer.unobserve(el);
-  }, [visible, observer]);
+const NO_MARKS: NoteMarks = { sig: '', sections: [], own: new Map(), effective: new Map(), hasExam: false };
 
-  return (
-    <section className="mb-10" aria-labelledby={section.anchor}>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h3 id={section.anchor} className="scroll-mt-6 text-xl font-bold">
-          {note.title}
-        </h3>
-        <Link
-          to={`/subjects/${subjectId}/topics/${topicId}/notes/${note.id}`}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-sm text-muted hover:bg-surface-2 hover:text-text print:hidden"
-          aria-label={`Upravit poznámku ${note.title}`}
-          title="Upravit poznámku"
-        >
-          <Pencil size={14} aria-hidden="true" />
-        </Link>
-      </div>
-      <div
-        ref={ref}
-        data-note={note.id}
-        className={visible ? 'script-note-body' : undefined}
-        style={visible ? ({ '--script-est': `${estimateSectionHeight(note.content)}px` } as CSSProperties) : { minHeight: estimateSectionHeight(note.content) }}
+/** Poznámka jako podkapitola; dokud se nevykreslí, drží odhadnutou výšku. */
+const NoteSection = memo(
+  function NoteSection({
+    section,
+    subjectId,
+    topicId,
+    highlights,
+    marks = NO_MARKS,
+    examOnly,
+    visible,
+    observer,
+  }: {
+    section: ScriptSection<Note>;
+    subjectId: string;
+    topicId: string;
+    highlights: readonly Highlight[];
+    marks?: NoteMarks;
+    examOnly: boolean;
+    visible: boolean;
+    observer: IntersectionObserver | null;
+  }) {
+    const { note } = section;
+    const ref = useRef<HTMLDivElement>(null);
+    const [skippedOpen, setSkippedOpen] = useState(false);
+    const noteInfo = marks.sections[0];
+    const ownNote = noteInfo ? marks.own.get(noteInfo.key) : undefined;
+    const collapsed = ownNote === 'skip' && !skippedOpen;
+    const hidden = examOnly && !marks.hasExam;
+    useEffect(() => {
+      const el = ref.current;
+      if (visible || collapsed || hidden || !el || !observer) return;
+      observer.observe(el);
+      return () => observer.unobserve(el);
+    }, [visible, collapsed, hidden, observer]);
+
+    return (
+      <section
+        className={`mb-10 ${ownNote === 'exam' ? 'script-exam-bar' : ''} ${ownNote === 'skip' ? 'script-skipped' : ''}`}
+        aria-labelledby={section.anchor}
+        data-note-eff={noteInfo && marks.effective.get(noteInfo.key) === 'exam' ? 'exam' : 'other'}
+        hidden={hidden}
       >
-        {visible && (
-          <HighlightLayer noteId={note.id} highlights={highlights}>
-            <Markdown className="text-[17px]" headingIdPrefix={section.headingPrefix}>
-              {note.content}
-            </Markdown>
-          </HighlightLayer>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h3 id={section.anchor} className={`scroll-mt-6 text-xl font-bold ${ownNote === 'skip' ? 'text-muted' : ''}`}>
+            {note.title}
+            {ownNote === 'exam' && <span className="script-exam-label">Na zkoušku</span>}
+          </h3>
+          <div className="flex shrink-0 items-center gap-0.5 self-center">
+            {noteInfo && <PriorityControl section={noteInfo} own={ownNote} effective={marks.effective.get(noteInfo.key) ?? null} />}
+            <Link
+              to={`/subjects/${subjectId}/topics/${topicId}/notes/${note.id}`}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-muted hover:bg-surface-2 hover:text-text print:hidden"
+              aria-label={`Upravit poznámku ${note.title}`}
+              title="Upravit poznámku"
+            >
+              <Pencil size={14} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+        {ownNote === 'skip' && (
+          <button
+            type="button"
+            className="mb-3 inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-sm text-muted hover:bg-surface-2 hover:text-text print:hidden"
+            aria-expanded={skippedOpen}
+            onClick={() => setSkippedOpen((o) => !o)}
+          >
+            {skippedOpen ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+            {skippedOpen ? 'Sbalit (nepotřebuju)' : 'Sbaleno – nepotřebuju. Zobrazit'}
+          </button>
         )}
-      </div>
-      {note.source && <p className="mt-3 text-sm text-muted">Zdroj: {note.source}</p>}
-    </section>
-  );
-});
+        {!collapsed && (
+          <div
+            ref={ref}
+            data-note={note.id}
+            className={visible ? 'script-note-body' : undefined}
+            style={visible ? ({ '--script-est': `${estimateSectionHeight(note.content)}px` } as CSSProperties) : { minHeight: estimateSectionHeight(note.content) }}
+          >
+            {visible && (
+              <SectionDecorations sections={marks.sections} own={marks.own} effective={marks.effective}>
+                <HighlightLayer noteId={note.id} content={note.content} highlights={highlights}>
+                  <Markdown className="text-[17px]" headingIdPrefix={section.headingPrefix}>
+                    {note.content}
+                  </Markdown>
+                </HighlightLayer>
+              </SectionDecorations>
+            )}
+          </div>
+        )}
+        {note.source && !collapsed && <p className="mt-3 text-sm text-muted">Zdroj: {note.source}</p>}
+      </section>
+    );
+  },
+  // Priority se porovnávají podle podpisu – změna jinde ve skriptech sekci nepřekreslí.
+  (prev, next) =>
+    prev.section === next.section &&
+    prev.subjectId === next.subjectId &&
+    prev.topicId === next.topicId &&
+    prev.highlights === next.highlights &&
+    (prev.marks?.sig ?? '') === (next.marks?.sig ?? '') &&
+    prev.examOnly === next.examOnly &&
+    prev.visible === next.visible &&
+    prev.observer === next.observer,
+);
 
 interface TocProps {
   chapters: ScriptChapter<Note>[];
   toc: ScriptTocEntry[];
   store: ActiveStore;
   onJump: (e: ScriptTocEntry) => void;
+  /** Sekce na zkoušku (kotvy) a počty zvýraznění podle kotvy. */
+  examKeys: ReadonlySet<string>;
+  hlCounts: ReadonlyMap<string, number>;
 }
 
 /** Obsah vlevo (od 1280 px); aktuální položka zůstává vidět – posouvá se jen panel obsahu, ne stránka. */
@@ -471,7 +673,7 @@ const DesktopToc = memo(function DesktopToc(props: TocProps) {
 });
 
 /** Obsah skript sbalitelný po okruzích; okruh s aktuální sekcí je rozbalený, dokud ho čtenář nesbalí. */
-const ScriptToc = memo(function ScriptToc({ chapters, toc, store, onJump }: TocProps) {
+const ScriptToc = memo(function ScriptToc({ chapters, toc, store, onJump, examKeys, hlCounts }: TocProps) {
   const active = useActive(store);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const activeEntry = useMemo(() => toc.find((e) => e.id === active), [toc, active]);
@@ -492,7 +694,16 @@ const ScriptToc = memo(function ScriptToc({ chapters, toc, store, onJump }: TocP
         active === e.id ? 'border-accent text-accent' : e.level === 1 && activeNote === e.noteId ? 'border-border text-text' : 'border-transparent text-muted'
       }`}
     >
-      {e.text}
+      <span className="flex items-start gap-1.5">
+        <span className="min-w-0 flex-1">{e.text}</span>
+        {examKeys.has(e.id) && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-subject" title="Na zkoušku" aria-label="na zkoušku" role="img" />}
+        {(hlCounts.get(e.id) ?? 0) > 0 && (
+          <span className="shrink-0 rounded-full bg-surface-2 px-1.5 text-xs text-muted" title={plural(hlCounts.get(e.id) ?? 0, WORDS.highlight)}>
+            <span aria-hidden="true">{hlCounts.get(e.id)}</span>
+            <span className="sr-only">{plural(hlCounts.get(e.id) ?? 0, WORDS.highlight)}</span>
+          </span>
+        )}
+      </span>
     </a>
   );
 

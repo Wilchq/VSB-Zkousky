@@ -325,6 +325,7 @@ const highlightSchema = z.object({
   suffix: z.string(),
   start: z.number(),
   comment: optStr,
+  heading: z.string().optional(),
   lost: z.boolean().optional(),
   lostIgnored: z.boolean().optional(),
   createdAt: z.number(),

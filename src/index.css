@@ -120,7 +120,8 @@ body {
   overflow-wrap: anywhere;
   line-height: 1.65;
 }
-.md > * + * {
+.md > * + *,
+.md section > * + * {
   margin-top: 0.75em;
 }
 .md h1,
@@ -272,7 +273,8 @@ body {
 .reader .md {
   line-height: 1.7;
 }
-.reader .md > * + * {
+.reader .md > * + *,
+.reader .md section > * + * {
   margin-top: 0.9em;
 }
 .reader-blocks > * + * {
@@ -375,6 +377,47 @@ body {
   border-left-width: 4px;
 }
 
+/* Vymezení na zkoušku: atributy sekcí nastavuje skript (data-own = vlastní priorita, data-eff = výsledná). */
+.script-exam-bar {
+  border-left: 3px solid var(--subject);
+  padding-left: 0.9rem;
+  margin-left: calc(-0.9rem - 3px);
+}
+.md section[data-own='exam'] {
+  border-left: 3px solid var(--subject);
+  padding-left: 0.9em;
+  margin-left: calc(-0.9em - 3px);
+}
+.md section[data-own='exam'] > :is(h2, h3):first-child::after,
+.script-exam-label {
+  content: 'Na zkoušku';
+  display: inline-block;
+  margin-left: 0.6em;
+  padding: 0.05em 0.5em;
+  border-radius: 999px;
+  border: 1px solid var(--subject);
+  color: var(--subject);
+  font-size: 0.62em;
+  font-weight: 600;
+  vertical-align: 0.2em;
+  letter-spacing: 0.02em;
+}
+.md section[data-own='skip'] > :is(h2, h3):first-child {
+  color: var(--muted);
+  margin-bottom: 2em; /* místo pro tlačítko „Zobrazit“ */
+}
+.md section[data-own='skip']:not([data-open]) > :not(:is(h2, h3):first-child) {
+  display: none;
+}
+.script-skipped {
+  opacity: 0.75;
+}
+/* Filtr „Jen na zkoušku“: skryje text, který není na zkoušku (podsekce na zkoušku zůstanou). */
+.script-filter-exam [data-note-eff='other'] .md > :not(section),
+.script-filter-exam .md section[data-eff='other'] > :not(section) {
+  display: none;
+}
+
 /* Tisk (skripta a poznámky): bez navigace, vždy světlé barvy na bílém papíře. */
 @media print {
   @page {
@@ -420,6 +463,11 @@ body {
   }
   ::highlight(hl-active) {
     text-decoration: none;
+  }
+  /* Pruh „Na zkoušku“ uvnitř stránky (na obrazovce je v levém okraji). */
+  .script-exam-bar,
+  .md section[data-own='exam'] {
+    margin-left: 0;
   }
   .script-chapter + .script-chapter {
     break-before: page;
