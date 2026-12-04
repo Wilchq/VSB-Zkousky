@@ -179,6 +179,10 @@ describe('doplňovačka ve formátu', () => {
     const r = parseImportText(v3([{ typ: 'doplnovacka', text: 'Hlavní město {{Francie}} je {{Paříž::město}}.', vysvetleni: 'x' }]));
     expect(r.errors).toEqual([]);
     expect(r.data?.okruhy[0].karty?.[0]).toMatchObject({ typ: 'doplnovacka', text: 'Hlavní město {{Francie}} je {{Paříž::město}}.' });
+    expect(r.warnings).toEqual([]);
+    expect(parseImportText(v3([{ typ: 'doplnovacka', text: 'A {{b}}', odpoved: 'b' }])).warnings).toEqual([
+      'Okruh 1 („Evropa“), karta 1: pole „odpoved“ se u typu „doplnovacka“ nepoužívá.',
+    ]);
   });
 
   it('chyby: bez mezery, chybějící text, otázka navíc, verze 2', () => {
