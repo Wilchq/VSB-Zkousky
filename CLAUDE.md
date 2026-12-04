@@ -93,8 +93,12 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   okruhy podle `order` (prázdné vynechat), poznámky podle `compareScriptNotes` (importované podle id s čísly,
   ruční podle názvu – stejně i čtení okruhu). Obsah a kotvy jen z `lib/script.ts` (`buildScript`, `scriptToc`).
   Volba „Lekce | Skripta“ = `Subject.bookView`, poslední sekce = `Subject.scriptPosition` (nepovinná neindexovaná
-  pole, bez migrace). Markdown poznámek se vykresluje líně (IntersectionObserver), skok z obsahu poznámku vynutí,
-  před tiskem (`beforeprint`) se vykreslí vše. Prvky, které se nemají tisknout, mají `print:hidden`.
+  pole, bez migrace). Markdown poznámek se vykresluje líně (IntersectionObserver s předstihem + v nečinnosti okno
+  poznámek kolem místa čtení), skok z obsahu poznámku vynutí, před tiskem (`beforeprint`) se vykreslí vše.
+  Plynulost: vykreslené poznámky mají `content-visibility: auto` (`.script-note-body`), aktuální sekce je mimo stav
+  stránky (překresluje se jen obsah vlevo), sekce jsou `memo`, aktuální sekce se hledá půlením, rozměry obrázků
+  se načtou předem (`primeImageMeta`). `MarkdownRenderer` výstup memoizuje – nikdy v něm nevytvářet komponenty
+  při každém renderu (obrázky by se odpojily a ztratily výšku). Prvky, které se nemají tisknout, mají `print:hidden`.
   Prompt „Skripta z prezentace“ (`SCRIPT_PROMPT`) je text od uživatele – neměnit bez jeho přání.
 - Doplňovačka (`ClozeCard`, `lib/cloze.ts`): `question` = celý text s mezerami, `clozeIndex` = zkoušená mezera (od 1).
   Import ji rozepíše na kartu na mezeru (`importCardToContents`, klíč `id#n`), editor ukládá celou skupinu

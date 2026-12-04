@@ -16,6 +16,16 @@ interface Entry {
 }
 
 const cache = new Map<string, Entry>();
+/** Metadata obrázků (rozměry) – při dalším zobrazení je poměr stran známý hned, obrázek neposkočí. */
+const metaCache = new Map<string, ImageMeta>();
+
+/** Předem načte rozměry obrázků (např. všech ve skriptech), aby měly místo rezervované už při prvním vykreslení. */
+export async function primeImageMeta(ids: Iterable<string>): Promise<void> {
+  const missing = [...new Set(ids)].filter((id) => !metaCache.has(id));
+  if (missing.length === 0) return;
+  const metas = await db.images.bulkGet(missing);
+  for (const m of metas) if (m) metaCache.set(m.id, m);
+}
 
 /* ---------- Náhled importu: obrázky, které ještě nejsou v databázi ---------- */
 
@@ -98,7 +108,8 @@ export interface ImageState {
 
 /** Object URL obrázku z databáze (+ metadata pro poměr stran). */
 export function useImage(id: string | null | undefined, variant: Variant = 'full'): ImageState {
-  const [state, setState] = useState<ImageState & { key: string }>({ url: null, meta: null, missing: false, key: '' });
+  const key = id ? `${variant}:${id}` : '';
+  const [state, setState] = useState<ImageState & { key: string }>(() => cachedState(id, variant));
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
@@ -111,7 +122,8 @@ export function useImage(id: string | null | undefined, variant: Variant = 'full
         cancelled = true;
       };
     }
-    void Promise.all([acquire(id, variant), db.images.get(id)]).then(([url, meta]) => {
+    void Promise.all([acquire(id, variant), metaCache.get(id) ?? db.images.get(id)]).then(([url, meta]) => {
+      if (meta) metaCache.set(id, meta);
       if (!cancelled) setState({ url, meta: meta ?? null, missing: !url, key: `${variant}:${id}` });
     });
     return () => {
@@ -120,5 +132,13 @@ export function useImage(id: string | null | undefined, variant: Variant = 'full
     };
   }, [id, variant]);
   if (!id) return { url: null, meta: null, missing: true };
-  return state.key === `${variant}:${id}` ? state : { url: null, meta: null, missing: false };
+  return state.key === key ? state : cachedState(id, variant);
+}
+
+/** Co je známé hned bez čekání: rozměry z cache a už vytvořený object URL. */
+function cachedState(id: string | null | undefined, variant: Variant): ImageState & { key: string } {
+  if (!id) return { url: null, meta: null, missing: false, key: '' };
+  const pre = preview.get(id);
+  if (pre) return { url: variant === 'full' ? pre.full : pre.thumb, meta: pre.meta, missing: false, key: `${variant}:${id}` };
+  return { url: cache.get(`${variant}:${id}`)?.url ?? null, meta: metaCache.get(id) ?? null, missing: false, key: '' };
 }
