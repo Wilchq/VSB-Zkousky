@@ -10,7 +10,7 @@ Toto zadání navazuje na `docs/zadani.md` (v1) a `docs/zadani-v2.md` (v2). Vše
 ## 0. Než začneš
 
 1. Toto zadání je v `docs/zadani-v3.md`. Starší zadání se nemění.
-2. **Počkej na schválení zadání.** Rozhodnutí, která potřebuju od uživatele, jsou v sekci 12.
+2. Zadání je schválené, rozhodnutí jsou v sekci 12.
 3. Postup práce zůstává: vývoj ve větvi, po každém milníku (sekce 10) pull request do `main`, slučuje uživatel.
 
 ---
@@ -440,6 +440,14 @@ export interface BlockResponse {
   answeredAt: number;
   studyDay: StudyDay;
 }
+
+export interface LessonActivity {
+  id: string;            // `${studyDay}:${lessonId}`
+  lessonId: string;
+  subjectId: string;
+  studyDay: StudyDay;
+  readingMs: number;
+}
 ```
 
 - Interní názvy typů bloků jsou anglicky (`estimate`, `why`, …), import je převádí z českých (`odhadni`, `proc`, …). Převod je v `lib/import/convert.ts`.
@@ -456,15 +464,17 @@ db.version(3)
     lessons: 'id, subjectId, topicId, [topicId+order], sourceKey, *imageRefs',
     lessonProgress: 'lessonId, subjectId, lastOpenedAt',
     blockResponses: 'id, lessonId',
+    lessonActivity: 'id, lessonId, subjectId, studyDay',
   })
   .upgrade(() => { /* nové tabulky jsou prázdné, existující data se nemění */ });
 ```
 
+- `lessonActivity` = čas čtení lekce v jednom studijním dni (`id` = `<studijní den>:<lessonId>`) – pro sérii dní a heatmapu (sekce 12, bod 2).
 - `SCHEMA_VERSION = 3`. `allTables()` doplnit o nové tabulky (záloha, mazání všeho).
 - **Žádná existující data se nemění ani nemažou.** Karty bez `lessonId` = běžné karty.
 
 ### 8.3 Záloha
-- Záloha ZIP obsahuje nové tabulky. Migrace zálohy `2 → 3` doplní `lessons: []`, `lessonProgress: []`, `blockResponses: []`. Obnova zálohy verze 1 i 2 (ZIP i JSON) dál funguje.
+- Záloha ZIP obsahuje nové tabulky. Migrace zálohy `2 → 3` doplní `lessons: []`, `lessonProgress: []`, `blockResponses: []`, `lessonActivity: []`. Obnova zálohy verze 1 i 2 (ZIP i JSON) dál funguje.
 - Zod schéma zálohy (`lib/backup.ts`) přijme nová volitelná pole u `subjects`, `cards` a `settings`.
 
 ### 8.4 Obrázky a mazání
@@ -555,12 +565,14 @@ Každý milník = pull request do `main`. Před otevřením musí projít `typec
 
 ---
 
-## 12. Rozhodnutí pro uživatele
+## 12. Rozhodnutí (schváleno 4. 12. 2026)
 
-1. **Doplňovačka (cloze):** přidat jako milník E podle sekce 4.6, nebo zatím ne?
-2. **Čtení a série dní:** má den, kdy jsem jen četl lekci (bez opakování), počítat do série dní a heatmapy? Návrh: **ano**, jako samostatná aktivita (počítá do série, v heatmapě ano, do úspěšnosti karet ne).
-3. **Zamykání lekcí:** návrh je nezamykat (jen doporučovat). Stačí?
-4. **Písmo čtečky:** výchozí bezpatkové Inter s možností přepnout na patkové (systémové). Nebo chceš výchozí patkové?
+Uživatel schválil zadání a zbylá rozhodnutí nechal na Claudovi:
+
+1. **Doplňovačka (cloze):** ano, jako milník E podle sekce 4.6 (po milníku D).
+2. **Čtení a série dní:** den, kdy uživatel jen četl lekci, se počítá do série dní a do heatmapy. Do úspěšnosti karet ani do grafu správně / chybně se nepočítá.
+3. **Zamykání lekcí:** lekce se nezamykají, aplikace jen doporučuje (výslovné přání uživatele).
+4. **Písmo čtečky:** výchozí bezpatkové Inter, volitelně patkové (systémové).
 
 ---
 
