@@ -1,4 +1,5 @@
-import type { LearningStyle, Lesson, LessonProgress, Subject, Topic } from '../model';
+import type { BlockResponse, LearningStyle, Lesson, LessonProgress, Subject, Topic } from '../model';
+import { lessonResults } from './blocks';
 import { estimateMinutes, remainingLessonMinutes } from './estimate';
 import { effectiveStyle, lessonStatus, missingPrerequisites, orderPath, recommendNext, type LessonStatus, type Recommendation } from './path';
 
@@ -18,6 +19,8 @@ export interface BookEntry {
   progress: LessonProgress | undefined;
   /** Počet karet navázaných na lekci. */
   cards: number;
+  /** Skóre kontrolních bloků 0–1; null = nic zodpovězeno. */
+  score: number | null;
 }
 
 export interface SubjectBook {
@@ -36,6 +39,7 @@ export function buildSubjectBook(
   lessons: readonly Lesson[],
   progress: ReadonlyMap<string, LessonProgress>,
   cardCounts: ReadonlyMap<string, number> = new Map(),
+  responses: ReadonlyMap<string, ReadonlyMap<string, BlockResponse>> = new Map(),
 ): SubjectBook {
   const subjectTopics = topics.filter((t) => t.subjectId === subject.id);
   const topicById = new Map(subjectTopics.map((t) => [t.id, t]));
@@ -60,6 +64,7 @@ export function buildSubjectBook(
       missing: missingPrerequisites(lesson, path, progress),
       progress: p,
       cards: cardCounts.get(lesson.id) ?? 0,
+      score: lessonResults(lesson.pages, responses.get(lesson.id) ?? new Map()).score,
     };
   });
   const byId = new Map(entries.map((e) => [e.lesson.id, e]));

@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { ReviewCard } from '../components/review/ReviewCard';
+import { ExplainButton } from '../components/reader/ExplainButton';
 import { useStudyKeys } from '../components/review/keyboard';
 import { buttonClass, cardClass } from '../components/styles';
 import { currentTime } from '../components/clock';
@@ -56,6 +57,8 @@ export default function ReviewPage() {
   const [empty, setEmpty] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [busy, setBusy] = useState(false);
+  // Kartička ohodnocená „Znovu“ s vazbou na lekci → nabídka „Vysvětlit znovu“ (zadání v3, sekce 7.4).
+  const [explainCard, setExplainCard] = useState<Card | null>(null);
   const today = useToday();
   const shownAt = useRef(0);
   const startedRef = useRef(false);
@@ -125,6 +128,7 @@ export default function ReviewPage() {
         today: toStudyDay(now, settings.dayStartHour),
         durationMs: Math.min(now - shownAt.current, 10 * 60_000),
       });
+      setExplainCard(rating === 1 && card.lessonId && (card.type === 'flashcard' || card.type === 'open') ? card : null);
       if (isFinished(next)) await finish(next);
       else setLoaded({ ...loaded, run: next });
     } catch (e) {
@@ -249,6 +253,17 @@ export default function ReviewPage() {
       <p className="sr-only" aria-live="polite">
         Karta {run.position + 1} z {total}, zbývá {remaining(run)}.
       </p>
+      {explainCard && (
+        <div className="mb-3 flex w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1 truncate text-muted">
+            Předchozí karta nešla? <span className="sr-only">{explainCard.question}</span>
+          </span>
+          <ExplainButton card={explainCard} />
+          <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => setExplainCard(null)} title="Skrýt" aria-label="Skrýt nabídku vysvětlení">
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <ReviewCard key={`${card.id}-${run.position}`} card={card} preview={preview} onRate={(r) => void rate(r)} busy={busy} />
     </div>
   );

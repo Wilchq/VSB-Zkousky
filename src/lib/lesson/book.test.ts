@@ -27,7 +27,7 @@ const lesson = (id: string, topicId: string, order: number, extra: Partial<Lesso
   updatedAt: 0,
   ...extra,
 });
-const prog = (lessonId: string, extra: Partial<LessonProgress> = {}): LessonProgress => ({ lessonId, subjectId: 's', startedAt: 0, lastOpenedAt: 0, readingMs: 0, ...extra });
+const prog = (lessonId: string, extra: Partial<LessonProgress> = {}): LessonProgress => ({ lessonId, subjectId: 's', startedAt: 1, lastOpenedAt: 1, readingMs: 0, ...extra });
 
 describe('cesta učení předmětu', () => {
   it('pořadí, stavy, zbývající čas, doporučení a počty', () => {

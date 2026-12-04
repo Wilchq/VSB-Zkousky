@@ -2,6 +2,7 @@ import type { Card } from '../../lib/model';
 import { correctAnswerText } from '../../lib/practice';
 import { Markdown } from '../Markdown';
 import { cardClass } from '../styles';
+import { ExplainButton } from '../reader/ExplainButton';
 
 export interface Mistake {
   card: Card;
@@ -29,6 +30,7 @@ export function MistakeList({ mistakes }: { mistakes: Mistake[] }) {
               <Markdown>{card.explanation}</Markdown>
             </div>
           )}
+          <ExplainButton card={card} className="mt-3" />
         </li>
       ))}
     </ol>

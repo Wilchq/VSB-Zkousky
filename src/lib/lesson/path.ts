@@ -10,11 +10,13 @@ export type LessonStatus = 'unread' | 'reading' | 'done';
 export const LESSON_STATUS_LABELS: Record<LessonStatus, string> = { unread: 'nepřečteno', reading: 'rozečteno', done: 'dokončeno' };
 
 export type PathLesson = Pick<Lesson, 'id' | 'topicId' | 'order' | 'createdAt' | 'prerequisites'>;
-export type ProgressLike = Pick<LessonProgress, 'completedAt'>;
+export type ProgressLike = Pick<LessonProgress, 'completedAt'> & Partial<Pick<LessonProgress, 'startedAt'>>;
 
 export function lessonStatus(progress: ProgressLike | undefined): LessonStatus {
   if (!progress) return 'unread';
-  return progress.completedAt !== undefined ? 'done' : 'reading';
+  if (progress.completedAt !== undefined) return 'done';
+  // startedAt = 0: postup vznikl jen zařazením karet, lekce ještě nebyla otevřená.
+  return progress.startedAt === 0 ? 'unread' : 'reading';
 }
 
 /** Lekce v pořadí cesty: podle pořadí okruhu, v okruhu podle order (a data vytvoření). Lekce neznámých okruhů na konci. */

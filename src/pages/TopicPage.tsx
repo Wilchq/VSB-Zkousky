@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpenText, ChevronRight, FilePlus2, ListPlus, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { BookOpen, BookOpenText, ChevronRight, FilePlus2, ListPlus, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { BulkAddDialog } from '../components/BulkAddDialog';
 import { TopicGallery } from '../components/images/TopicGallery';
 import { TopicLessons } from '../components/book/TopicLessons';
+import { ReleaseCardsButton } from '../components/book/ReleaseCardsButton';
+import { lessonUrl } from '../components/book/links';
 import { CardStatusBadge } from '../components/CardStatusBadge';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
@@ -54,6 +56,12 @@ export default function TopicPage() {
 
   const base = `/subjects/${subject.id}/topics/${topic.id}`;
   const currentTopic = topic;
+  // Lekce, na které jsou karty okruhu navázané (i z jiných okruhů předmětu).
+  const lessonEntries = new Map(book?.entries.map((e) => [e.lesson.id, e]) ?? []);
+  const cardLessons = [...new Set(cards.map((c) => c.lessonId).filter((id) => id !== undefined))]
+    .map((id) => lessonEntries.get(id))
+    .filter((e) => !!e);
+  const heldLessons = cardLessons.filter((e) => e.progress?.cardsReleasedAt === undefined);
 
   async function onDelete() {
     const c = await countTopicContent(db, currentTopic.id);
@@ -130,6 +138,25 @@ export default function TopicPage() {
               Přidat kartu
             </Link>
           </div>
+          {heldLessons.length > 0 && (
+            <ul className="mb-3 space-y-2" aria-label="Karty čekající na lekci">
+              {heldLessons.map((e) => {
+                const count = cards.filter((c) => c.lessonId === e.lesson.id).length;
+                return (
+                  <li key={e.lesson.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/5 px-4 py-2.5 text-sm">
+                    <span>
+                      Karty lekce{' '}
+                      <Link to={lessonUrl(subject.id, e.lesson.id)} className="font-semibold hover:underline">
+                        {e.lesson.title}
+                      </Link>{' '}
+                      ({count}) se zařadí do opakování až po jejím přečtení.
+                    </span>
+                    <ReleaseCardsButton lesson={e.lesson} cards={count} released={false} />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {cards.length === 0 ? (
             <EmptyState title="Zatím nemáš žádné karty">Importuj je nebo přidej ručně.</EmptyState>
           ) : (
@@ -145,6 +172,15 @@ export default function TopicPage() {
                         <span>{CARD_TYPE_LABELS[card.type]}</span>
                         {states && <CardStatusBadge status={cardStatus(states.get(card.id))} />}
                         {card.starred && <Star size={14} className="fill-current text-warning" aria-label="Označená hvězdičkou" />}
+                        {card.lessonId && lessonEntries.has(card.lessonId) && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5">
+                            <BookOpen size={12} aria-hidden="true" />
+                            {lessonEntries.get(card.lessonId)?.lesson.title}
+                          </span>
+                        )}
+                        {card.lessonId && lessonEntries.get(card.lessonId)?.progress?.cardsReleasedAt === undefined && states && !states.get(card.id) && (
+                          <span className="rounded-full bg-warning/15 px-2 py-0.5 text-warning">čeká na lekci</span>
+                        )}
                         {card.tags.map((tag) => (
                           <span key={tag}>#{tag}</span>
                         ))}
