@@ -171,3 +171,24 @@ describe('parseCardListText', () => {
     expect(parseCardListText('{"karty":[{"typ":"mcq","otazka":"a"}]}').errors).toContain('Karta 1: typ „mcq“ vyžaduje pole „moznosti“.');
   });
 });
+
+describe('doplňovačka ve formátu', () => {
+  const v3 = (karty: unknown[]) => JSON.stringify({ verze: 3, predmet: 'Zeměpis', okruhy: [{ nazev: 'Evropa', karty }] });
+
+  it('platná doplňovačka ve verzi 3', () => {
+    const r = parseImportText(v3([{ typ: 'doplnovacka', text: 'Hlavní město {{Francie}} je {{Paříž::město}}.', vysvetleni: 'x' }]));
+    expect(r.errors).toEqual([]);
+    expect(r.data?.okruhy[0].karty?.[0]).toMatchObject({ typ: 'doplnovacka', text: 'Hlavní město {{Francie}} je {{Paříž::město}}.' });
+  });
+
+  it('chyby: bez mezery, chybějící text, otázka navíc, verze 2', () => {
+    const e = parseImportText(v3([{ typ: 'doplnovacka', text: 'Bez mezery' }, { typ: 'doplnovacka' }, { typ: 'doplnovacka', text: 'A {{b}}', otazka: 'Q' }])).errors;
+    expect(e).toEqual([
+      'Okruh 1 („Evropa“), karta 1: text musí mít aspoň jednu mezeru ve tvaru {{odpověď}}.',
+      'Okruh 1 („Evropa“), karta 2: typ „doplnovacka“ vyžaduje pole „text“ s mezerami {{…}}.',
+      'Okruh 1 („Evropa“), karta 3: typ „doplnovacka“ nemá pole „otazka“ – celý text patří do „text“.',
+    ]);
+    const v2 = parseImportText(JSON.stringify({ verze: 2, predmet: 'Z', okruhy: [{ nazev: 'E', karty: [{ typ: 'doplnovacka', text: 'A {{b}}' }] }] })).errors;
+    expect(v2[0]).toMatch(/typ „doplnovacka“ je jen ve formátu verze 3/);
+  });
+});

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateClozeText } from '../cloze';
 import type { ImportBlock, ImportCard, ImportFile, ImportImage, ImportLesson, ImportNote, ImportPage, ImportTopic } from './format';
 
 /**
@@ -6,7 +7,7 @@ import type { ImportBlock, ImportCard, ImportFile, ImportImage, ImportLesson, Im
  * Používá ho import v aplikaci, validace `content/` (scripts/validate-content.ts) i převod do modelu.
  */
 
-export const CARD_TYPES = ['flashcard', 'mcq', 'truefalse', 'open'] as const;
+export const CARD_TYPES = ['flashcard', 'mcq', 'truefalse', 'open', 'doplnovacka'] as const;
 export const ID_PATTERN = /^[a-z0-9-]+$/;
 /** Cesta k obrázku v balíčku: obrazky/<název>.<webp|png|jpg|jpeg|svg>, název jen [a-z0-9_-]. */
 export const IMAGE_PATH_PATTERN = /^obrazky\/[a-z0-9_-]+\.(webp|png|jpg|jpeg|svg)$/;
@@ -68,7 +69,8 @@ const cardSchema = z
   .object({
     id: idSchema.optional(),
     typ: z.enum(CARD_TYPES),
-    otazka: text,
+    otazka: z.string().optional(),
+    text: z.string().optional(),
     odpoved: z.string().optional(),
     moznosti: z.array(z.string()).optional(),
     spravna: z.unknown().optional(),
@@ -86,6 +88,15 @@ const cardSchema = z
     if (card.obrazek !== undefined && !IMAGE_PATH_PATTERN.test(card.obrazek)) {
       issue(`„obrazek“ ${JSON.stringify(card.obrazek)} ${IMAGE_PATH_HINT}`, 'obrazek');
     }
+    if (card.typ === 'doplnovacka') {
+      if (card.text === undefined) issue('typ „doplnovacka“ vyžaduje pole „text“ s mezerami {{…}}', 'text');
+      else for (const e of validateClozeText(card.text)) issue(e.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()), 'text');
+      if (card.otazka !== undefined) issue('typ „doplnovacka“ nemá pole „otazka“ – celý text patří do „text“', 'otazka');
+    } else {
+      if (card.otazka === undefined) issue('chybí povinné pole „otazka“', 'otazka');
+      else if (!card.otazka.trim()) issue('pole „otazka“ nesmí být prázdné', 'otazka');
+      if (card.text !== undefined) issue(`pole „text“ patří jen k typu „doplnovacka“`, 'text');
+    }
     switch (card.typ) {
       case 'flashcard':
       case 'open':
@@ -97,6 +108,8 @@ const cardSchema = z
         break;
       case 'truefalse':
         checkBool(card.spravna, 'typ „truefalse“', 'typu „truefalse“', issue);
+        break;
+      case 'doplnovacka':
         break;
     }
   });
@@ -310,6 +323,9 @@ export const importFileSchema = z
       if (t.lekce !== undefined) v3(['okruhy', i, 'lekce'], 'lekce');
       (t.karty ?? []).forEach((c, j) => {
         for (const f of ['lekce', 'stranka'] as const) if (c[f] !== undefined) v3(['okruhy', i, 'karty', j, f], f);
+        if (c.typ === 'doplnovacka') {
+          ctx.addIssue({ code: 'custom', message: 'typ „doplnovacka“ je jen ve formátu verze 3 – nastav "verze": 3', path: ['okruhy', i, 'karty', j, 'typ'] });
+        }
       });
     });
     if (file.verze !== 1) return;
@@ -333,9 +349,9 @@ type ParsedCard = z.infer<typeof cardSchema>;
 
 /** Převede zvalidovanou kartu na přesný typ importu (po superRefine víme, že pole jsou správně). */
 export function toImportCard(c: ParsedCard): ImportCard {
+  const otazka = c.otazka ?? '';
   const base = {
     ...(c.id !== undefined && { id: c.id }),
-    otazka: c.otazka,
     ...(c.vysvetleni !== undefined && { vysvetleni: c.vysvetleni }),
     ...(c.stitky !== undefined && { stitky: c.stitky }),
     ...(c.zdroj !== undefined && { zdroj: c.zdroj }),
@@ -346,13 +362,15 @@ export function toImportCard(c: ParsedCard): ImportCard {
   };
   switch (c.typ) {
     case 'flashcard':
-      return { ...base, typ: 'flashcard', odpoved: c.odpoved ?? '' };
+      return { ...base, typ: 'flashcard', otazka, odpoved: c.odpoved ?? '' };
     case 'open':
-      return { ...base, typ: 'open', odpoved: c.odpoved ?? '' };
+      return { ...base, typ: 'open', otazka, odpoved: c.odpoved ?? '' };
     case 'mcq':
-      return { ...base, typ: 'mcq', moznosti: c.moznosti ?? [], spravna: typeof c.spravna === 'number' ? c.spravna : 0 };
+      return { ...base, typ: 'mcq', otazka, moznosti: c.moznosti ?? [], spravna: typeof c.spravna === 'number' ? c.spravna : 0 };
     case 'truefalse':
-      return { ...base, typ: 'truefalse', spravna: c.spravna === true };
+      return { ...base, typ: 'truefalse', otazka, spravna: c.spravna === true };
+    case 'doplnovacka':
+      return { ...base, typ: 'doplnovacka', text: c.text ?? '' };
   }
 }
 

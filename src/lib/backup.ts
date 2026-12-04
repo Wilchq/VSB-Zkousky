@@ -155,6 +155,7 @@ const cardSchema = z.discriminatedUnion('type', [
   z.object({ ...cardBase, type: z.literal('open'), answer: z.string() }),
   z.object({ ...cardBase, type: z.literal('mcq'), options: z.array(z.string()), correctIndex: z.number().int() }),
   z.object({ ...cardBase, type: z.literal('truefalse'), correctBool: z.boolean() }),
+  z.object({ ...cardBase, type: z.literal('cloze'), clozeIndex: z.number().int().min(1) }),
 ]);
 
 const reviewStateSchema = z.object({

@@ -1,4 +1,5 @@
 import type { AppDB } from '../db';
+import { clozeGapCount, planClozeGroup } from '../../lib/cloze';
 import { newId } from '../db';
 import { collectCardImageRefs, collectImageRefs } from '../../lib/images';
 import type { Card, CardContent, LearningStyle, Note, Subject, Topic } from '../../lib/model';
@@ -155,6 +156,8 @@ export function buildCard(
       return { ...common, type: 'mcq', options: content.options, correctIndex: content.correctIndex };
     case 'truefalse':
       return { ...common, type: 'truefalse', correctBool: content.correctBool };
+    case 'cloze':
+      return { ...common, type: 'cloze', clozeIndex: content.clozeIndex };
   }
 }
 
@@ -172,6 +175,48 @@ export async function updateCard(db: AppDB, id: string, content: CardContent, no
     await db.cards.put(buildCard(content, existing, now));
     await deleteUnusedImages(db, existing.imageRefs ?? []);
   });
+}
+
+/**
+ * Uloží doplňovačku jako skupinu karet – jedna karta na mezeru (zadání v3, sekce 4.6).
+ * `existing` = upravovaná karta (u nové undefined). Sourozenci = doplňovačky okruhu se stejným textem.
+ * Mezery, které zůstaly, si nechají postup; nové dostanou kartu; karty zrušených mezer se smažou.
+ */
+export async function saveClozeGroup(
+  db: AppDB,
+  topicId: string,
+  existing: Card | undefined,
+  content: Extract<CardContent, { type: 'cloze' }>,
+  now: number,
+): Promise<{ created: number; updated: number; removed: number }> {
+  return db.transaction('rw', CASCADE_TABLES(db), async () => {
+    const siblings = existing
+      ? existing.type === 'cloze'
+        ? await db.cards.where('topicId').equals(existing.topicId).filter((c) => c.type === 'cloze' && c.question === existing.question).toArray()
+        : [{ ...existing, type: 'cloze' as const, clozeIndex: 1 }]
+      : [];
+    const byIndex = new Map(siblings.map((c) => [c.type === 'cloze' ? c.clozeIndex : 1, c]));
+    const plan = planClozeGroup([...byIndex.keys()], clozeGapCount(content.question));
+    const refs = siblings.flatMap((c) => c.imageRefs ?? []);
+    for (const i of plan.keep) {
+      const card = byIndex.get(i) as Card;
+      await db.cards.put(buildCard({ ...content, clozeIndex: i }, card, now));
+    }
+    const link = existing?.lessonId ? { lessonId: existing.lessonId, lessonPageId: existing.lessonPageId } : {};
+    for (const i of plan.create) {
+      await db.cards.add(buildCard({ ...content, clozeIndex: i }, { id: newId(), topicId: existing?.topicId ?? topicId, starred: false, createdAt: now + i, ...link }, now));
+    }
+    refs.push(...(await deleteCardsCascade(db, plan.remove.map((i) => (byIndex.get(i) as Card).id))));
+    await deleteUnusedImages(db, refs);
+    return { created: plan.create.length, updated: plan.keep.length, removed: plan.remove.length };
+  });
+}
+
+/** Kolik karet doplňovačky by úprava textu smazala (pro potvrzení v editoru). */
+export async function countRemovedClozeCards(db: AppDB, existing: Card, newText: string): Promise<number> {
+  if (existing.type !== 'cloze') return 0;
+  const siblings = await db.cards.where('topicId').equals(existing.topicId).filter((c) => c.type === 'cloze' && c.question === existing.question).toArray();
+  return planClozeGroup(siblings.map((c) => (c.type === 'cloze' ? c.clozeIndex : 1)), clozeGapCount(newText)).remove.length;
 }
 
 export async function setCardStarred(db: AppDB, id: string, starred: boolean): Promise<void> {

@@ -1,3 +1,4 @@
+import { cardFront } from '../lib/cloze';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Flag, LayoutGrid, Timer, X } from 'lucide-react';
@@ -289,7 +290,7 @@ function ExamQuestion({
         {card.type === 'flashcard' ? 'Otevřená otázka' : CARD_TYPE_LABELS[card.type]}
       </p>
       <CardQuestionImage card={card} />
-      <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{card.question}</Markdown>
+      <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{cardFront(card)}</Markdown>
       {card.type === 'mcq' || card.type === 'truefalse' ? (
         <div role="radiogroup" aria-label="Možnosti odpovědi" className={`mt-5 grid gap-2 ${card.type === 'truefalse' ? 'grid-cols-2' : ''}`}>
           {optionOrder.map((origIndex, i) => (
@@ -341,7 +342,7 @@ function SelfEval({ run, ctx, onChange, onDone }: { run: ExamRunState; ctx: Cont
         {items.map(({ i, card, answer }) => (
           <li key={i} className={`${cardClass} p-4`}>
             <p className="text-xs font-semibold text-muted">Otázka {i + 1}</p>
-            <Markdown className="font-semibold">{card.question}</Markdown>
+            <Markdown className="font-semibold">{cardFront(card)}</Markdown>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
                 <p className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Tvoje odpověď</p>

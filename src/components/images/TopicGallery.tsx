@@ -1,3 +1,4 @@
+import { cardFront } from '../../lib/cloze';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -54,7 +55,7 @@ export function TopicGallery({ topicId, subjectId }: { topicId: string; subjectI
       const [n, c] = await Promise.all([db.notes.where('imageRefs').equals(e.imageId).toArray(), db.cards.where('imageRefs').equals(e.imageId).toArray()]);
       usage.set(e.imageId, {
         notes: n.map((x) => ({ id: x.id, title: x.title, topicId: x.topicId })),
-        cards: c.map((x) => ({ id: x.id, question: x.question, topicId: x.topicId })),
+        cards: c.map((x) => ({ id: x.id, question: cardFront(x), topicId: x.topicId })),
       });
     }
     const topics = new Map((await db.topics.toArray()).map((t) => [t.id, t.subjectId]));

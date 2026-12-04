@@ -1,3 +1,4 @@
+import { cardFront } from '../lib/cloze';
 import { useState } from 'react';
 import type { ItemAction, MergePlan, PlanCounts } from '../lib/import/merge';
 import { CARD_TYPE_LABELS, DIFFICULTY_LABELS, LEARNING_STYLE_LABELS } from '../lib/model';
@@ -189,7 +190,7 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
               <li key={`c${j}`} className="flex items-start gap-2 px-4 py-2 text-sm">
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ACTION_STYLE[c.action]}`}>{ACTION_LABEL[c.action]}</span>
                 <span className="min-w-0 flex-1">
-                  <Markdown inline>{c.content.question}</Markdown>
+                  <Markdown inline>{cardFront(c.content)}</Markdown>
                   <span className="ml-1 text-xs text-muted">
                     ({CARD_TYPE_LABELS[c.content.type]}
                     {c.lessonLink && `, lekce ${c.lessonLink.key}`})

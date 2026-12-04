@@ -1,3 +1,4 @@
+import { cardFront } from '../lib/cloze';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Undo2, X } from 'lucide-react';
@@ -128,7 +129,7 @@ export default function ReviewPage() {
         today: toStudyDay(now, settings.dayStartHour),
         durationMs: Math.min(now - shownAt.current, 10 * 60_000),
       });
-      setExplainCard(rating === 1 && card.lessonId && (card.type === 'flashcard' || card.type === 'open') ? card : null);
+      setExplainCard(rating === 1 && card.lessonId && (card.type === 'flashcard' || card.type === 'open' || card.type === 'cloze') ? card : null);
       if (isFinished(next)) await finish(next);
       else setLoaded({ ...loaded, run: next });
     } catch (e) {
@@ -256,7 +257,7 @@ export default function ReviewPage() {
       {explainCard && (
         <div className="mb-3 flex w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
           <span className="min-w-0 flex-1 truncate text-muted">
-            Předchozí karta nešla? <span className="sr-only">{explainCard.question}</span>
+            Předchozí karta nešla? <span className="sr-only">{cardFront(explainCard)}</span>
           </span>
           <ExplainButton card={explainCard} />
           <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => setExplainCard(null)} title="Skrýt" aria-label="Skrýt nabídku vysvětlení">

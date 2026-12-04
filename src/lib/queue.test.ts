@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewState } from './model';
-import { buildDailyQueue, countNewStartedToday, isHeldByLesson, reinsertAgain, type QueueCard } from './queue';
+import { buildDailyQueue, countNewStartedToday, isHeldByLesson, reinsertAgain, siblingKey, spreadSiblings, type QueueCard } from './queue';
 
 const TODAY = '2026-03-10';
 const card = (id: string, topicId = 't1', createdAt = 0): QueueCard => ({ id, topicId, createdAt });
@@ -104,5 +104,33 @@ describe('návrat karty „Znovu“ do sezení', () => {
   it('nebo na konec, když zbývá méně karet', () => {
     expect(reinsertAgain(['a', 'b', 'c'], 1, 'b')).toEqual(['a', 'b', 'c', 'b']);
     expect(reinsertAgain(['a'], 0, 'a')).toEqual(['a', 'a']);
+  });
+});
+
+describe('sourozenci doplňovačky', () => {
+  it('klíč mají jen doplňovačky', () => {
+    expect(siblingKey({ type: 'cloze', topicId: 't', question: 'A {{b}}' })).toBe('t\nA {{b}}');
+    expect(siblingKey({ type: 'flashcard', topicId: 't', question: 'A' })).toBeUndefined();
+  });
+
+  it('rozprostře sourozence, aby nešli po sobě', () => {
+    const key = (x: string) => (x.startsWith('c') ? 'c' : undefined);
+    expect(spreadSiblings(['c1', 'c2', 'c3', 'a', 'b'], key)).toEqual(['c1', 'a', 'c2', 'b', 'c3']);
+    expect(spreadSiblings(['c1', 'c2'], key)).toEqual(['c1', 'c2']);
+    expect(spreadSiblings(['c1', 'a'], key, 'c')).toEqual(['a', 'c1']);
+  });
+
+  it('nové mezery jedné doplňovačky ve frontě nejdou po sobě', () => {
+    const cloze = (id: string, createdAt: number): QueueCard => ({ id, topicId: 't', createdAt, type: 'cloze', question: 'X {{a}} {{b}}' });
+    const q = buildDailyQueue({
+      cards: [cloze('c1', 1), cloze('c2', 2), { id: 'f', topicId: 't', createdAt: 3 }],
+      topicRank: new Map([['t', 0]]),
+      states: new Map(),
+      today: '2026-03-01',
+      newCardsPerDay: 10,
+      maxReviewsPerDay: 100,
+      newStartedToday: 0,
+    });
+    expect(q.news).toEqual(['c1', 'f', 'c2']);
   });
 });

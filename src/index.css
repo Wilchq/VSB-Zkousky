@@ -272,3 +272,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .reader-flash { animation: none; }
 }
+
+/* Doplňovačka: doplněná mezera na rubu karty. */
+.cloze-back strong {
+  border-radius: 0.375rem;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  padding: 0 0.25em;
+}

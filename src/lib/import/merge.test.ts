@@ -155,3 +155,49 @@ describe('plán sloučení', () => {
     expect(plan.topics[0].cards.map((c) => c.action)).toEqual(['unchanged', 'new']);
   });
 });
+
+describe('doplňovačka v importu', () => {
+  const text = 'Hlavní město {{Francie}} je {{Paříž}}.';
+  const cloze = (id: string, clozeIndex: number, sourceKey?: string): Card => ({
+    id,
+    topicId: 't1',
+    type: 'cloze',
+    question: text,
+    clozeIndex,
+    tags: [],
+    starred: false,
+    imageRefs: [],
+    sourceKey,
+    createdAt: 0,
+    updatedAt: 0,
+  });
+  const existing: ExistingData = { ...empty, subjects: [subject('s1', 'Biologie')], topics: [topic('t1', 's1', 'Buňka')] };
+
+  it('každá mezera je nová karta s klíčem id#n', () => {
+    const plan = buildMergePlan({ ...file([{ nazev: 'Buňka', karty: [{ id: 'geo-1', typ: 'doplnovacka', text }] }]), verze: 3 }, empty);
+    expect(plan.totals.newCards).toBe(2);
+    expect(plan.topics[0].cards.map((c) => [c.sourceKey, c.content.type === 'cloze' && c.content.clozeIndex])).toEqual([
+      ['geo-1#1', 1],
+      ['geo-1#2', 2],
+    ]);
+  });
+
+  it('opakovaný import páruje mezery podle klíče i podle textu a pozice', () => {
+    const byKey = buildMergePlan(
+      { ...file([{ nazev: 'Buňka', karty: [{ id: 'geo-1', typ: 'doplnovacka', text }] }]), verze: 3 },
+      { ...existing, cards: [cloze('c1', 1, 'geo-1#1'), cloze('c2', 2, 'geo-1#2')] },
+    );
+    expect(byKey.totals).toMatchObject({ newCards: 0, unchangedCards: 2 });
+    const byText = buildMergePlan({ ...file([{ nazev: 'Buňka', karty: [{ typ: 'doplnovacka', text }] }]), verze: 3 }, { ...existing, cards: [cloze('c2', 2), cloze('c1', 1)] });
+    expect(byText.topics[0].cards.map((c) => c.existingId)).toEqual(['c1', 'c2']);
+    expect(byText.totals.unchangedCards).toBe(2);
+  });
+
+  it('přidaná mezera = nová karta, stávající zůstanou', () => {
+    const plan = buildMergePlan(
+      { ...file([{ nazev: 'Buňka', karty: [{ id: 'geo-1', typ: 'doplnovacka', text: `${text} Leží na {{Seině}}.` }] }]), verze: 3 },
+      { ...existing, cards: [cloze('c1', 1, 'geo-1#1'), cloze('c2', 2, 'geo-1#2')] },
+    );
+    expect(plan.totals).toMatchObject({ newCards: 1, updatedCards: 2 });
+  });
+});

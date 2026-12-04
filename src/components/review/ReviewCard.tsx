@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import type { Card, Rating } from '../../lib/model';
 import { CARD_TYPE_LABELS } from '../../lib/model';
 import { shuffle } from '../../lib/shuffle';
+import { cardFront, clozeBack } from '../../lib/cloze';
 import { Markdown } from '../Markdown';
 import { buttonClass, inputClass } from '../styles';
 import { useStudyKeys } from './keyboard';
@@ -17,9 +18,9 @@ interface ReviewCardProps {
   busy?: boolean;
 }
 
-/** Jedna karta v opakování (všechny 4 typy). Komponenta se pro každé zobrazení karty vytváří znovu (key). */
+/** Jedna karta v opakování (všech 5 typů). Komponenta se pro každé zobrazení karty vytváří znovu (key). */
 export function ReviewCard({ card, preview, onRate, busy }: ReviewCardProps) {
-  if (card.type === 'flashcard' || card.type === 'open') return <FlipCard card={card} preview={preview} onRate={onRate} busy={busy} />;
+  if (card.type === 'flashcard' || card.type === 'open' || card.type === 'cloze') return <FlipCard card={card} preview={preview} onRate={onRate} busy={busy} />;
   return <ChoiceCard card={card} preview={preview} onRate={onRate} busy={busy} />;
 }
 
@@ -28,7 +29,7 @@ function Question({ card, withImage = true }: { card: Card; withImage?: boolean 
     <>
       <p className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">{CARD_TYPE_LABELS[card.type]}</p>
       {withImage && <CardQuestionImage card={card} />}
-      <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{card.question}</Markdown>
+      <Markdown className="text-[22px] leading-snug font-semibold sm:text-2xl">{cardFront(card)}</Markdown>
     </>
   );
 }
@@ -45,7 +46,7 @@ function Explanation({ text }: { text?: string }) {
 
 const faceClass = 'flip-face rounded-2xl border border-border bg-surface p-5 sm:p-7 shadow-sm';
 
-function FlipCard({ card, preview, onRate, busy }: ReviewCardProps & { card: Extract<Card, { type: 'flashcard' | 'open' }> }) {
+function FlipCard({ card, preview, onRate, busy }: ReviewCardProps & { card: Extract<Card, { type: 'flashcard' | 'open' | 'cloze' }> }) {
   const [flipped, setFlipped] = useState(false);
   const [own, setOwn] = useState('');
 
@@ -82,9 +83,18 @@ function FlipCard({ card, preview, onRate, busy }: ReviewCardProps & { card: Ext
             </button>
           </div>
           <div className={`${faceClass} flip-back`} inert={!flipped} aria-live="polite">
-            <Question card={card} withImage={false} />
-            <hr className="my-4 border-border" />
-            {card.type === 'open' && own.trim() ? (
+            {card.type === 'cloze' ? (
+              <>
+                <p className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">{CARD_TYPE_LABELS.cloze}</p>
+                <Markdown className="cloze-back text-[22px] leading-snug sm:text-2xl">{clozeBack(card.question, card.clozeIndex)}</Markdown>
+              </>
+            ) : (
+              <>
+                <Question card={card} withImage={false} />
+                <hr className="my-4 border-border" />
+              </>
+            )}
+            {card.type === 'cloze' ? null : card.type === 'open' && own.trim() ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <p className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Tvoje odpověď</p>
