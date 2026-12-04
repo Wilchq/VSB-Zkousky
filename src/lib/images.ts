@@ -1,4 +1,4 @@
-import type { CardContent, ImageMime } from './model';
+import type { CardContent, ImageMime, LessonBlock, LessonContent } from './model';
 
 /** Interní odkaz na obrázek v Markdownu a v poli image karty: `obrazek:<sha256>`. */
 export const IMAGE_SCHEME = 'obrazek:';
@@ -56,6 +56,42 @@ export function collectCardImageRefs(card: CardContent): string[] {
   const refs = collectImageRefs(...cardTexts(card));
   if (card.image && !refs.includes(card.image.imageId)) refs.unshift(card.image.imageId);
   return refs;
+}
+
+/** Všechny texty bloku lekce, ve kterých může být Markdown. */
+export function blockTexts(block: LessonBlock): string[] {
+  switch (block.type) {
+    case 'text':
+    case 'mnemonic':
+    case 'hook':
+      return [block.content];
+    case 'estimate':
+      return [block.question, block.reveal, ...(block.options ?? [])];
+    case 'why':
+      return [block.question, block.answer];
+    case 'check':
+      return [block.question, block.explanation, ...(block.kind === 'mcq' ? block.options : []), ...(block.kind === 'open' ? [block.answer] : [])];
+    case 'ownWords':
+      return [block.prompt, block.model];
+    case 'steps':
+      return [block.title ?? '', block.intro ?? '', ...block.steps.flatMap((s) => [s.content, s.why])];
+    case 'expand':
+      return [block.title, block.content];
+    case 'summary':
+      return block.points;
+    case 'terms':
+      return block.terms.flatMap((t) => [t.term, t.meaning]);
+  }
+}
+
+/** Všechny texty lekce s Markdownem (cíle, zdůvodnění, všechny bloky všech stránek). */
+export function lessonTexts(lesson: Pick<LessonContent, 'goals' | 'reason' | 'pages'>): string[] {
+  return [...lesson.goals, lesson.reason ?? '', ...lesson.pages.flatMap((p) => p.blocks.flatMap(blockTexts))];
+}
+
+/** Id obrázků použitých v lekci. */
+export function collectLessonImageRefs(lesson: Pick<LessonContent, 'goals' | 'reason' | 'pages'>): string[] {
+  return collectImageRefs(...lessonTexts(lesson));
 }
 
 /**

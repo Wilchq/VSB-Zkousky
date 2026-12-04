@@ -42,4 +42,7 @@ export const WORDS = {
   record: { one: 'záznam', few: 'záznamy', many: 'záznamů' },
   file: { one: 'soubor', few: 'soubory', many: 'souborů' },
   image: { one: 'obrázek', few: 'obrázky', many: 'obrázků' },
+  lesson: { one: 'lekce', few: 'lekce', many: 'lekcí' },
+  page: { one: 'stránka', few: 'stránky', many: 'stránek' },
+  block: { one: 'blok', few: 'bloky', many: 'bloků' },
 } as const satisfies Record<string, PluralForms>;

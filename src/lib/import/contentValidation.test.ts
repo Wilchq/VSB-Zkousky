@@ -36,6 +36,24 @@ describe('validate:content', () => {
     expect(r[2].errors).toEqual(['Okruh „Okruh“: id „chem-1“ už je použité v souboru chem.json (id musí být unikátní napříč všemi soubory).']);
   });
 
+  it('lekce: id unikátní napříč soubory, kruh v předpokladech přes soubory', () => {
+    const lesson = (id: string, predpoklady: string[] = []) => ({ id, nazev: id, cil: ['c'], predpoklady, stranky: [{ bloky: [{ typ: 'text', obsah: 'x' }] }] });
+    const v3 = (predmet: string, lekce: unknown[]) => JSON.stringify({ verze: 3, predmet, okruhy: [{ nazev: 'Okruh', lekce }] });
+    const dup = validateContentFiles([
+      { name: 'a.json', text: v3('A', [lesson('l-1')]) },
+      { name: 'b.json', text: v3('B', [lesson('l-1')]) },
+    ]);
+    expect(dup[1].errors).toEqual(['Okruh „Okruh“: id „l-1“ už je použité v souboru a.json (id musí být unikátní napříč všemi soubory).']);
+
+    const cycle = validateContentFiles([
+      { name: 'a.json', text: v3('A', [lesson('l-1', ['l-2'])]) },
+      { name: 'b.json', text: v3('A', [lesson('l-2', ['l-1'])]) },
+    ]);
+    expect(cycle[0].errors).toEqual(['Předpoklady lekcí tvoří kruh napříč soubory: l-1 → l-2 → l-1.']);
+    expect(cycle[1].errors).toEqual(cycle[0].errors);
+    expect(cycle[0].file).toBeUndefined();
+  });
+
   it('neplatný JSON', () => {
     expect(validateContentFiles([{ name: 'x.json', text: '{ "verze": 1, ' }])[0].errors[0]).toMatch(/Neplatný JSON/);
   });

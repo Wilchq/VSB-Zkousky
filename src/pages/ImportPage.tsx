@@ -17,6 +17,7 @@ import { clearProgress, setProgress } from '../store/progress';
 import { decodeCsvBytes, DELIMITER_LABELS, parseCsvCards } from '../lib/csv';
 import type { ImportCard, ImportFile } from '../lib/import/format';
 import { buildMergePlan, planHasChanges, type MergePlan } from '../lib/import/merge';
+import { isMissingLessonWarning } from '../lib/import/lessonChecks';
 import { parseImportText } from '../lib/import/parse';
 import { describeImportResult } from '../lib/import/summary';
 import { plural, WORDS } from '../lib/plural';
@@ -499,12 +500,13 @@ function ImportPage() {
 
       <div className="mt-6 space-y-4" aria-live="polite">
         <MessageList title="Chyby – import nelze provést" items={errors} tone="error" />
-        <MessageList title="Upozornění" items={warnings} tone="warning" />
+        <MessageList title="Upozornění" items={plan ? [...warnings.filter((w) => !isMissingLessonWarning(w)), ...plan.warnings] : warnings} tone="warning" />
         {plan && (
           <>
+            <MessageList title="Chyby – import nelze provést" items={plan.errors} tone="error" />
             <h2 className="text-lg font-bold">Náhled importu</h2>
             <ImportPreview plan={plan} />
-            {planHasChanges(plan) ? (
+            {plan.errors.length > 0 ? null : planHasChanges(plan) ? (
               <button type="button" className={buttonClass('primary', 'lg', 'w-full sm:w-auto')} disabled={busy} onClick={() => void doImport()}>
                 Importovat
               </button>

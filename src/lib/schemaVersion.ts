@@ -3,6 +3,7 @@
  * zároveň se do lib/backup.ts přidá migrace staršího formátu zálohy (BACKUP_MIGRATIONS).
  * (Samostatný soubor, aby se zod ze zálohy nedostal do hlavního balíčku.)
  *
- * 1 – výchozí schéma, 2 – obrázky (images, imageBlobs, imageThumbs, topicImages, imageRefs).
+ * 1 – výchozí schéma, 2 – obrázky (images, imageBlobs, imageThumbs, topicImages, imageRefs),
+ * 3 – Učebnice (lessons, lessonProgress, blockResponses, lessonActivity, Card.lessonId).
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;

@@ -14,6 +14,8 @@ export interface Subject {
   examNote?: string;
   isSample: boolean;
   createdAt: number;
+  /** Výchozí styl učebnice předmětu (zadání v3, sekce 1); bez stylu = „mix“. */
+  style?: LearningStyle;
 }
 
 export interface Topic {
@@ -58,6 +60,10 @@ interface CardBase {
   image?: CardImage;
   /** Id všech obrázků karty (pole image i Markdown) – počítá collectCardImageRefs. */
   imageRefs: string[];
+  /** Lekce, ke které karta patří (do opakování se zařadí až po uvolnění karet lekce). */
+  lessonId?: string;
+  /** Stránka lekce, kde je látka vysvětlená (pro „Vysvětlit znovu“). */
+  lessonPageId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -215,7 +221,13 @@ export interface Settings {
   defaultExamMinutes: number;
   defaultExamQuestions: number;
   lastBackupAt?: number;
+  /** Velikost písma čtečky lekcí v px. */
+  readerFontSize?: ReaderFontSize;
+  readerFont?: ReaderFont;
 }
+
+export type ReaderFontSize = 16 | 18 | 20;
+export type ReaderFont = 'sans' | 'serif';
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'app',
@@ -234,3 +246,120 @@ export const CARD_TYPE_LABELS: Record<CardType, string> = {
   truefalse: 'Pravda / nepravda',
   open: 'Otevřená otázka',
 };
+
+/* ---------- Učebnice (zadání v3) ---------- */
+
+export type LearningStyle = 'porozumeni' | 'pamet' | 'mix';
+
+export const LEARNING_STYLE_LABELS: Record<LearningStyle, string> = {
+  porozumeni: 'Porozumění',
+  pamet: 'Paměť',
+  mix: 'Mix',
+};
+
+export type Difficulty = 1 | 2 | 3;
+
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = { 1: 'lehká', 2: 'střední', 3: 'náročná' };
+
+export type CheckBlock =
+  | { type: 'check'; id?: string; kind: 'mcq'; question: string; options: string[]; correctIndex: number; explanation: string; required: boolean }
+  | { type: 'check'; id?: string; kind: 'truefalse'; question: string; correctBool: boolean; explanation: string; required: boolean }
+  | { type: 'check'; id?: string; kind: 'open'; question: string; answer: string; explanation: string; required: boolean };
+
+/** Blok stránky lekce. Interní názvy typů anglicky, v importu česky (odhadni, proc, …). */
+export type LessonBlock =
+  | { type: 'text'; id?: string; content: string }
+  | { type: 'estimate'; id?: string; question: string; options?: string[]; reveal: string }
+  | { type: 'why'; id?: string; question: string; answer: string }
+  | CheckBlock
+  | { type: 'ownWords'; id?: string; prompt: string; model: string }
+  | { type: 'steps'; id?: string; title?: string; intro?: string; steps: { content: string; why: string }[] }
+  | { type: 'expand'; id?: string; title: string; content: string }
+  | { type: 'mnemonic'; id?: string; content: string }
+  | { type: 'hook'; id?: string; content: string }
+  | { type: 'summary'; id?: string; points: string[] }
+  | { type: 'terms'; id?: string; terms: { term: string; meaning: string; pageId?: string }[] };
+
+export type LessonBlockType = LessonBlock['type'];
+
+export interface LessonPage {
+  /** Id stránky – ze souboru, jinak „s<pořadí>“. Unikátní v lekci. */
+  id: string;
+  title?: string;
+  blocks: LessonBlock[];
+}
+
+/** Obsahová část lekce (bez identity, pořadí a časových značek) – pro import a editor. */
+export interface LessonContent {
+  title: string;
+  goals: string[];
+  reason?: string;
+  minutes?: number;
+  difficulty: Difficulty;
+  style?: LearningStyle;
+  source?: string;
+  pages: LessonPage[];
+}
+
+export interface Lesson extends LessonContent {
+  id: string;
+  subjectId: string;
+  topicId: string;
+  /** Pořadí v okruhu (cesta učení = okruhy podle pořadí, v nich lekce podle order). */
+  order: number;
+  /** Interní id lekcí, které mají být dřív. */
+  prerequisites: string[];
+  /** Interní id lekcí, kde se látka použije dál. */
+  followUps: string[];
+  /** Id lekce ze souboru (párovací klíč importu). */
+  sourceKey?: string;
+  /** Id obrázků použitých v lekci – počítá collectLessonImageRefs. */
+  imageRefs: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface LessonProgress {
+  lessonId: string;
+  subjectId: string;
+  startedAt: number;
+  lastPageId?: string;
+  lastOpenedAt: number;
+  completedAt?: number;
+  /** Kdy uživatel zařadil karty lekce do opakování. */
+  cardsReleasedAt?: number;
+  /** Přibližný čas čtení v ms. */
+  readingMs: number;
+}
+
+export type SelfRating = 'ano' | 'castecne' | 'ne';
+
+export type ResponseBlockKind = 'estimate' | 'why' | 'check' | 'ownWords' | 'steps';
+
+/** Odpověď nebo stav interaktivního bloku (poslední pokus). */
+export interface BlockResponse {
+  /** `${lessonId}:${blockKey}` */
+  id: string;
+  lessonId: string;
+  blockKey: string;
+  kind: ResponseBlockKind;
+  answerText?: string;
+  answerIndex?: number;
+  answerBool?: boolean;
+  correct?: boolean;
+  selfRating?: SelfRating;
+  revealed: boolean;
+  attempts: number;
+  answeredAt: number;
+  studyDay: StudyDay;
+}
+
+/** Čtení lekce v jednom studijním dni (série dní a heatmapa – zadání v3, sekce 12). */
+export interface LessonActivity {
+  /** `${studyDay}:${lessonId}` */
+  id: string;
+  lessonId: string;
+  subjectId: string;
+  studyDay: StudyDay;
+  readingMs: number;
+}

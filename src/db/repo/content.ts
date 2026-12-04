@@ -1,7 +1,7 @@
 import type { AppDB } from '../db';
 import { newId } from '../db';
 import { collectCardImageRefs, collectImageRefs } from '../../lib/images';
-import type { Card, CardContent, Note, Subject, Topic } from '../../lib/model';
+import type { Card, CardContent, LearningStyle, Note, Subject, Topic } from '../../lib/model';
 import { deleteUnusedImages, imageTables } from './images';
 import type { PaletteKey } from '../../lib/palette';
 
@@ -40,6 +40,11 @@ export async function updateSubject(db: AppDB, id: string, input: SubjectInput):
 }
 
 /* ---------- Okruhy ---------- */
+
+/** Styl učení předmětu (porozumění / paměť / mix) – zadání v3. */
+export async function setSubjectStyle(db: AppDB, id: string, style: LearningStyle): Promise<void> {
+  await db.subjects.update(id, { style });
+}
 
 export async function createTopic(db: AppDB, subjectId: string, name: string): Promise<Topic> {
   return db.transaction('rw', db.topics, async () => {
@@ -119,12 +124,13 @@ export async function deleteNote(db: AppDB, id: string): Promise<void> {
 /** Sestaví kartu z obsahu – zachová identitu, sourceKey, hvězdičku a datum vytvoření. */
 export function buildCard(
   content: CardContent,
-  base: Pick<Card, 'id' | 'topicId' | 'starred' | 'createdAt' | 'sourceKey'>,
+  base: Pick<Card, 'id' | 'topicId' | 'starred' | 'createdAt' | 'sourceKey' | 'lessonId' | 'lessonPageId'>,
   now: number,
 ): Card {
   const common = {
     id: base.id,
     topicId: base.topicId,
+    ...(base.lessonId && { lessonId: base.lessonId, ...(base.lessonPageId && { lessonPageId: base.lessonPageId }) }),
     question: content.question,
     explanation: content.explanation?.trim() ? content.explanation : undefined,
     tags: content.tags,
@@ -197,6 +203,10 @@ const CASCADE_TABLES = (db: AppDB) => [
   db.imageBlobs,
   db.imageThumbs,
   db.topicImages,
+  db.lessons,
+  db.lessonProgress,
+  db.blockResponses,
+  db.lessonActivity,
 ];
 
 export async function deleteCard(db: AppDB, id: string): Promise<void> {
@@ -206,9 +216,49 @@ export async function deleteCard(db: AppDB, id: string): Promise<void> {
   });
 }
 
-/** Smaže okruhy i s kartami, poznámkami a galerií; vrátí kandidáty na úklid obrázků. */
+/**
+ * Smaže lekce i s postupem, odpověďmi a záznamy čtení. Karty zůstanou bez vazby na lekci
+ * a ostatní lekce přijdou o odkazy na smazané. Vrátí kandidáty na úklid obrázků.
+ */
+async function deleteLessonsInner(db: AppDB, lessonIds: string[]): Promise<string[]> {
+  if (lessonIds.length === 0) return [];
+  const gone = new Set(lessonIds);
+  const lessons = (await db.lessons.bulkGet(lessonIds)).filter((l) => !!l);
+  const refs = lessons.flatMap((l) => l.imageRefs);
+  await db.lessonProgress.bulkDelete(lessonIds);
+  await db.blockResponses.where('lessonId').anyOf(lessonIds).delete();
+  await db.lessonActivity.where('lessonId').anyOf(lessonIds).delete();
+  await db.cards
+    .where('lessonId')
+    .anyOf(lessonIds)
+    .modify((c) => {
+      delete c.lessonId;
+      delete c.lessonPageId;
+    });
+  const subjectIds = [...new Set(lessons.map((l) => l.subjectId))];
+  await db.lessons
+    .where('subjectId')
+    .anyOf(subjectIds)
+    .filter((l) => !gone.has(l.id) && [...l.prerequisites, ...l.followUps].some((id) => gone.has(id)))
+    .modify((l) => {
+      l.prerequisites = l.prerequisites.filter((id) => !gone.has(id));
+      l.followUps = l.followUps.filter((id) => !gone.has(id));
+    });
+  await db.lessons.bulkDelete(lessonIds);
+  return refs;
+}
+
+export async function deleteLesson(db: AppDB, id: string): Promise<void> {
+  await db.transaction('rw', CASCADE_TABLES(db), async () => {
+    await deleteUnusedImages(db, await deleteLessonsInner(db, [id]));
+  });
+}
+
+/** Smaže okruhy i s kartami, poznámkami, galerií a lekcemi; vrátí kandidáty na úklid obrázků. */
 async function deleteTopicsInner(db: AppDB, topicIds: string[]): Promise<string[]> {
   if (topicIds.length === 0) return [];
+  const lessonIds = (await db.lessons.where('topicId').anyOf(topicIds).primaryKeys()) as string[];
+  const lessonRefs = await deleteLessonsInner(db, lessonIds);
   const cardIds = (await db.cards.where('topicId').anyOf(topicIds).primaryKeys()) as string[];
   const refs = await deleteCardsCascade(db, cardIds);
   const notes = await db.notes.where('topicId').anyOf(topicIds).toArray();
@@ -218,7 +268,7 @@ async function deleteTopicsInner(db: AppDB, topicIds: string[]): Promise<string[
   refs.push(...gallery.map((g) => g.imageId));
   await db.topicImages.bulkDelete(gallery.map((g) => g.id));
   await db.topics.bulkDelete(topicIds);
-  return refs;
+  return [...refs, ...lessonRefs];
 }
 
 export async function deleteTopic(db: AppDB, id: string): Promise<void> {
@@ -252,19 +302,21 @@ export async function deleteSampleData(db: AppDB): Promise<number> {
 
 /* ---------- Počty pro potvrzovací dialogy ---------- */
 
-export async function countTopicContent(db: AppDB, topicId: string): Promise<{ cards: number; notes: number }> {
-  const [cards, notes] = await Promise.all([
+export async function countTopicContent(db: AppDB, topicId: string): Promise<{ cards: number; notes: number; lessons: number }> {
+  const [cards, notes, lessons] = await Promise.all([
     db.cards.where('topicId').equals(topicId).count(),
     db.notes.where('topicId').equals(topicId).count(),
+    db.lessons.where('topicId').equals(topicId).count(),
   ]);
-  return { cards, notes };
+  return { cards, notes, lessons };
 }
 
-export async function countSubjectContent(db: AppDB, subjectId: string): Promise<{ topics: number; cards: number; notes: number }> {
+export async function countSubjectContent(db: AppDB, subjectId: string): Promise<{ topics: number; cards: number; notes: number; lessons: number }> {
   const topicIds = (await db.topics.where('subjectId').equals(subjectId).primaryKeys()) as string[];
-  const [cards, notes] = await Promise.all([
+  const [cards, notes, lessons] = await Promise.all([
     db.cards.where('topicId').anyOf(topicIds).count(),
     db.notes.where('topicId').anyOf(topicIds).count(),
+    db.lessons.where('subjectId').equals(subjectId).count(),
   ]);
-  return { topics: topicIds.length, cards, notes };
+  return { topics: topicIds.length, cards, notes, lessons };
 }

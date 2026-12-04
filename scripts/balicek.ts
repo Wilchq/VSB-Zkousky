@@ -38,8 +38,9 @@ function report(r: ReturnType<typeof checkPackage>): boolean {
   if (r.file && !r.sizeError) {
     const cards = r.file.okruhy.reduce((n, t) => n + (t.karty?.length ?? 0), 0);
     const notes = r.file.okruhy.reduce((n, t) => n + (t.poznamky?.length ?? 0), 0);
+    const lessons = r.file.okruhy.reduce((n, t) => n + (t.lekce?.length ?? 0), 0);
     console.log(
-      `✓ ${r.file.predmet}: ${plural(r.file.okruhy.length, WORDS.topic)}, ${plural(notes, WORDS.note)}, ${plural(cards, WORDS.card)}, ${plural(r.images.size, WORDS.image)}`,
+      `✓ ${r.file.predmet}: ${plural(r.file.okruhy.length, WORDS.topic)}, ${plural(notes, WORDS.note)}, ${lessons ? `${plural(lessons, WORDS.lesson)}, ` : ''}${plural(cards, WORDS.card)}, ${plural(r.images.size, WORDS.image)}`,
     );
     return true;
   }

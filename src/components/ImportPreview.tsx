@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ItemAction, MergePlan, PlanCounts } from '../lib/import/merge';
-import { CARD_TYPE_LABELS } from '../lib/model';
+import { CARD_TYPE_LABELS, DIFFICULTY_LABELS, LEARNING_STYLE_LABELS } from '../lib/model';
 import { plural, WORDS } from '../lib/plural';
 import { Markdown } from './Markdown';
 import { cardClass } from './styles';
@@ -18,8 +18,15 @@ function CountsLine({ counts }: { counts: PlanCounts }) {
   const parts = [`nové ${counts.newCards}`, `aktualizované ${counts.updatedCards}`, `beze změny ${counts.unchangedCards}`];
   const notes = counts.newNotes + counts.updatedNotes + counts.unchangedNotes;
   const gallery = counts.newGallery + counts.updatedGallery + counts.unchangedGallery;
+  const lessons = counts.newLessons + counts.updatedLessons + counts.unchangedLessons;
   return (
     <p className="text-xs text-muted">
+      {lessons > 0 && (
+        <>
+          Lekce: nové {counts.newLessons} · aktualizované {counts.updatedLessons} · beze změny {counts.unchangedLessons}
+          <br />
+        </>
+      )}
       Karty: {parts.join(' · ')}
       {notes > 0 && (
         <>
@@ -63,7 +70,21 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
             {plan.subject.name}
             <StatusBadge isNew={!plan.subject.existingId} newLabel="nový" oldLabel="existující" />
           </p>
-          <p className="mt-2 text-sm font-medium">
+          {plan.style && (
+            <div className="mt-2 text-sm">
+              <p>
+                Styl učení: <span className="font-semibold">{LEARNING_STYLE_LABELS[plan.style.value]}</span>
+                {!plan.style.apply && <span className="text-muted"> (předmět už styl má – nezmění se)</span>}
+              </p>
+              {plan.style.reason && <p className="mt-0.5 text-muted">{plan.style.reason}</p>}
+            </div>
+          )}
+          {t.newLessons + t.updatedLessons + t.unchangedLessons > 0 && (
+            <p className="mt-2 text-sm font-medium">
+              Lekce: nové {t.newLessons} · aktualizované {t.updatedLessons} · beze změny {t.unchangedLessons}
+            </p>
+          )}
+          <p className={`${t.newLessons + t.updatedLessons + t.unchangedLessons > 0 ? '' : 'mt-2 '}text-sm font-medium`}>
             Karty: nové {t.newCards} · aktualizované {t.updatedCards} · beze změny {t.unchangedCards}
           </p>
           {t.newNotes + t.updatedNotes + t.unchangedNotes > 0 && (
@@ -135,6 +156,22 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
             </div>
           )}
           <ul className="max-h-[70dvh] divide-y divide-border overflow-y-auto">
+            {topic.lessons.map((l, j) => {
+              const blocks = l.content.pages.reduce((n, p) => n + p.blocks.length, 0);
+              return (
+                <li key={`l${j}`} className="flex items-start gap-2 px-4 py-2 text-sm">
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ACTION_STYLE[l.action]}`}>{ACTION_LABEL[l.action]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="text-muted">Lekce:</span> <span className="font-medium">{l.content.title}</span>
+                    <span className="block text-xs text-muted">
+                      {plural(l.content.pages.length, WORDS.page)} · {plural(blocks, WORDS.block)} · {DIFFICULTY_LABELS[l.content.difficulty]}
+                      {l.content.style && ` · styl ${LEARNING_STYLE_LABELS[l.content.style].toLowerCase()}`}
+                      {l.prerequisiteKeys.length > 0 && ` · předpoklady: ${l.prerequisiteKeys.join(', ')}`}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
             {topic.notes.map((n, j) => (
               <li key={`n${j}`} className="px-4 py-2 text-sm">
                 <details>
@@ -153,11 +190,16 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ACTION_STYLE[c.action]}`}>{ACTION_LABEL[c.action]}</span>
                 <span className="min-w-0 flex-1">
                   <Markdown inline>{c.content.question}</Markdown>
-                  <span className="ml-1 text-xs text-muted">({CARD_TYPE_LABELS[c.content.type]})</span>
+                  <span className="ml-1 text-xs text-muted">
+                    ({CARD_TYPE_LABELS[c.content.type]}
+                    {c.lessonLink && `, lekce ${c.lessonLink.key}`})
+                  </span>
                 </span>
               </li>
             ))}
-            {topic.cards.length + topic.notes.length === 0 && <li className="px-4 py-3 text-sm text-muted">Okruh je bez karet a poznámek.</li>}
+            {topic.cards.length + topic.notes.length + topic.lessons.length === 0 && (
+              <li className="px-4 py-3 text-sm text-muted">Okruh je bez lekcí, karet a poznámek.</li>
+            )}
           </ul>
         </section>
       )}

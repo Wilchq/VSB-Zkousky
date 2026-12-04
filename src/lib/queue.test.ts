@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewState } from './model';
-import { buildDailyQueue, countNewStartedToday, reinsertAgain, type QueueCard } from './queue';
+import { buildDailyQueue, countNewStartedToday, isHeldByLesson, reinsertAgain, type QueueCard } from './queue';
 
 const TODAY = '2026-03-10';
 const card = (id: string, topicId = 't1', createdAt = 0): QueueCard => ({ id, topicId, createdAt });
@@ -64,6 +64,31 @@ describe('denní fronta', () => {
     });
     expect(q.reviews).toEqual(['a']);
     expect(q.news).toEqual([]);
+  });
+
+  it('nové karty neuvolněné lekce čekají, opakování a karty bez lekce běží dál', () => {
+    const q = buildDailyQueue({
+      ...base,
+      cards: [
+        { ...card('held', 't1', 1), lessonId: 'L1' },
+        { ...card('free', 't1', 2), lessonId: 'L2' },
+        card('plain', 't1', 3),
+        { ...card('started', 't1', 4), lessonId: 'L1' },
+      ],
+      states: new Map([['started', state('started', TODAY)]]),
+      heldLessons: new Set(['L1']),
+      newCardsPerDay: 1,
+    });
+    expect(q.reviews).toEqual(['started']);
+    // držená karta nezabírá místo v limitu nových karet
+    expect(q.news).toEqual(['free']);
+  });
+
+  it('isHeldByLesson', () => {
+    expect(isHeldByLesson({ lessonId: 'L1' }, new Set(['L1']))).toBe(true);
+    expect(isHeldByLesson({ lessonId: 'L2' }, new Set(['L1']))).toBe(false);
+    expect(isHeldByLesson({}, new Set(['L1']))).toBe(false);
+    expect(isHeldByLesson({ lessonId: 'L1' }, undefined)).toBe(false);
   });
 
   it('počet dnes začatých nových karet (různé karty, jen srs, jen dnes)', () => {

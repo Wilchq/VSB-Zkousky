@@ -14,16 +14,20 @@ interface QueueContext {
   cards: Card[];
   states: Map<string, ReviewState>;
   newStartedToday: number;
+  heldLessons: Set<string>;
 }
 
 async function loadContext(db: AppDB, today: string): Promise<QueueContext> {
-  const [subjects, topics, cards, states, todayLogs] = await Promise.all([
+  const [subjects, topics, cards, states, todayLogs, lessonIds, released] = await Promise.all([
     db.subjects.toArray(),
     db.topics.toArray(),
     db.cards.toArray(),
     db.reviewStates.toArray(),
     db.reviewLogs.where('studyDay').equals(today).toArray(),
+    db.lessons.toCollection().primaryKeys(),
+    db.lessonProgress.filter((p) => p.cardsReleasedAt !== undefined).primaryKeys(),
   ]);
+  const releasedSet = new Set(released);
   subjects.sort((a, b) => a.createdAt - b.createdAt);
   const subjectRank = new Map(subjects.map((s, i) => [s.id, i]));
   const topicRank = new Map(topics.map((t) => [t.id, (subjectRank.get(t.subjectId) ?? 0) * 10_000 + t.order]));
@@ -34,6 +38,7 @@ async function loadContext(db: AppDB, today: string): Promise<QueueContext> {
     cards,
     states: new Map(states.map((s) => [s.cardId, s])),
     newStartedToday: countNewStartedToday(todayLogs, today),
+    heldLessons: new Set(lessonIds.filter((id) => !releasedSet.has(id))),
   };
 }
 
@@ -47,6 +52,7 @@ function queueFor(ctx: QueueContext, settings: Settings, today: string, subjectI
     newCardsPerDay: settings.newCardsPerDay,
     maxReviewsPerDay: settings.maxReviewsPerDay,
     newStartedToday: ctx.newStartedToday,
+    heldLessons: ctx.heldLessons,
   });
 }
 
