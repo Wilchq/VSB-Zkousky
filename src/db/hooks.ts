@@ -4,7 +4,7 @@ import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
 import { computeStreaks, topicRows, weakestTopics, type TopicRow } from '../lib/stats';
 import { addDays } from '../lib/studyDay';
-import type { BlockResponse, Card, ExamAttempt, Highlight, Lesson, LessonProgress, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { BlockResponse, Card, ExamAttempt, Highlight, SectionMark, Lesson, LessonProgress, Note, ReviewState, Subject, Topic } from '../lib/model';
 import { buildSubjectBook, type SubjectBook } from '../lib/lesson/book';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
@@ -278,4 +278,10 @@ export function useNoteHighlights(noteIds: readonly string[]): { get: (noteId: s
     for (const noteId of [...cache.keys()]) if (!grouped.has(noteId)) cache.delete(noteId);
     return { get: (noteId: string) => cache.get(noteId) ?? NO_HIGHLIGHTS, all };
   }, [key, cache]);
+}
+
+/** Priority sekcí poznámek (vymezení na zkoušku). */
+export function useSectionMarks(noteIds: readonly string[]): SectionMark[] | undefined {
+  const key = noteIds.join(',');
+  return useLiveQuery(() => db.sectionMarks.where('noteId').anyOf(key ? key.split(',') : []).toArray(), [key]);
 }

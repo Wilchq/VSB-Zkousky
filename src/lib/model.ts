@@ -44,6 +44,8 @@ export interface Highlight {
   start: number;
   /** Krátká poznámka ke zvýraznění. */
   comment?: string;
+  /** Nadpis sekce (## / ###), ve které zvýraznění leží; '' = před prvním nadpisem. Doplní se při vykreslení. */
+  heading?: string;
   /** Citát se v poznámce už nenašel – zvýraznění se nemaže, ukáže se v panelu „už nesedí“. */
   lost?: boolean;
   /** Ztracené zvýraznění, které uživatel ignoruje (v panelu se neukazuje). */

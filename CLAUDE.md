@@ -112,6 +112,15 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   `<Markdown>`, ukotvuje až po vykreslení rendereru (`data-md-ready`) a po každé změně DOM. Lišta, nabídka a panel
   se načítají líně (`HighlightTools`). Barvy s pevným významem jen z `HIGHLIGHT_COLORS`. Mazání poznámky / okruhu /
   předmětu maže zvýraznění i `sectionMarks` ve stejné transakci (`deleteNoteMarks`).
+- **Vymezení na zkoušku** (skripta): priority sekcí v `sectionMarks` (`exam` | `minor` | `skip`), sekce = poznámka
+  (`slug` '') nebo nadpis ##/###. Sekce, ukotvení (slug, při přejmenování pořadí, jinak `lost` – nemaže se), dědění
+  a souhrn jsou v `lib/sections.ts`. Renderer s `headingIdPrefix` obalí nadpisy do `<section data-sec-line>`
+  (`lib/markdownSections.ts`, text se nemění); `SectionDecorations` jim nastaví `data-own` / `data-eff` / `data-open`
+  (CSS: pruh, sbalení, filtr `script-filter-exam`) a přidá volbu priority na okraj – Markdown se znovu nevykresluje.
+  Sekce poznámek v `ScriptPage` jsou `memo` s porovnáním priorit podle podpisu (`NoteMarks.sig`). Filtr „Jen zvýrazněné“
+  = `HighlightedList` (nadpis sekce u zvýraznění = `Highlight.heading`, doplní ho `HighlightLayer`), skok na zvýraznění
+  přes `scrollToHighlight` (poznámku nejdřív vykreslí). „Udělat kartu“ otevře `cards/new?answer=…&back=…`
+  (editor karty bere `question`, `answer`, `source`, `back`, `backLabel`; `back` jen interní cesta).
 - Doplňovačka (`ClozeCard`, `lib/cloze.ts`): `question` = celý text s mezerami, `clozeIndex` = zkoušená mezera (od 1).
   Import ji rozepíše na kartu na mezeru (`importCardToContents`, klíč `id#n`), editor ukládá celou skupinu
   (`saveClozeGroup`), sourozenci (stejný text v okruhu) nejdou ve frontě po sobě (`spreadSiblings`).

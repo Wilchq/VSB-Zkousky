@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, ListPlus, Trash2, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { db } from '../../db/db';
 import { addHighlight, updateHighlight } from '../../db/repo/highlights';
 import { removeHighlight } from './actions';
 import { createSelector } from '../../lib/anchor';
 import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS, HIGHLIGHT_COMMENT_MAX, highlightColorInfo } from '../../lib/highlights';
-import type { HighlightColor } from '../../lib/model';
+import type { Highlight, HighlightColor } from '../../lib/model';
 import { useHighlightUi } from '../../store/highlightUi';
 import { currentTime } from '../clock';
 import { inputClass } from '../styles';
@@ -66,7 +67,7 @@ async function createHighlight(p: Pending, color: HighlightColor) {
  * Lišta nad výběrem (4 barvy s legendou, H = výchozí barva, 1–4 = barvy), nabídka zvýraznění po kliknutí
  * a bublina s poznámkou při najetí. Jeden exemplář na stránku, načítá se líně.
  */
-export default function HighlightOverlay() {
+export default function HighlightOverlay({ cardLink }: { cardLink?: (highlight: Highlight) => string | null }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const open = useHighlightUi((s) => s.open);
@@ -170,7 +171,7 @@ export default function HighlightOverlay() {
   return createPortal(
     <>
       {pending && !open && <SelectionToolbar pending={pending} onDone={() => setPending(null)} />}
-      {open && <HighlightMenu key={open.highlightId} noteId={open.noteId} highlightId={open.highlightId} onClose={close} />}
+      {open && <HighlightMenu key={open.highlightId} noteId={open.noteId} highlightId={open.highlightId} onClose={close} cardLink={cardLink} />}
       {tip && !open && (
         <div
           role="tooltip"
@@ -225,7 +226,18 @@ function SelectionToolbar({ pending, onDone }: { pending: Pending; onDone: () =>
   );
 }
 
-function HighlightMenu({ noteId, highlightId, onClose }: { noteId: string; highlightId: string; onClose: () => void }) {
+function HighlightMenu({
+  noteId,
+  highlightId,
+  onClose,
+  cardLink,
+}: {
+  noteId: string;
+  highlightId: string;
+  onClose: () => void;
+  cardLink?: (highlight: Highlight) => string | null;
+}) {
+  const navigate = useNavigate();
   useSyncExternalStore(subscribeLayers, layersVersion);
   const layer = getLayer(noteId);
   const entry = layer?.ranges.find((r) => r.highlight.id === highlightId);
@@ -319,7 +331,24 @@ function HighlightMenu({ noteId, highlightId, onClose }: { noteId: string; highl
         }}
       />
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-xs text-muted">Enter uloží</span>
+        {cardLink && cardLink(highlight) ? (
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-accent hover:bg-surface-2"
+            title="Nová karta v okruhu předvyplněná z tohoto textu"
+            onClick={() => {
+              saveComment();
+              const link = cardLink({ ...highlight, comment: comment.trim() || undefined });
+              onClose();
+              if (link) navigate(link);
+            }}
+          >
+            <ListPlus size={14} aria-hidden="true" />
+            Udělat kartu
+          </button>
+        ) : (
+          <span className="text-xs text-muted">Enter uloží</span>
+        )}
         <button
           type="button"
           className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-danger hover:bg-surface-2"

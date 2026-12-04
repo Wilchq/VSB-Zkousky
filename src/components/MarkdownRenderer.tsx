@@ -6,6 +6,7 @@ import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { normalizeMath } from '../lib/markdown';
 import { headingId } from '../lib/toc';
+import { rehypeSections } from '../lib/markdownSections';
 import { markdownImages, parseImageUrl } from '../lib/images';
 import { openImageViewer, type ViewerItem } from '../store/viewer';
 import { StoredImage } from './images/StoredImage';
@@ -68,6 +69,8 @@ const BLOCK_COMPONENTS: Components = {
 
 const REMARK_PLUGINS: Options['remarkPlugins'] = [remarkGfm, remarkMath];
 const REHYPE_PLUGINS: Options['rehypePlugins'] = [[rehypeKatex, { throwOnError: false, strict: false }]];
+/** S kotvami nadpisů: sekce ## / ### obalené do <section data-sec-line> (priority sekcí ve skriptech). */
+const REHYPE_PLUGINS_SECTIONS: Options['rehypePlugins'] = [...REHYPE_PLUGINS, rehypeSections];
 
 function headingComponents(prefix: string): Components {
   return {
@@ -106,7 +109,7 @@ export default function MarkdownRenderer({
         : BLOCK_COMPONENTS;
     const components = normalized.includes('![') ? { ...base, ...imageComponents(normalized, !!inline) } : base;
     return (
-      <ReactMarkdown urlTransform={urlTransform} remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS} components={components}>
+      <ReactMarkdown urlTransform={urlTransform} remarkPlugins={REMARK_PLUGINS} rehypePlugins={headingIdPrefix && !inline ? REHYPE_PLUGINS_SECTIONS : REHYPE_PLUGINS} components={components}>
         {normalized}
       </ReactMarkdown>
     );

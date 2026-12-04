@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
@@ -8,6 +8,8 @@ import { Markdown } from '../components/Markdown';
 import { useNoteHighlights, useNotes, useSubject, useTopic } from '../db/hooks';
 import { HighlightLayer } from '../components/highlights/HighlightLayer';
 import { HighlightTools } from '../components/highlights/HighlightTools';
+import { scrollToHighlight } from '../components/highlights/jump';
+import type { Highlight } from '../lib/model';
 import { extractHeadings, headingId } from '../lib/toc';
 import { compareScriptNotes } from '../lib/script';
 import { useActiveSection } from '../components/useActiveSection';
@@ -39,6 +41,34 @@ export default function NoteReaderPage() {
   const noteIds = useMemo(() => (notes ?? []).map((n) => n.id), [notes]);
   const highlights = useNoteHighlights(noteIds);
   const noteTitle = useCallback((noteId: string) => notes?.find((n) => n.id === noteId)?.title ?? '', [notes]);
+  const cardLink = useCallback(
+    (h: Highlight) => {
+      if (!subjectId || !topicId) return null;
+      const params = new URLSearchParams({
+        answer: h.exact,
+        question: h.comment ?? '',
+        source: `Poznámka – ${noteTitle(h.noteId)}`,
+        back: `/subjects/${subjectId}/topics/${topicId}/read?hl=${h.id}`,
+        backLabel: 'Čtení okruhu',
+      });
+      return `/subjects/${subjectId}/topics/${topicId}/cards/new?${params}`;
+    },
+    [subjectId, topicId, noteTitle],
+  );
+  // ?hl=<id> (návrat z editoru karty): po ukotvení posunout na zvýraznění.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const hlParam = searchParams.get('hl');
+  const [hlTarget, setHlTarget] = useState<{ noteId: string; id: string } | null>(null);
+  const [handledHl, setHandledHl] = useState<string | null>(null);
+  if (hlParam && highlights && handledHl !== hlParam) {
+    setHandledHl(hlParam);
+    const target = highlights.all.find((h) => h.id === hlParam);
+    if (target) setHlTarget({ noteId: target.noteId, id: target.id });
+  }
+  useEffect(() => {
+    if (hlParam && handledHl === hlParam) setSearchParams({}, { replace: true });
+  }, [hlParam, handledHl, setSearchParams]);
+  useEffect(() => (hlTarget ? scrollToHighlight(hlTarget.noteId, hlTarget.id) : undefined), [hlTarget]);
 
   if (subject === undefined || topic === undefined || !notes) return <PageFallback />;
   if (!subject || !topic) return <EmptyState title="Okruh nenalezen" />;
@@ -50,7 +80,7 @@ export default function NoteReaderPage() {
         <BackLink to={`${base}?tab=notes`} label={topic.name} />
         <p className="text-sm font-medium text-muted">{subject.name}</p>
         <h1 className="mb-6 text-3xl font-bold tracking-tight">{topic.name}</h1>
-        <HighlightTools highlights={highlights?.all ?? []} noteTitle={noteTitle} />
+        <HighlightTools highlights={highlights?.all ?? []} noteTitle={noteTitle} cardLink={cardLink} />
         {notes.length === 0 && <EmptyState title="Zatím tu nejsou žádné poznámky" />}
         {notes.map((note) => (
           <section key={note.id} className="mb-10">
@@ -68,7 +98,7 @@ export default function NoteReaderPage() {
                 Upravit
               </Link>
             </div>
-            <HighlightLayer noteId={note.id} highlights={highlights?.get(note.id) ?? []}>
+            <HighlightLayer noteId={note.id} content={note.content} highlights={highlights?.get(note.id) ?? []}>
               <Markdown className="text-[17px]" headingIdPrefix={`n-${note.id}`}>
                 {note.content}
               </Markdown>

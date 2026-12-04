@@ -58,6 +58,16 @@ krátkou poznámku (ukáže se při najetí a jako značka na okraji) nebo ho sm
 Zvýraznění se ukládají zvlášť, text poznámky se nemění. Aplikace si pamatuje citovaný text s kouskem okolí, takže
 zvýraznění najde i po úpravě poznámky nebo opětovném importu. Co se už najít nedá, nesmaže – ukáže to
 v seznamu **Zvýraznění, která už nesedí**, kde je můžeš smazat nebo skrýt. Zvýraznění jsou součástí zálohy.
+V nabídce zvýraznění je i **Udělat kartu** – otevře novou kartu v okruhu předvyplněnou z textu a po uložení
+se vrátíš na stejné místo ve skriptech.
+
+Ve skriptech má každá poznámka i každý nadpis na okraji vlaječku s prioritou: **Na zkoušku** (výrazný pruh a štítek),
+**Okrajově** (bez označení) a **Nepotřebuju** (sekce se ztlumí a sbalí, jde rozbalit). Podsekce bez vlastní priority
+ji zdědí. Nahoře je filtr **Vše / Jen na zkoušku / Jen zvýrazněné** – poslední ukáže jen zvýrazněné úryvky s okolím
+a nadpisem sekce, kliknutím skočíš na místo v textu. Obsah vlevo ukazuje tečkou sekce na zkoušku a počet zvýraznění,
+pod názvem předmětu je souhrn („Na zkoušku: 14 z 40 sekcí · 63 zvýraznění“) s odhadem času čtení. Tisk / PDF
+zachová zvýraznění (podbarvení i podtržení rozlišitelné černobíle) a respektuje zvolený filtr. Priority se ukládají
+zvlášť podle nadpisu, takže vydrží i úpravu poznámky nebo přejmenování nadpisu.
 
 ## Instalace na počítač
 

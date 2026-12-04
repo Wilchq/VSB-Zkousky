@@ -74,7 +74,7 @@ export const SAMPLE_BACKUP_DATA: BackupData = {
   ],
   lessonActivity: [{ id: '2026-04-24:les1', lessonId: 'les1', subjectId: 's1', studyDay: '2026-04-24', readingMs: 60000 }],
   highlights: [
-    { id: 'h1', noteId: 'n1', color: 'green', exact: 'Schéma', prefix: '![', suffix: '', start: 2, comment: 'Zeptat se', createdAt: 9, updatedAt: 9 },
+    { id: 'h1', noteId: 'n1', color: 'green', exact: 'Schéma', prefix: '![', suffix: '', start: 2, comment: 'Zeptat se', heading: 'Úvod', createdAt: 9, updatedAt: 9 },
     { id: 'h2', noteId: 'n1', color: 'red', exact: 'staré', prefix: '', suffix: '', start: 0, lost: true, lostIgnored: true, createdAt: 9, updatedAt: 10 },
   ],
   sectionMarks: [{ id: 'm1', noteId: 'n1', slug: '', heading: 'N', index: -1, priority: 'exam', updatedAt: 9 }],

@@ -71,3 +71,14 @@ export async function applyAnchorUpdates(db: AppDB, updates: readonly AnchorUpda
     }
   });
 }
+
+/** Nadpis sekce, ve které zvýraznění leží (zjistí se při vykreslení; pro seznam „Jen zvýrazněné“ a obsah). */
+export async function setHighlightHeadings(db: AppDB, updates: readonly { id: string; heading: string }[], now: number): Promise<void> {
+  if (updates.length === 0) return;
+  await db.transaction('rw', db.highlights, async () => {
+    for (const u of updates) {
+      const h = await db.highlights.get(u.id);
+      if (h && h.heading !== u.heading) await db.highlights.put({ ...h, heading: u.heading, updatedAt: now });
+    }
+  });
+}

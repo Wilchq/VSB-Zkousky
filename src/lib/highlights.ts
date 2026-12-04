@@ -81,12 +81,18 @@ export function lostHighlights<H extends Pick<Highlight, 'lost' | 'lostIgnored'>
 /** Kontext citátu pro zobrazení v seznamech: „…před **citát** za…“ ve zkrácené podobě. */
 export function quoteWithContext(h: Pick<Highlight, 'exact' | 'prefix' | 'suffix'>, context = 40): { before: string; quote: string; after: string } {
   const clean = (s: string) => s.replace(/\s+/g, ' ');
-  const before = clean(h.prefix).slice(-context);
-  const after = clean(h.suffix).slice(0, context);
-  // Trojtečka jen tam, kde text pokračuje (kratší kontext = začátek / konec poznámky).
+  const prefix = clean(h.prefix);
+  const suffix = clean(h.suffix);
+  let before = prefix.slice(-context);
+  let after = suffix.slice(0, context);
+  // Zkrácený kontext bez useknutého slova na okraji; trojtečka jen tam, kde text pokračuje.
+  const cutBefore = prefix.length > context;
+  const cutAfter = suffix.length > context;
+  if (cutBefore && prefix[prefix.length - context - 1] !== ' ') before = before.slice(before.indexOf(' ') + 1);
+  if (cutAfter && suffix[context] !== ' ') after = after.slice(0, Math.max(0, after.lastIndexOf(' ')));
   return {
-    before: h.prefix.length > context ? `…${before.trimStart()}` : before.trimStart(),
+    before: cutBefore ? `…${before.trimStart()}` : before.trimStart(),
     quote: clean(h.exact).trim(),
-    after: h.suffix.length > context ? `${after.trimEnd()}…` : after.trimEnd(),
+    after: cutAfter ? `${after.trimEnd()}…` : after.trimEnd(),
   };
 }
