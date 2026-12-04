@@ -3,16 +3,18 @@ import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import { BookmarkCheck, ChevronDown, ChevronRight, ListTree, Pencil, Printer, Upload } from 'lucide-react';
 import { db } from '../db/db';
-import { useSubject, useSubjectNotes } from '../db/hooks';
+import { useNoteHighlights, useSubject, useSubjectNotes } from '../db/hooks';
 import { setScriptPosition } from '../db/repo/content';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { Markdown } from '../components/Markdown';
 import { BookViewToggle } from '../components/book/BookViewToggle';
+import { HighlightLayer } from '../components/highlights/HighlightLayer';
+import { HighlightTools } from '../components/highlights/HighlightTools';
 import { primeImageMeta } from '../components/images/imageUrls';
 import { buttonClass } from '../components/styles';
-import type { Note } from '../lib/model';
+import type { Highlight, Note } from '../lib/model';
 import { subjectColorStyle } from '../lib/palette';
 import { plural, WORDS } from '../lib/plural';
 import {
@@ -35,6 +37,7 @@ const RENDER_MARGIN = '2500px 0px';
 const PREFILL_AHEAD = 25;
 const PREFILL_BEHIND = 8;
 const IO_SUPPORTED = typeof IntersectionObserver !== 'undefined';
+const NO_HIGHLIGHTS: readonly Highlight[] = [];
 
 /**
  * Aktuální sekce mimo stav stránky: při posouvání se překreslí jen obsah vlevo, ne celý text skript.
@@ -98,6 +101,8 @@ export default function ScriptPage() {
   const toc = useMemo(() => scriptToc(chapters), [chapters]);
   const noteOrder = useMemo(() => chapters.flatMap((ch) => ch.sections.map((s) => s.note.id)), [chapters]);
   const [store] = useState(createActiveStore);
+  const highlights = useNoteHighlights(noteOrder);
+  const noteTitle = useCallback((noteId: string) => chapters.flatMap((ch) => ch.sections).find((s) => s.note.id === noteId)?.note.title ?? '', [chapters]);
 
   // Rozměry obrázků předem – obrázek má místo rezervované hned a text pod ním neposkakuje.
   const [imagesReady, setImagesReady] = useState(false);
@@ -248,6 +253,7 @@ export default function ScriptPage() {
           <DesktopToc chapters={chapters} toc={toc} store={store} onJump={jumpTo} />
 
           <article className="prose-width min-w-0 flex-1">
+            <HighlightTools highlights={highlights?.all ?? NO_HIGHLIGHTS} noteTitle={noteTitle} />
             {resume && (
               <button
                 type="button"
@@ -286,6 +292,7 @@ export default function ScriptPage() {
                     section={s}
                     subjectId={subject.id}
                     topicId={ch.topic.id}
+                    highlights={highlights?.get(s.note.id) ?? NO_HIGHLIGHTS}
                     visible={renderAll || !IO_SUPPORTED || (imagesReady && rendered.has(s.note.id))}
                     observer={observer}
                   />
@@ -384,12 +391,14 @@ const NoteSection = memo(function NoteSection({
   section,
   subjectId,
   topicId,
+  highlights,
   visible,
   observer,
 }: {
   section: ScriptSection<Note>;
   subjectId: string;
   topicId: string;
+  highlights: readonly Highlight[];
   visible: boolean;
   observer: IntersectionObserver | null;
 }) {
@@ -424,9 +433,11 @@ const NoteSection = memo(function NoteSection({
         style={visible ? ({ '--script-est': `${estimateSectionHeight(note.content)}px` } as CSSProperties) : { minHeight: estimateSectionHeight(note.content) }}
       >
         {visible && (
-          <Markdown className="text-[17px]" headingIdPrefix={section.headingPrefix}>
-            {note.content}
-          </Markdown>
+          <HighlightLayer noteId={note.id} highlights={highlights}>
+            <Markdown className="text-[17px]" headingIdPrefix={section.headingPrefix}>
+              {note.content}
+            </Markdown>
+          </HighlightLayer>
         )}
       </div>
       {note.source && <p className="mt-3 text-sm text-muted">Zdroj: {note.source}</p>}

@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
 import { computeStreaks, topicRows, weakestTopics, type TopicRow } from '../lib/stats';
 import { addDays } from '../lib/studyDay';
-import type { BlockResponse, Card, ExamAttempt, Lesson, LessonProgress, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { BlockResponse, Card, ExamAttempt, Highlight, Lesson, LessonProgress, Note, ReviewState, Subject, Topic } from '../lib/model';
 import { buildSubjectBook, type SubjectBook } from '../lib/lesson/book';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
@@ -253,4 +254,28 @@ export function useSubjectNotes(subjectId: string | undefined): SubjectNotes | u
     for (const n of all) notes.set(n.topicId, [...(notes.get(n.topicId) ?? []), n]);
     return { topics, notes };
   }, [subjectId]);
+}
+
+const NO_HIGHLIGHTS: readonly Highlight[] = [];
+
+/**
+ * Zvýraznění poznámek, seskupená po poznámkách a seřazená podle vytvoření. Pole poznámky, jejíž zvýraznění
+ * se nezměnila, zůstává stejný objekt – sekce skript (memo) se tak při změně jinde nepřekreslují.
+ */
+export function useNoteHighlights(noteIds: readonly string[]): { get: (noteId: string) => readonly Highlight[]; all: readonly Highlight[] } | undefined {
+  const [cache] = useState(() => new Map<string, readonly Highlight[]>());
+  const key = noteIds.join(',');
+  return useLiveQuery(async () => {
+    const all = await db.highlights.where('noteId').anyOf(key ? key.split(',') : []).toArray();
+    all.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+    const grouped = new Map<string, Highlight[]>();
+    for (const h of all) grouped.set(h.noteId, [...(grouped.get(h.noteId) ?? []), h]);
+    for (const [noteId, list] of grouped) {
+      const prev = cache.get(noteId);
+      const same = prev && prev.length === list.length && prev.every((h, i) => h.id === list[i].id && h.updatedAt === list[i].updatedAt);
+      if (!same) cache.set(noteId, list);
+    }
+    for (const noteId of [...cache.keys()]) if (!grouped.has(noteId)) cache.delete(noteId);
+    return { get: (noteId: string) => cache.get(noteId) ?? NO_HIGHLIGHTS, all };
+  }, [key, cache]);
 }

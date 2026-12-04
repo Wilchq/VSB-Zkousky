@@ -129,9 +129,17 @@ export async function saveNote(
 export async function deleteNote(db: AppDB, id: string): Promise<void> {
   await db.transaction('rw', imageTables(db), async () => {
     const note = await db.notes.get(id);
+    await deleteNoteMarks(db, [id]);
     await db.notes.delete(id);
     await deleteUnusedImages(db, note?.imageRefs ?? []);
   });
+}
+
+/** Zvýraznění a priority sekcí smazaných poznámek (volá se ve stejné transakci jako mazání poznámky). */
+async function deleteNoteMarks(db: AppDB, noteIds: string[]): Promise<void> {
+  if (noteIds.length === 0) return;
+  await db.highlights.where('noteId').anyOf(noteIds).delete();
+  await db.sectionMarks.where('noteId').anyOf(noteIds).delete();
 }
 
 /* ---------- Karty ---------- */
@@ -266,6 +274,8 @@ const CASCADE_TABLES = (db: AppDB) => [
   db.lessonProgress,
   db.blockResponses,
   db.lessonActivity,
+  db.highlights,
+  db.sectionMarks,
 ];
 
 export async function deleteCard(db: AppDB, id: string): Promise<void> {
@@ -322,6 +332,7 @@ async function deleteTopicsInner(db: AppDB, topicIds: string[]): Promise<string[
   const refs = await deleteCardsCascade(db, cardIds);
   const notes = await db.notes.where('topicId').anyOf(topicIds).toArray();
   refs.push(...notes.flatMap((n) => n.imageRefs ?? []));
+  await deleteNoteMarks(db, notes.map((n) => n.id));
   await db.notes.bulkDelete(notes.map((n) => n.id));
   const gallery = await db.topicImages.where('topicId').anyOf(topicIds).toArray();
   refs.push(...gallery.map((g) => g.imageId));

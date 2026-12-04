@@ -10,6 +10,8 @@ import type {
   LessonActivity,
   LessonProgress,
   BlockResponse,
+  Highlight,
+  SectionMark,
   Note,
   ReviewLog,
   ReviewState,
@@ -48,6 +50,8 @@ export type AppDB = Dexie & {
   lessonProgress: EntityTable<LessonProgress, 'lessonId'>;
   blockResponses: EntityTable<BlockResponse, 'id'>;
   lessonActivity: EntityTable<LessonActivity, 'id'>;
+  highlights: EntityTable<Highlight, 'id'>;
+  sectionMarks: EntityTable<SectionMark, 'id'>;
 };
 
 export function createDb(name = DB_NAME): AppDB {
@@ -104,7 +108,13 @@ export function createDb(name = DB_NAME): AppDB {
     lessonActivity: 'id, lessonId, subjectId, studyDay',
   });
 
-  // Další verze přidávej sem: db.version(4).stores({ ... }).upgrade(...)
+  // Verze 4 – zvýrazňování a priority sekcí ve skriptech. Nové tabulky, existující data se nemění.
+  db.version(4).stores({
+    highlights: 'id, noteId',
+    sectionMarks: 'id, noteId',
+  });
+
+  // Další verze přidávej sem: db.version(5).stores({ ... }).upgrade(...)
 
   return db;
 }
@@ -133,6 +143,8 @@ export function allTables(d: AppDB = db) {
     d.lessonProgress,
     d.blockResponses,
     d.lessonActivity,
+    d.highlights,
+    d.sectionMarks,
   ];
 }
 

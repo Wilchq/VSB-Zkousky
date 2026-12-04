@@ -17,6 +17,15 @@
   --danger: #b42318;
   --success: #1f7a3f;
   --warning: #855000;
+  /* Zvýraznění ve skriptech – odvozená z palety (amber, green, blue, red). */
+  --hl-yellow: rgb(252 211 77 / 0.55);
+  --hl-green: rgb(134 239 172 / 0.55);
+  --hl-blue: rgb(147 197 253 / 0.55);
+  --hl-red: rgb(252 165 165 / 0.6);
+  --hl-yellow-solid: #8f5206;
+  --hl-green-solid: #13703a;
+  --hl-blue-solid: #1d4ed8;
+  --hl-red-solid: #b91c1c;
   color-scheme: light;
 }
 
@@ -34,6 +43,14 @@
   --danger: #ff8a80;
   --success: #6fd393;
   --warning: #f3b75a;
+  --hl-yellow: rgb(143 82 6 / 0.6);
+  --hl-green: rgb(19 112 58 / 0.6);
+  --hl-blue: rgb(29 78 216 / 0.55);
+  --hl-red: rgb(185 28 28 / 0.55);
+  --hl-yellow-solid: #fcd34d;
+  --hl-green-solid: #86efac;
+  --hl-blue-solid: #93c5fd;
+  --hl-red-solid: #fca5a5;
   color-scheme: dark;
 }
 
@@ -288,6 +305,76 @@ body {
   contain-intrinsic-size: auto var(--script-est, 600px);
 }
 
+/* Zvýrazňování (CSS Custom Highlight API – DOM poznámky se nemění). */
+::highlight(hl-yellow) {
+  background-color: var(--hl-yellow);
+}
+::highlight(hl-green) {
+  background-color: var(--hl-green);
+}
+::highlight(hl-blue) {
+  background-color: var(--hl-blue);
+}
+::highlight(hl-red) {
+  background-color: var(--hl-red);
+}
+::highlight(hl-active) {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 3px;
+}
+/* Náhrada pro prohlížeče bez Highlight API: obdélníky pod textem. */
+.hl-box {
+  z-index: 0;
+  mix-blend-mode: multiply;
+}
+.dark .hl-box {
+  mix-blend-mode: screen;
+}
+.hl-box-yellow,
+.hl-swatch-yellow {
+  background: var(--hl-yellow);
+}
+.hl-box-green,
+.hl-swatch-green {
+  background: var(--hl-green);
+}
+.hl-box-blue,
+.hl-swatch-blue {
+  background: var(--hl-blue);
+}
+.hl-box-red,
+.hl-swatch-red {
+  background: var(--hl-red);
+}
+.hl-swatch {
+  box-shadow: inset 0 0 0 1.5px var(--hl-swatch-ring, transparent);
+}
+.hl-swatch-yellow,
+.hl-mark-yellow {
+  --hl-swatch-ring: var(--hl-yellow-solid);
+}
+.hl-swatch-green,
+.hl-mark-green {
+  --hl-swatch-ring: var(--hl-green-solid);
+}
+.hl-swatch-blue,
+.hl-mark-blue {
+  --hl-swatch-ring: var(--hl-blue-solid);
+}
+.hl-swatch-red,
+.hl-mark-red {
+  --hl-swatch-ring: var(--hl-red-solid);
+}
+.hl-comment-mark,
+.hl-tip {
+  color: var(--hl-swatch-ring);
+  border-color: var(--hl-swatch-ring);
+}
+.hl-tip {
+  color: var(--text);
+  border-left-width: 4px;
+}
+
 /* Tisk (skripta a poznámky): bez navigace, vždy světlé barvy na bílém papíře. */
 @media print {
   @page {
@@ -313,6 +400,26 @@ body {
   }
   .script-note-body {
     content-visibility: visible;
+  }
+  /* Zvýraznění rozlišitelná i černobíle: podbarvení + různé podtržení. */
+  ::highlight(hl-yellow) {
+    background-color: #fde68a;
+    text-decoration: underline 2px solid #8f5206;
+  }
+  ::highlight(hl-green) {
+    background-color: #bbf7d0;
+    text-decoration: underline 1px double #13703a;
+  }
+  ::highlight(hl-blue) {
+    background-color: #bfdbfe;
+    text-decoration: underline 1.5px dashed #1d4ed8;
+  }
+  ::highlight(hl-red) {
+    background-color: #fecaca;
+    text-decoration: underline 1.5px wavy #b91c1c;
+  }
+  ::highlight(hl-active) {
+    text-decoration: none;
   }
   .script-chapter + .script-chapter {
     break-before: page;
