@@ -6,11 +6,29 @@ a nikam se nenahrává.
 
 ```
 biologie-prednaska-02.zip
-├── balicek.json      (formát verze 2)
+├── balicek.json      (formát verze 3; verze 1 a 2 se dál přijímají)
 └── obrazky/
     ├── bunka-stavba.webp
     └── mitoza-metafaze.webp
 ```
+
+## Dva prompty: Balíček s obrázky a Učebnice
+
+| Prompt | Co vznikne | Kdy |
+|---|---|---|
+| **Balíček s obrázky** | poznámky, karty a obrázky po okruzích | rychlé opakování, látka na zapamatování |
+| **Učebnice (lekce)** | lekce ke čtení po stránkách s otázkami na porozumění + karty navázané na lekce | výklad, kterému chceš rozumět |
+
+Pro výklad ke čtení použij prompt Učebnice. Pro rychlé karty a poznámky Balíček s obrázky. Oba jsou
+v `src/lib/import/prompt.ts` (`PACKAGE_PROMPT`, `BOOK_PROMPT`) a v aplikaci v **Import → Nápověda**
+(záložky; přímý odkaz na učebnici je `#/import/help?tab=ucebnice`).
+
+Hlavní zásada obou promptů (zadání v3): **vysvětlovat logiku a odvození, ne sepisovat fakta.**
+Poznámky a výklad v pořadí proč → intuice / příklad → přesná definice; Claude zvolí styl předmětu
+(`porozumeni` / `pamet` / `mix`), zdůvodní ho v `stylZduvodneni` a podle něj volí mix karet.
+
+Karty s polem `lekce` se do opakování zařadí, až když lekci dočteš (nebo je uvolníš ručně
+v cestě učení). Ukázka lekce se všemi typy bloků je `LESSON_SAMPLE_JSON` v `src/lib/import/sampleJson.ts`.
 
 ## Tři cesty
 
@@ -25,7 +43,8 @@ pro ně je cesta A nebo B.
 
 ## Cesta A – Claude v chatu
 
-1. V aplikaci otevři **Import → Nápověda a prompt pro AI**, záložka **Balíček s obrázky**, a zkopíruj prompt.
+1. V aplikaci otevři **Import → Nápověda a prompt pro AI**, záložka **Balíček s obrázky** nebo
+   **Učebnice (lekce)**, a zkopíruj prompt.
 2. V chatu s Claudem přilož materiály (PDF, prezentace, fotky poznámek), vlož prompt a na místo
    `[NÁZEV PŘEDMĚTU]` napiš předmět.
 3. Stáhni ZIP a přetáhni ho kamkoli do okna aplikace. Zkontroluj náhled a potvrď **Importovat**.
@@ -38,8 +57,8 @@ Import (`Ctrl+V`). JSON s odkazy na obrázky vložený jako text aplikace odmít
 Nic z toho se necommituje (`materialy/` a `balicky/` jsou v `.gitignore`).
 
 1. Podklady dej do `materialy/<předmět>/`.
-2. Požádej Claude Code, ať podle promptu **Balíček s obrázky** (`src/lib/import/prompt.ts`)
-   připraví složku `balicky/<predmet>-<tema>/` s `balicek.json` a `obrazky/`.
+2. Požádej Claude Code, ať podle promptu **Balíček s obrázky** nebo **Učebnice (lekce)**
+   (`src/lib/import/prompt.ts`) připraví složku `balicky/<predmet>-<tema>/` s `balicek.json` a `obrazky/`.
 3. Kontrola stejnými pravidly jako v aplikaci:
 
    ```bash
@@ -81,6 +100,27 @@ a Nápověda v aplikaci.
 - Obrázky v Markdownu: `![popis](obrazky/soubor.webp)`. Každá odkazovaná cesta musí v balíčku existovat.
 - Soubor, na který nic neodkazuje, se neimportuje (varování).
 - Ve formátu JSON musí být každé zpětné lomítko zdvojené (`\\frac`), nový řádek je `\n`.
+
+## Formát verze 3 (styl a lekce)
+
+Verze 3 = verze 2 + styl předmětu, lekce v okruhu a vazba karet na lekci. Úplná pravidla jsou
+v `docs/zadani-v3.md` (sekce 4) a v Nápovědě aplikace.
+
+| Pole | Kde | Pravidlo |
+|---|---|---|
+| `styl`, `stylZduvodneni` | kořen, lekce | `porozumeni` \| `pamet` \| `mix`; zdůvodnění 1–2 věty |
+| `lekce` | okruh | pole lekcí |
+| `id`, `nazev`, `cil`, `stranky` | lekce | povinné; cíl 1–6 bodů, nejvýš 30 stránek |
+| `predpoklady`, `navaznosti` | lekce | id jiných lekcí; předpoklady bez kruhu |
+| `proc`, `minuty`, `obtiznost`, `zdroj` | lekce | volitelné; minuty 3–60, obtížnost 1–3 |
+| `id`, `nadpis`, `bloky` | stránka | id povinné a v lekci unikátní |
+| `lekce`, `stranka` | karta | id lekce a stránky s výkladem |
+
+Typy bloků: `text`, `odhadni`, `proc`, `kontrola` (`druh` mcq / truefalse / open, `povinna`),
+`vlastnimi-slovy`, `kroky`, `rozbal`, `pomucka`, `hacek`, `shrnuti`, `pojmy`. Interaktivní bloky
+mají `id` unikátní v lekci – podle něj aplikace páruje uložené odpovědi.
+
+Lekce jde napsat i ručně v aplikaci: **Učebnice → předmět → Přidat lekci** (editor s náhledem).
 
 ## Limity a zpracování
 

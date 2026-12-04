@@ -1,22 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { PACKAGE_PROMPT, TEXT_PROMPT } from './prompt';
-import { SAMPLE_IMPORT_JSON, TEXT_SAMPLE_JSON } from './sampleJson';
+import { BOOK_PROMPT, PACKAGE_PROMPT, TEXT_PROMPT } from './prompt';
+import { LESSON_SAMPLE_JSON, SAMPLE_IMPORT_JSON, TEXT_SAMPLE_JSON } from './sampleJson';
 import { parseImportText } from './parse';
 import { collectPackageImageRefs } from './packageRefs';
 
 describe('prompty pro AI', () => {
-  it('„Balíček s obrázky“ obsahuje aktuální ukázku verze 2 a text ze zadání', () => {
+  it('„Balíček s obrázky“ obsahuje aktuální ukázku verze 3 a text ze zadání', () => {
     expect(PACKAGE_PROMPT).toContain(SAMPLE_IMPORT_JSON);
     expect(PACKAGE_PROMPT).not.toContain('[UKÁZKOVÝ JSON]');
     expect(PACKAGE_PROMPT).toContain('[NÁZEV PŘEDMĚTU]');
     expect(PACKAGE_PROMPT).toContain(String.raw`KAŽDÉ zpětné lomítko zdvoj (\\frac, \\sqrt). Nové řádky v textu piš jako \n.`);
     expect(PACKAGE_PROMPT.endsWith('Moje materiály jsou v příloze.')).toBe(true);
+    expect(PACKAGE_PROMPT).toContain('"verze" je 3');
+    expect(PACKAGE_PROMPT).toContain('stylZduvodneni');
+  });
+
+  it('„Učebnice (lekce)“ obsahuje ukázku s lekcemi a hlavní pravidlo', () => {
+    expect(BOOK_PROMPT).toContain(LESSON_SAMPLE_JSON);
+    expect(BOOK_PROMPT).not.toContain('[UKÁZKOVÝ JSON]');
+    expect(BOOK_PROMPT).toContain('Vysvětluj logiku a odvození, nesepisuj fakta.');
+    expect(BOOK_PROMPT).toContain(String.raw`KAŽDÉ zpětné lomítko zdvoj (\\frac, \\sqrt)`.replace(/\\\\/g, '\\'));
+  });
+
+  it('ukázka učebnice je platná a obsahuje všechny typy bloků', () => {
+    const r = parseImportText(LESSON_SAMPLE_JSON, { allowImages: true });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    const lessons = r.data!.okruhy[0].lekce!;
+    const types = new Set(lessons.flatMap((l) => l.stranky.flatMap((p) => p.bloky.map((b) => b.typ))));
+    expect([...types].sort()).toEqual(['hacek', 'kontrola', 'kroky', 'odhadni', 'pojmy', 'pomucka', 'proc', 'rozbal', 'shrnuti', 'text', 'vlastnimi-slovy']);
+    expect(r.data!.okruhy[0].karty?.every((k) => k.lekce)).toBe(true);
   });
 
   it('„Jen text“ obsahuje odvozenou ukázku bez obrázků', () => {
     expect(TEXT_PROMPT).toContain(TEXT_SAMPLE_JSON);
     expect(TEXT_PROMPT).toContain('"verze" je vždy 2');
-    expect(TEXT_SAMPLE_JSON).not.toMatch(/obrazky|obrazek|!\[/);
+    expect(TEXT_SAMPLE_JSON).not.toMatch(/obrazky|obrazek|!\[|styl/);
+    expect(JSON.parse(TEXT_SAMPLE_JSON).verze).toBe(2);
   });
 
   it('obě ukázky jsou platné', () => {

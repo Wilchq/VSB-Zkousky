@@ -1,7 +1,7 @@
 # VŠB Zkoušky
 
-Webová aplikace na učení ke zkouškám – kartičky s opakováním v rozestupech, kvízy, zkušební testy
-a studijní balíčky s obrázky. Je primárně pro počítač (Chrome, Edge, Firefox), funguje offline,
+Webová aplikace na učení ke zkouškám – učebnice s lekcemi ke čtení, kartičky s opakováním v rozestupech,
+kvízy, zkušební testy a studijní balíčky s obrázky. Je primárně pro počítač (Chrome, Edge, Firefox), funguje offline,
 jde nainstalovat jako aplikace a na mobilu zůstává použitelná. Nemá žádný server: všechna data
 jsou jen v tvém prohlížeči.
 
@@ -11,6 +11,12 @@ jsou jen v tvém prohlížeči.
 
 ## Co aplikace umí
 
+- **Učebnice:** výklad rozdělený do krátkých lekcí, seřazených do cesty učení od základů. Lekce se čte
+  po stránkách a vysvětluje logiku (proč → intuice → příklad → definice). Na stránkách jsou otázky
+  na porozumění: odhadni předem, proč to tak je, zkontroluj se, řekni vlastními slovy, řešení krok za krokem.
+  Karty lekce se do opakování zařadí, až ji dočteš, a u špatné odpovědi v opakování nebo testu je tlačítko
+  **Vysvětlit znovu**, které otevře příslušnou stránku lekce. Lekce jde napsat i v editoru s náhledem.
+  Čtení se počítá do série a heatmapy.
 - **Předměty a okruhy** s datem zkoušky a odpočtem. Každý okruh má záložky Poznámky, Karty a Obrázky.
 - **Poznámky** v Markdownu se vzorci (KaTeX) a obrázky. Při čtení je vpravo obsah, který zvýrazňuje aktuální sekci.
 - **Čtyři typy karet:** kartička, výběr z možností, pravda/nepravda a otevřená otázka. Karta může mít obrázek u otázky.
@@ -25,11 +31,15 @@ jsou jen v tvém prohlížeči.
 - **Záloha do jednoho ZIPu** včetně obrázků. Obnovit jde i starší zálohu JSON.
 - Světlý i tmavý režim, ovládání klávesnicí (`?` ukáže zkratky) a čeština všude.
 
-| Čtení poznámek | Opakování karet |
+| Cesta učení | Lekce s otázkou na porozumění |
 |---|---|
-| ![Čtení poznámek s obrázkem](docs/screenshots/poznamky.webp) | ![Opakování karet v tmavém režimu](docs/screenshots/opakovani.webp) |
-| **Náhled importu balíčku** | **Statistiky** |
-| ![Náhled importu balíčku s obrázky](docs/screenshots/import.webp) | ![Statistiky](docs/screenshots/statistiky.webp) |
+| ![Cesta učení předmětu s lekcemi](docs/screenshots/ucebnice.webp) | ![Stránka lekce s řešením krok za krokem](docs/screenshots/lekce.webp) |
+| **Editor lekce** | **Čtení poznámek** |
+| ![Editor lekce](docs/screenshots/editor-lekce.webp) | ![Čtení poznámek s obrázkem](docs/screenshots/poznamky.webp) |
+| **Opakování karet** | **Statistiky** |
+| ![Opakování karet v tmavém režimu](docs/screenshots/opakovani.webp) | ![Statistiky](docs/screenshots/statistiky.webp) |
+| **Náhled importu balíčku** | |
+| ![Náhled importu balíčku s obrázky](docs/screenshots/import.webp) | |
 
 ## Instalace na počítač
 
@@ -53,7 +63,8 @@ Formát balíčku je popsaný v [`docs/balicek.md`](docs/balicek.md) a v aplikac
 Jsou tři cesty:
 
 **A – Claude v chatu (běžná cesta)**
-1. V aplikaci otevři *Import → Nápověda* a zkopíruj prompt **„Balíček s obrázky“**.
+1. V aplikaci otevři *Import → Nápověda* a zkopíruj prompt **„Učebnice (lekce)“** (výklad ke čtení)
+   nebo **„Balíček s obrázky“** (rychlé karty a poznámky).
 2. Pošli ho Claudovi spolu s materiály (PDF přednášky, prezentace, fotky poznámek).
 3. Stáhni ZIP, který Claude vytvoří, a přetáhni ho kamkoli do okna aplikace. Zkontroluj náhled a potvrď import.
 

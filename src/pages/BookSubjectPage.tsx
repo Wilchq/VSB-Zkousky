@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BookOpen, Clock, Layers } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Clock, Layers, Pencil, Plus } from 'lucide-react';
 import { db } from '../db/db';
 import { useSubjectBook } from '../db/hooks';
 import { setSubjectStyle } from '../db/repo/content';
+import { moveLesson } from '../db/repo/lessons';
 import { PageFallback } from '../components/Layout';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
@@ -51,10 +52,16 @@ export default function BookSubjectPage() {
 
       {entries.length === 0 ? (
         <EmptyState title="Tento předmět zatím nemá žádné lekce.">
-          <p>Lekce přidáš importem balíčku s učebnicí.</p>
-          <Link to="/import/help" className="mt-3 inline-block font-medium text-accent hover:underline">
-            Jak přidat lekce
-          </Link>
+          <p>Lekce přidáš importem balíčku s učebnicí, nebo si je napíšeš v editoru.</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <Link to={`/book/${subject.id}/new-lesson`} className={buttonClass('primary', 'md')}>
+              <Plus size={18} aria-hidden="true" />
+              Přidat lekci
+            </Link>
+            <Link to="/import/help?tab=ucebnice" className={buttonClass('secondary', 'md')}>
+              Jak přidat lekce
+            </Link>
+          </div>
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -63,8 +70,16 @@ export default function BookSubjectPage() {
               <li key={`${g.topicId}-${gi}`}>
                 <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{g.name}</h2>
                 <ol className="space-y-2">
-                  {g.entries.map((e) => (
-                    <LessonRow key={e.lesson.id} entry={e} book={book} selected={selected?.lesson.id === e.lesson.id} onSelect={() => setSelectedId(e.lesson.id)} />
+                  {g.entries.map((e, i) => (
+                    <LessonRow
+                      key={e.lesson.id}
+                      entry={e}
+                      book={book}
+                      selected={selected?.lesson.id === e.lesson.id}
+                      onSelect={() => setSelectedId(e.lesson.id)}
+                      first={i === 0}
+                      last={i === g.entries.length - 1}
+                    />
                   ))}
                 </ol>
               </li>
@@ -121,12 +136,16 @@ function PathHeader({ book }: { book: SubjectBook }) {
       {entries.length > 0 && (
         <>
           <ProgressBar value={percent(book.done, entries.length)} label={`Postup cestou učení ${subject.name}`} className="mt-4" />
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             {book.next ? (
               <ContinueButton book={book} size="lg" className="w-full sm:w-auto" />
             ) : (
               <p className="text-lg font-semibold">Cesta je dokončená 🎉</p>
             )}
+            <Link to={`/book/${subject.id}/new-lesson`} className={buttonClass('secondary', 'md')}>
+              <Plus size={18} aria-hidden="true" />
+              Přidat lekci
+            </Link>
           </div>
         </>
       )}
@@ -134,8 +153,23 @@ function PathHeader({ book }: { book: SubjectBook }) {
   );
 }
 
-function LessonRow({ entry, book, selected, onSelect }: { entry: BookEntry; book: SubjectBook; selected: boolean; onSelect: () => void }) {
+function LessonRow({
+  entry,
+  book,
+  selected,
+  onSelect,
+  first,
+  last,
+}: {
+  entry: BookEntry;
+  book: SubjectBook;
+  selected: boolean;
+  onSelect: () => void;
+  first: boolean;
+  last: boolean;
+}) {
   const { lesson } = entry;
+  const tool = buttonClass('ghost', 'sm', 'px-2');
   return (
     <li
       className={`${cardClass} relative p-4 transition-colors hover:border-subject/50 ${selected ? 'xl:border-subject xl:ring-1 xl:ring-subject' : ''}`}
@@ -190,6 +224,17 @@ function LessonRow({ entry, book, selected, onSelect }: { entry: BookEntry; book
             </p>
           )}
         </div>
+        <div className="relative z-10 flex shrink-0 items-center">
+          <button type="button" className={tool} disabled={first} onClick={() => void moveLesson(db, lesson.id, -1)} title={`Posunout lekci ${lesson.title} výš`} aria-label={`Posunout lekci ${lesson.title} výš`}>
+            <ArrowUp size={16} aria-hidden="true" />
+          </button>
+          <button type="button" className={tool} disabled={last} onClick={() => void moveLesson(db, lesson.id, 1)} title={`Posunout lekci ${lesson.title} níž`} aria-label={`Posunout lekci ${lesson.title} níž`}>
+            <ArrowDown size={16} aria-hidden="true" />
+          </button>
+          <Link to={`/book/${book.subject.id}/lessons/${lesson.id}/edit`} className={tool} title={`Upravit lekci ${lesson.title}`} aria-label={`Upravit lekci ${lesson.title}`}>
+            <Pencil size={16} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </li>
   );
@@ -237,6 +282,10 @@ function LessonDetail({ entry, book }: { entry: BookEntry; book: SubjectBook }) 
       <Link to={lessonUrl(book.subject.id, lesson.id)} className={buttonClass('primary', 'md', 'mt-4 w-full')}>
         <BookOpen size={18} aria-hidden="true" />
         {entry.status === 'reading' ? 'Pokračovat ve čtení' : entry.status === 'done' ? 'Číst znovu' : 'Číst'}
+      </Link>
+      <Link to={`/book/${book.subject.id}/lessons/${lesson.id}/edit`} className={buttonClass('ghost', 'sm', 'mt-2 w-full')}>
+        <Pencil size={16} aria-hidden="true" />
+        Upravit lekci
       </Link>
     </div>
   );

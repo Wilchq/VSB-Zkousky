@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, type AppDB } from '../db';
 import { lessonStatus } from '../../lib/lesson/path';
-import { MAX_READING_CHUNK_MS, openLesson, recordReading, releaseLessonCards, saveBlockResponse, saveLessonPosition, setLessonCompleted } from './lessons';
+import { MAX_READING_CHUNK_MS, moveLesson, openLesson, saveLesson, recordReading, releaseLessonCards, saveBlockResponse, saveLessonPosition, setLessonCompleted } from './lessons';
 
 let db: AppDB;
 let n = 0;
@@ -73,5 +73,30 @@ describe('karty lekce a odpovědi bloků', () => {
     const r = await db.blockResponses.get('l1:b1');
     expect(r).toMatchObject({ answerText: 'znovu', attempts: 2 });
     expect(r?.selfRating).toBeUndefined();
+  });
+});
+
+describe('editor lekce v databázi', () => {
+  const content = (title: string) => ({ title, goals: ['cíl'], difficulty: 2 as const, pages: [{ id: 's1', blocks: [{ type: 'text' as const, content: 'x' }] }] });
+
+  it('nová lekce na konec okruhu, úprava zachová pořadí, vazby jen na lekce předmětu', async () => {
+    const a = await saveLesson(db, { subjectId: 's1', topicId: 't1', content: content('A'), prerequisites: [], followUps: [] }, 1);
+    const b = await saveLesson(db, { subjectId: 's1', topicId: 't1', content: content('B'), prerequisites: [a, 'cizi', a], followUps: [] }, 2);
+    expect((await db.lessons.get(b))).toMatchObject({ order: 1, prerequisites: [a], createdAt: 2 });
+    await saveLesson(db, { id: b, subjectId: 's1', topicId: 't1', content: content('B2'), prerequisites: [b], followUps: [a] }, 3);
+    expect(await db.lessons.get(b)).toMatchObject({ title: 'B2', order: 1, prerequisites: [], followUps: [a], createdAt: 2, updatedAt: 3 });
+    // přesun do jiného okruhu = na jeho konec
+    await saveLesson(db, { id: a, subjectId: 's1', topicId: 't2', content: content('A'), prerequisites: [], followUps: [] }, 4);
+    expect(await db.lessons.get(a)).toMatchObject({ topicId: 't2', order: 0 });
+  });
+
+  it('posun lekce v okruhu', async () => {
+    const ids = [];
+    for (const t of ['A', 'B', 'C']) ids.push(await saveLesson(db, { subjectId: 's1', topicId: 't1', content: content(t), prerequisites: [], followUps: [] }, 1));
+    await moveLesson(db, ids[2], -1);
+    const order = (await db.lessons.where('topicId').equals('t1').sortBy('order')).map((l) => l.title);
+    expect(order).toEqual(['A', 'C', 'B']);
+    await moveLesson(db, ids[0], -1);
+    expect((await db.lessons.where('topicId').equals('t1').sortBy('order')).map((l) => l.title)).toEqual(['A', 'C', 'B']);
   });
 });

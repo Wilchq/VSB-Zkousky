@@ -49,3 +49,14 @@ export const SAMPLE_METAPHASE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" wid
     <path d="M266 258 L294 282 M294 258 L266 282"/>
   </g>
 </svg>`;
+
+export const SAMPLE_MITOCHONDRION_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320">
+  <rect width="640" height="320" fill="#ffffff"/>
+  <ellipse cx="320" cy="160" rx="290" ry="130" fill="#ffd2c2" stroke="#c0392b" stroke-width="6"/>
+  <ellipse cx="320" cy="160" rx="262" ry="104" fill="#fff3ee" stroke="#c0392b" stroke-width="3"/>
+  <path d="M80 160 L120 160 L120 80 L150 80 L150 240 L180 240 L180 72 L210 72 L210 248 L240 248 L240 66 L270 66 L270 254 L300 254 L300 64 L330 64 L330 256 L360 256 L360 66 L390 66 L390 254 L420 254 L420 72 L450 72 L450 248 L480 248 L480 80 L510 80 L510 240 L540 240 L540 160 L560 160" fill="none" stroke="#c0392b" stroke-width="5" stroke-linejoin="round"/>
+  <g font-family="sans-serif" font-size="18" fill="#7b241c">
+    <text x="30" y="30">vnější membrána</text>
+    <text x="620" y="306" text-anchor="end">kristy (vnitřní membrána)</text>
+  </g>
+</svg>`;

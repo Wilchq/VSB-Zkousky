@@ -21,6 +21,7 @@ const StatsPage = lazy(() => import('./pages/StatsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const BookPage = lazy(() => import('./pages/BookPage'));
 const BookSubjectPage = lazy(() => import('./pages/BookSubjectPage'));
+const LessonEditorPage = lazy(() => import('./pages/LessonEditorPage'));
 const LessonReaderPage = lazy(() => import('./pages/LessonReaderPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
@@ -32,6 +33,8 @@ export function App() {
           <Route index element={<DashboardPage />} />
           <Route path="book" element={<BookPage />} />
           <Route path="book/:subjectId" element={<BookSubjectPage />} />
+          <Route path="book/:subjectId/new-lesson" element={<LessonEditorPage />} />
+          <Route path="book/:subjectId/lessons/:lessonId/edit" element={<LessonEditorPage />} />
           <Route path="learn" element={<LearnPage />} />
           <Route path="learn/quiz" element={<QuizSetupPage />} />
           <Route path="learn/exam" element={<ExamSetupPage />} />
