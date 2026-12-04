@@ -12,6 +12,8 @@ export interface SubjectInput {
   color: PaletteKey;
   examDate?: string;
   examNote?: string;
+  /** Styl učení; neuvedený se nemění (u nového předmětu zůstane nenastavený = mix). */
+  style?: LearningStyle;
 }
 
 function cleanSubject(input: SubjectInput): SubjectInput {
@@ -20,6 +22,7 @@ function cleanSubject(input: SubjectInput): SubjectInput {
     color: input.color,
     examDate: input.examDate || undefined,
     examNote: input.examNote?.trim() || undefined,
+    ...(input.style && { style: input.style }),
   };
 }
 
@@ -36,6 +39,7 @@ export async function updateSubject(db: AppDB, id: string, input: SubjectInput):
     color: clean.color,
     examDate: clean.examDate,
     examNote: clean.examNote,
+    ...(clean.style && { style: clean.style }),
   });
 }
 

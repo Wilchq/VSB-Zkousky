@@ -58,7 +58,12 @@ export interface HeatCell {
   level: 0 | 1 | 2 | 3 | 4;
   /** Den je v budoucnu (za dneškem) – nevykreslovat. */
   future: boolean;
+  /** V ten den uživatel četl lekci (počítá se jako den učení, zadání v3). */
+  reading: boolean;
 }
+
+/** Den s učením: odpovědi na karty nebo čtení lekce. */
+export const isActiveDay = (cell: Pick<HeatCell, 'count' | 'reading'>) => cell.count > 0 || cell.reading;
 
 /** Úroveň odstínu 1–4 poměrně k maximu (0 = žádná odpověď). */
 export function heatLevel(count: number, max: number): HeatCell['level'] {
@@ -75,7 +80,7 @@ export function weekdayIndex(day: StudyDay): number {
 /**
  * Mřížka jako na GitHubu: sloupce = týdny (pondělí–neděle), posledních `weeks` týdnů končících dneškem.
  */
-export function buildHeatmap(counts: ReadonlyMap<StudyDay, number>, today: StudyDay, weeks = 26): HeatCell[][] {
+export function buildHeatmap(counts: ReadonlyMap<StudyDay, number>, today: StudyDay, weeks = 26, readingDays: ReadonlySet<StudyDay> = new Set()): HeatCell[][] {
   const lastMonday = addDays(today, -weekdayIndex(today));
   const start = addDays(lastMonday, -(weeks - 1) * 7);
   let max = 0;
@@ -84,7 +89,9 @@ export function buildHeatmap(counts: ReadonlyMap<StudyDay, number>, today: Study
     Array.from({ length: 7 }, (_, d) => {
       const day = addDays(start, w * 7 + d);
       const count = counts.get(day) ?? 0;
-      return { day, count, level: heatLevel(count, max), future: day > today };
+      const reading = readingDays.has(day);
+      const level = Math.max(heatLevel(count, max), reading ? 1 : 0) as HeatCell['level'];
+      return { day, count, level, future: day > today, reading };
     }),
   );
 }
@@ -126,7 +133,7 @@ export function monthlySummary(weeks: readonly HeatCell[][]): { month: string; d
     if (cell.future) continue;
     const month = cell.day.slice(0, 7);
     const m = map.get(month) ?? { days: 0, answers: 0 };
-    if (cell.count > 0) {
+    if (isActiveDay(cell)) {
       m.days++;
       m.answers += cell.count;
     }
@@ -177,6 +184,8 @@ export interface TilesInput {
   /** Kolik z nich je naučených (interval ≥ 7 d). */
   learned: number;
   sessions: readonly { startedAt: number; endedAt: number; studyDay: StudyDay }[];
+  /** Čtení lekcí po dnech – počítá se do série dní a do času učení. */
+  reading?: readonly { studyDay: StudyDay; readingMs: number }[];
   today: StudyDay;
 }
 
@@ -202,18 +211,16 @@ export function computeTiles(input: TilesInput): Tiles {
   const studyMs30 = input.sessions
     .filter((s) => s.studyDay >= from && s.studyDay <= today)
     .reduce((sum, s) => sum + Math.max(0, Math.min(s.endedAt - s.startedAt, 4 * 3_600_000)), 0);
+  const readingMs30 = (input.reading ?? []).filter((r) => r.studyDay >= from && r.studyDay <= today).reduce((sum, r) => sum + Math.max(0, r.readingMs), 0);
   return {
     reviewedToday,
     success30: last30.length ? percent(correct, last30.length) : null,
     answers30: last30.length,
-    streak: computeStreaks(
-      logs.map((l) => l.studyDay),
-      today,
-    ),
+    streak: computeStreaks([...logs.map((l) => l.studyDay), ...(input.reading ?? []).map((r) => r.studyDay)], today),
     learned: input.learned,
     totalCards: input.cardIds.length,
     learnedPercent: percent(input.learned, input.cardIds.length),
-    studyMs30,
+    studyMs30: studyMs30 + readingMs30,
   };
 }
 

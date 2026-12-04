@@ -5,6 +5,10 @@ import type { Subject } from '../lib/model';
 import { PALETTE_KEYS } from '../lib/palette';
 import { toast } from '../store/toast';
 import { ColorPicker } from './ColorPicker';
+import { LEARNING_STYLE_HINTS } from './book/links';
+import { LEARNING_STYLE_LABELS, type LearningStyle } from '../lib/model';
+
+const LEARNING_STYLES: LearningStyle[] = ['porozumeni', 'pamet', 'mix'];
 import { Modal } from './Modal';
 import { buttonClass, inputClass, labelClass } from './styles';
 
@@ -32,6 +36,7 @@ function SubjectForm({ subject, onClose, onSaved, colorSeed }: Omit<SubjectFormD
     color: subject?.color ?? PALETTE_KEYS[(colorSeed ?? 0) % PALETTE_KEYS.length],
     examDate: subject?.examDate ?? '',
     examNote: subject?.examNote ?? '',
+    style: subject?.style,
   });
   const [error, setError] = useState('');
 
@@ -99,6 +104,28 @@ function SubjectForm({ subject, onClose, onSaved, colorSeed }: Omit<SubjectFormD
           value={form.examNote}
           onChange={(e) => setForm({ ...form, examNote: e.target.value })}
         />
+      </div>
+      <div>
+        <label htmlFor="subject-style" className={labelClass}>
+          Styl učení
+        </label>
+        <select
+          id="subject-style"
+          className={inputClass}
+          value={form.style ?? ''}
+          onChange={(e) => setForm({ ...form, style: (e.target.value || undefined) as LearningStyle | undefined })}
+          aria-describedby="subject-style-hint"
+        >
+          {!subject?.style && <option value="">Nenastaveno (mix – převezme styl z importu učebnice)</option>}
+          {LEARNING_STYLES.map((s) => (
+            <option key={s} value={s}>
+              {LEARNING_STYLE_LABELS[s]}
+            </option>
+          ))}
+        </select>
+        <p id="subject-style-hint" className="mt-1 text-sm text-muted">
+          {LEARNING_STYLE_HINTS[form.style ?? 'mix']} Lekce může mít vlastní styl.
+        </p>
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" className={buttonClass('secondary')} onClick={onClose}>

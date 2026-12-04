@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { BarChart3, BookOpen, GraduationCap, LayoutDashboard, Settings, Upload, type LucideIcon } from 'lucide-react';
+import { BarChart3, BookOpen, GraduationCap, LayoutDashboard, Library, Settings, Upload, type LucideIcon } from 'lucide-react';
 import { ConfirmHost } from './ConfirmHost';
 import { PromptHost } from './PromptHost';
 import { ProgressHost } from './ProgressHost';
@@ -19,13 +19,22 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Nástěnka', icon: LayoutDashboard },
   { to: '/learn', label: 'Učit se', icon: GraduationCap },
-  { to: '/subjects', label: 'Předměty', icon: BookOpen },
+  { to: '/subjects', label: 'Předměty', icon: Library },
   { to: '/stats', label: 'Statistiky', icon: BarChart3 },
   { to: '/settings', label: 'Nastavení', icon: Settings },
 ];
 
-/** Boční navigace (počítač) má navíc Import mezi Předměty a Statistikami. */
-const SIDE_NAV_ITEMS: NavItem[] = [...NAV_ITEMS.slice(0, 3), { to: '/import', label: 'Import', icon: Upload }, ...NAV_ITEMS.slice(3)];
+/**
+ * Boční navigace (počítač) má navíc Učebnici mezi Nástěnkou a Učit se a Import mezi Předměty a Statistikami.
+ * Spodní mobilní navigace zůstává s 5 položkami (Učebnice je z Nástěnky a ze stránky Učit se).
+ */
+const SIDE_NAV_ITEMS: NavItem[] = [
+  NAV_ITEMS[0],
+  { to: '/book', label: 'Učebnice', icon: BookOpen },
+  ...NAV_ITEMS.slice(1, 3),
+  { to: '/import', label: 'Import', icon: Upload },
+  ...NAV_ITEMS.slice(3),
+];
 
 function navClass(isActive: boolean, layout: 'bottom' | 'side'): string {
   const base =
@@ -48,6 +57,26 @@ export function FocusLayout() {
   return (
     <div className="min-h-dvh">
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[54rem] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] outline-none lg:pt-6">
+        <Suspense fallback={<PageFallback />}>
+          <Outlet />
+        </Suspense>
+      </main>
+      <UpdateBanner />
+      <ToastHost />
+      <ConfirmHost />
+      <PromptHost />
+      <ProgressHost />
+      <ShortcutsHost />
+      <ImageViewerHost />
+    </div>
+  );
+}
+
+/** Rozvržení čtečky lekce: bez navigace, šířku si řídí čtečka sama (zadání v3, sekce 3.5). */
+export function ReaderLayout() {
+  return (
+    <div className="min-h-dvh bg-bg">
+      <main id="main" tabIndex={-1} className="w-full outline-none">
         <Suspense fallback={<PageFallback />}>
           <Outlet />
         </Suspense>

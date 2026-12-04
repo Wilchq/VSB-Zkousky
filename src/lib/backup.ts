@@ -282,6 +282,7 @@ const lessonProgressSchema = z.object({
   subjectId: z.string(),
   startedAt: z.number(),
   lastPageId: optStr,
+  lastPageIndex: z.number().optional(),
   lastOpenedAt: z.number(),
   completedAt: z.number().optional(),
   cardsReleasedAt: z.number().optional(),

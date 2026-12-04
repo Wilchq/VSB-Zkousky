@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CalendarCheck, CalendarClock, Flame, GraduationCap, ListChecks, TriangleAlert } from 'lucide-react';
+import { BookOpen, CalendarCheck, CalendarClock, Flame, GraduationCap, ListChecks, TriangleAlert } from 'lucide-react';
 import { BackupBanner } from '../components/BackupBanner';
 import { PageHeader } from '../components/PageHeader';
 import { PageFallback } from '../components/Layout';
@@ -7,7 +7,10 @@ import { NoSubjects } from '../components/NoSubjects';
 import { SubjectCard } from '../components/SubjectCard';
 import { askDeleteSampleData } from '../components/actions';
 import { buttonClass, cardClass } from '../components/styles';
-import { useDashboardStats, useDueSummary, useStreak, useSubjectOverviews } from '../db/hooks';
+import { useBooks, useDashboardStats, useDueSummary, useStreak, useSubjectOverviews } from '../db/hooks';
+import { ContinueButton } from '../components/book/ContinueButton';
+import { formatMinutes } from '../lib/lesson/estimate';
+import type { StudyDay } from '../lib/model';
 import { sortByExamDate } from '../lib/dashboard';
 import { examCountdown, formatDay } from '../lib/format';
 import { subjectColorStyle } from '../lib/palette';
@@ -15,6 +18,7 @@ import { plural, WORDS } from '../lib/plural';
 import { useToday } from '../store/settings';
 
 const EXAMS_SHOWN = 5;
+const BOOKS_SHOWN = 3;
 
 function Tile({ icon: Icon, label, value, sub }: { icon: typeof Flame; label: string; value: string; sub: string }) {
   return (
@@ -83,6 +87,8 @@ export default function DashboardPage() {
               sub={plural(stats?.reviewedToday ?? 0, WORDS.card)}
             />
           </div>
+
+          <BookSection today={today} />
 
           <div className={`grid gap-4 ${stats && stats.weak.length > 0 ? 'lg:grid-cols-2' : ''}`}>
             <section className={`${cardClass} p-4`} aria-labelledby="exams-title">
@@ -185,5 +191,47 @@ export default function DashboardPage() {
         </div>
       )}
     </>
+  );
+}
+
+/** Učebnice na Nástěnce: nejvýš 3 předměty s nedokončenou cestou, podle data zkoušky (zadání v3). */
+function BookSection({ today }: { today: StudyDay }) {
+  const books = useBooks();
+  if (!books || books.length === 0) return null;
+  const open = sortByExamDate(
+    books.filter((b) => b.next).map((b) => ({ name: b.subject.name, examDate: b.subject.examDate, book: b })),
+    today,
+  ).slice(0, BOOKS_SHOWN);
+  if (open.length === 0) return null;
+  return (
+    <section className={`${cardClass} p-4`} aria-labelledby="book-dash-title">
+      <h2 id="book-dash-title" className="mb-2 flex items-center gap-2 font-bold">
+        <BookOpen size={18} aria-hidden="true" />
+        <Link to="/book" className="hover:underline">
+          Učebnice
+        </Link>
+      </h2>
+      <ul className="divide-y divide-border">
+        {open.map(({ book }) => {
+          const entry = book.next!.lesson;
+          return (
+            <li key={book.subject.id} className="subject-color flex flex-wrap items-center justify-between gap-3 py-2" style={subjectColorStyle(book.subject.color)}>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="size-2.5 shrink-0 rounded-full bg-subject" aria-hidden="true" />
+                <span className="min-w-0">
+                  <Link to={`/book/${book.subject.id}`} className="block truncate font-medium hover:underline">
+                    {book.subject.name}: {entry.lesson.title}
+                  </Link>
+                  <span className="block text-xs text-muted">
+                    {formatMinutes(entry.remainingMinutes)} · dokončeno {book.done} z {book.entries.length}
+                  </span>
+                </span>
+              </span>
+              <ContinueButton book={book} size="sm" label="short" />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

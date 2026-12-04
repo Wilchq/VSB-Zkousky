@@ -1,12 +1,12 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, Layers, ListChecks, Play, Trash2 } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Layers, ListChecks, Play, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { NoSubjects } from '../components/NoSubjects';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
 import { db } from '../db/db';
-import { useActivePracticeRuns, useActiveSrsRun, useDueSummary, useSubjects } from '../db/hooks';
+import { useActivePracticeRuns, useActiveSrsRun, useBooks, useDueSummary, useSubjects } from '../db/hooks';
 import { discardRun, EXAM_RUN_ID, finishQuiz } from '../db/repo/practice';
 import { formatClock, remainingMs } from '../lib/practice';
 import { finishSrsRun } from '../db/repo/review';
@@ -183,7 +183,8 @@ export default function LearnPage() {
         )}
       </section>
 
-      <section className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="Další režimy">
+      <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Další režimy">
+        <BookTile />
         <Link to={`/learn/quiz${highlight ? `?subject=${highlight}` : ''}`} className={`${cardClass} block p-5 hover:border-accent`}>
           <h2 className="flex items-center gap-2 font-bold">
             <ListChecks size={20} aria-hidden="true" />
@@ -200,5 +201,27 @@ export default function LearnPage() {
         </Link>
       </section>
     </div>
+  );
+}
+
+/** Dlaždice Učebnice: počet rozečtených lekcí (zadání v3, sekce 3.6). */
+function BookTile() {
+  const books = useBooks();
+  const lessons = books?.reduce((n, b) => n + b.entries.length, 0) ?? 0;
+  const reading = books?.reduce((n, b) => n + b.reading, 0) ?? 0;
+  return (
+    <Link to="/book" className={`${cardClass} block p-5 hover:border-accent`}>
+      <h2 className="flex items-center gap-2 font-bold">
+        <BookOpen size={20} aria-hidden="true" />
+        Učebnice
+      </h2>
+      <p className="mt-1 text-sm text-muted">
+        {lessons === 0
+          ? 'Výklad ke čtení po lekcích. Přidáš ho importem balíčku s učebnicí.'
+          : reading > 0
+            ? `Rozečteno: ${plural(reading, WORDS.lesson)}. Nejdřív pochopit, pak opakovat.`
+            : `${plural(lessons, WORDS.lesson)} ke čtení. Nejdřív pochopit, pak opakovat.`}
+      </p>
+    </Link>
   );
 }

@@ -9,7 +9,9 @@ import { SubjectFormDialog } from '../components/SubjectFormDialog';
 import { TextPromptDialog } from '../components/TextPromptDialog';
 import { buttonClass, cardClass } from '../components/styles';
 import { db } from '../db/db';
-import { useExamAttempts, useSubject, useSubjectOverviews, useTopicCounts, useTopics } from '../db/hooks';
+import { useExamAttempts, useSubject, useSubjectBook, useSubjectOverviews, useTopicCounts, useTopics } from '../db/hooks';
+import { ContinueButton } from '../components/book/ContinueButton';
+import { StyleBadge } from '../components/book/bits';
 import { countSubjectContent, createTopic, deleteSubject, moveTopic } from '../db/repo/content';
 import { examCountdown, formatDateTime, formatDay } from '../lib/format';
 import { subjectColorStyle } from '../lib/palette';
@@ -23,6 +25,7 @@ const iconBtn = 'grid size-11 place-items-center rounded-xl text-muted hover:bg-
 export default function SubjectDetailPage() {
   const { subjectId } = useParams();
   const subject = useSubject(subjectId);
+  const book = useSubjectBook(subjectId);
   const topics = useTopics(subjectId);
   const counts = useTopicCounts(subjectId);
   const overview = useSubjectOverviews()?.find((o) => o.subject.id === subjectId);
@@ -166,6 +169,26 @@ export default function SubjectDetailPage() {
 
         </div>
         <aside className="space-y-6">
+      {book && book.entries.length > 0 && (
+        <section className={`${cardClass} p-4`} aria-labelledby="book-title">
+          <h2 id="book-title" className="flex flex-wrap items-center gap-2 font-bold">
+            <Link to={`/book/${subject.id}`} className="hover:underline">
+              Učebnice
+            </Link>
+            <StyleBadge style={book.style} />
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Dokončeno {book.done} z {plural(book.entries.length, WORDS.lesson)}
+          </p>
+          {book.next ? (
+            <ContinueButton book={book} size="sm" className="mt-3 w-full" />
+          ) : (
+            <Link to={`/book/${subject.id}`} className="mt-2 inline-block text-sm font-medium text-accent hover:underline">
+              Cesta je dokončená 🎉
+            </Link>
+          )}
+        </section>
+      )}
       <div className="grid grid-cols-3 gap-2">
         <Link to={`/learn/review?subject=${subject.id}`} className={buttonClass('primary', 'md', 'flex-col !gap-0.5 py-2 text-sm')}>
           <GraduationCap size={20} aria-hidden="true" />
