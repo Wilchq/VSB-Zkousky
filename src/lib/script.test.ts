@@ -83,4 +83,8 @@ describe('skripta – odhad výšky', () => {
     expect(estimateSectionHeight('')).toBe(58);
     expect(estimateSectionHeight('a'.repeat(720))).toBeGreaterThan(estimateSectionHeight('a'.repeat(72)));
   });
+
+  it('počítá s místem pro obrázky', () => {
+    expect(estimateSectionHeight('Text\n\n![Schéma](obrazek:abc)')).toBe(estimateSectionHeight('Text\n\n') + 420);
+  });
 });

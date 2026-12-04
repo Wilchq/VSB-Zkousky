@@ -1,4 +1,5 @@
-import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
+import { useMemo } from 'react';
+import ReactMarkdown, { defaultUrlTransform, type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -65,6 +66,9 @@ const BLOCK_COMPONENTS: Components = {
   ),
 };
 
+const REMARK_PLUGINS: Options['remarkPlugins'] = [remarkGfm, remarkMath];
+const REHYPE_PLUGINS: Options['rehypePlugins'] = [[rehypeKatex, { throwOnError: false, strict: false }]];
+
 function headingComponents(prefix: string): Components {
   return {
     h2: ({ node, children }) => (
@@ -91,22 +95,21 @@ export default function MarkdownRenderer({
   className?: string;
   headingIdPrefix?: string;
 }) {
-  const normalized = normalizeMath(children);
-  const base = inline
-    ? { ...BLOCK_COMPONENTS, ...INLINE_COMPONENTS }
-    : headingIdPrefix
-      ? { ...BLOCK_COMPONENTS, ...headingComponents(headingIdPrefix) }
-      : BLOCK_COMPONENTS;
-  const components = normalized.includes('![') ? { ...base, ...imageComponents(normalized, !!inline) } : base;
-  const content = (
-    <ReactMarkdown
-      urlTransform={urlTransform}
-      remarkPlugins={[remarkGfm, remarkMath]}
-      rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false }]]}
-      components={components}
-    >
-      {normalized}
-    </ReactMarkdown>
-  );
+  // Výstup se počítá jen při změně textu: jinak by každé překreslení rodiče znovu parsovalo Markdown
+  // a vytvořilo nové komponenty nadpisů a obrázků (React by je odpojil a obrázky by na chvíli ztratily výšku).
+  const content = useMemo(() => {
+    const normalized = normalizeMath(children);
+    const base = inline
+      ? { ...BLOCK_COMPONENTS, ...INLINE_COMPONENTS }
+      : headingIdPrefix
+        ? { ...BLOCK_COMPONENTS, ...headingComponents(headingIdPrefix) }
+        : BLOCK_COMPONENTS;
+    const components = normalized.includes('![') ? { ...base, ...imageComponents(normalized, !!inline) } : base;
+    return (
+      <ReactMarkdown urlTransform={urlTransform} remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS} components={components}>
+        {normalized}
+      </ReactMarkdown>
+    );
+  }, [children, inline, headingIdPrefix]);
   return inline ? <span className={`md-inline ${className}`}>{content}</span> : <div className={`md ${className}`}>{content}</div>;
 }

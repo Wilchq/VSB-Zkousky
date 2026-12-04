@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import { BookmarkCheck, ChevronDown, ChevronRight, ListTree, Pencil, Printer, Upload } from 'lucide-react';
@@ -10,8 +10,8 @@ import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { Markdown } from '../components/Markdown';
 import { BookViewToggle } from '../components/book/BookViewToggle';
+import { primeImageMeta } from '../components/images/imageUrls';
 import { buttonClass } from '../components/styles';
-import { useActiveSection } from '../components/useActiveSection';
 import type { Note } from '../lib/model';
 import { subjectColorStyle } from '../lib/palette';
 import { plural, WORDS } from '../lib/plural';
@@ -29,10 +29,65 @@ import NotFoundPage from './NotFoundPage';
 
 /** Jak dlouho po zastavení na sekci se uloží pozice čtení. */
 const SAVE_DELAY_MS = 1200;
+/** S jakým předstihem se poznámka vykreslí, než doputuje na obrazovku. */
+const RENDER_MARGIN = '2500px 0px';
+/** Kolik poznámek za / před místem čtení se v nečinnosti vykreslí předem. */
+const PREFILL_AHEAD = 25;
+const PREFILL_BEHIND = 8;
+const IO_SUPPORTED = typeof IntersectionObserver !== 'undefined';
+
+/**
+ * Aktuální sekce mimo stav stránky: při posouvání se překreslí jen obsah vlevo, ne celý text skript.
+ */
+interface ActiveStore {
+  get: () => string | null;
+  set: (id: string | null) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+function createActiveStore(): ActiveStore {
+  let value: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set: (id) => {
+      if (id === value) return;
+      value = id;
+      listeners.forEach((l) => l());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+const useActive = (store: ActiveStore) => useSyncExternalStore(store.subscribe, store.get);
+
+/** Množina vykreslených poznámek doplněná o další (stejný objekt, když nepřibylo nic). */
+function withNotes(prev: ReadonlySet<string>, noteIds: string[]): ReadonlySet<string> {
+  const add = noteIds.filter((id) => !prev.has(id));
+  if (add.length === 0) return prev;
+  const next = new Set(prev);
+  add.forEach((id) => next.add(id));
+  return next;
+}
+
+type IdleHandle = { cancel: () => void };
+/** requestIdleCallback s náhradou pro prohlížeče bez něj. */
+function whenIdle(fn: () => void): IdleHandle {
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(fn, { timeout: 1500 });
+    return { cancel: () => window.cancelIdleCallback(id) };
+  }
+  const id = window.setTimeout(fn, 120);
+  return { cancel: () => window.clearTimeout(id) };
+}
 
 /**
  * Skripta: všechny poznámky předmětu jako jeden souvislý text (okruh = kapitola, poznámka = podkapitola).
- * Markdown se vykresluje líně po poznámkách, obsah vlevo funguje i pro nevykreslené části.
+ * Markdown se vykresluje líně po poznámkách (na obrazovce, s předstihem a postupně v nečinnosti),
+ * obsah vlevo funguje i pro nevykreslené části.
  */
 export default function ScriptPage() {
   const { subjectId } = useParams();
@@ -41,30 +96,74 @@ export default function ScriptPage() {
 
   const chapters = useMemo(() => (data ? buildScript<Note>(data.topics, data.notes) : []), [data]);
   const toc = useMemo(() => scriptToc(chapters), [chapters]);
-  const ids = useMemo(() => toc.map((e) => e.id), [toc]);
-  const active = useActiveSection(ids);
+  const noteOrder = useMemo(() => chapters.flatMap((ch) => ch.sections.map((s) => s.note.id)), [chapters]);
+  const [store] = useState(createActiveStore);
 
-  // Aktuální položka obsahu vlevo zůstává vidět (posouvá se jen panel obsahu, ne stránka).
-  const tocRef = useRef<HTMLElement>(null);
+  // Rozměry obrázků předem – obrázek má místo rezervované hned a text pod ním neposkakuje.
+  const [imagesReady, setImagesReady] = useState(false);
   useEffect(() => {
-    const nav = tocRef.current;
-    const item = nav?.querySelector<HTMLElement>('[aria-current="location"]');
-    if (!nav || !item) return;
-    const top = item.getBoundingClientRect().top - nav.getBoundingClientRect().top;
-    if (top < 0 || top > nav.clientHeight - item.offsetHeight) nav.scrollTop += top - nav.clientHeight / 3;
-  }, [active]);
+    if (!data) return;
+    let cancelled = false;
+    const refs = [...data.notes.values()].flat().flatMap((n) => n.imageRefs);
+    void primeImageMeta(refs)
+      .catch(() => undefined)
+      .then(() => {
+        if (!cancelled) setImagesReady(true);
+      });
+    // Renderer Markdownu (react-markdown + KaTeX) načíst hned, ne až u první poznámky.
+    void import('../components/MarkdownRenderer');
+    return () => {
+      cancelled = true;
+    };
+  }, [data]);
 
-  // Líné vykreslování: poznámky vynucené skokem z obsahu, nebo všechny (tisk).
-  const [forced, setForced] = useState<ReadonlySet<string>>(() => new Set());
+  // Vykreslené poznámky (jednou vykreslená zůstává).
+  const [rendered, setRendered] = useState<ReadonlySet<string>>(() => new Set());
   const [renderAll, setRenderAll] = useState(false);
+  const renderNotes = useCallback((noteIds: string[]) => setRendered((prev) => withNotes(prev, noteIds)), []);
+
+  // Jeden společný IntersectionObserver pro všechny nevykreslené poznámky.
+  const [observer] = useState(() =>
+    IO_SUPPORTED
+      ? new IntersectionObserver(
+          (entries) => {
+            const hit = entries.filter((e) => e.isIntersecting).map((e) => (e.target as HTMLElement).dataset.note ?? '');
+            if (hit.some(Boolean)) setRendered((prev) => withNotes(prev, hit.filter(Boolean)));
+          },
+          { rootMargin: RENDER_MARGIN },
+        )
+      : null,
+  );
+  useEffect(() => () => observer?.disconnect(), [observer]);
+
+  // Poznámka, ve které se právě čte (stránka se překreslí jen při přechodu do jiné poznámky).
+  const noteOfEntry = useMemo(() => new Map(toc.map((e, i) => [e.id, e.noteId ?? toc[i + 1]?.noteId ?? null])), [toc]);
+  // (u kapitoly její první poznámka)
+  const activeNote = useSyncExternalStore(store.subscribe, () => noteOfEntry.get(store.get() ?? '') ?? null);
+
+  // V nečinnosti postupně vykreslit další poznámky – nejdřív ty za aktuálním místem čtení.
+  useEffect(() => {
+    if (!imagesReady || renderAll || rendered.size >= noteOrder.length) return;
+    const handle = whenIdle(() => {
+      const from = Math.max(0, activeNote ? noteOrder.indexOf(activeNote) : 0);
+      // Jen okno kolem místa čtení – obrázky celého předmětu se do paměti nenačítají najednou.
+      const next = [...noteOrder.slice(from, from + PREFILL_AHEAD), ...noteOrder.slice(Math.max(0, from - PREFILL_BEHIND), from).reverse()].find(
+        (id) => !rendered.has(id),
+      );
+      if (next) renderNotes([next]);
+    });
+    return () => handle.cancel();
+  }, [imagesReady, renderAll, rendered, noteOrder, activeNote, renderNotes]);
+
+  // Skok z obsahu nebo „Pokračovat“: poznámku vykreslit a po vykreslení na ni přejít.
   const [pendingJump, setPendingJump] = useState<string | null>(null);
-
-  const jumpTo = useCallback((entry: ScriptTocEntry) => {
-    if (entry.noteId) setForced((prev) => (prev.has(entry.noteId!) ? prev : new Set(prev).add(entry.noteId!)));
-    setPendingJump(entry.id);
-  }, []);
-
-  // Skok na nadpis, který se teprve vykresluje (Markdown se načítá asynchronně).
+  const jumpTo = useCallback(
+    (entry: ScriptTocEntry) => {
+      if (entry.noteId) renderNotes([entry.noteId]);
+      setPendingJump(entry.id);
+    },
+    [renderNotes],
+  );
   useEffect(() => {
     if (!pendingJump) return;
     let frame = 0;
@@ -94,25 +193,6 @@ export default function ScriptPage() {
     window.print();
   }
 
-  // Pozice čtení: uloží se po chvíli na sekci, jen když čtenář sjel pod začátek stránky.
-  const stored = subject?.scriptPosition;
-  const pending = useRef<{ subjectId: string; id: string } | null>(null);
-  useEffect(() => {
-    if (!subjectId || !active || active === stored || window.scrollY < 200) return;
-    pending.current = { subjectId, id: active };
-    const timer = setTimeout(() => {
-      pending.current = null;
-      void setScriptPosition(db, subjectId, active);
-    }, SAVE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [active, stored, subjectId]);
-  useEffect(
-    () => () => {
-      if (pending.current) void setScriptPosition(db, pending.current.subjectId, pending.current.id);
-    },
-    [],
-  );
-
   // „Pokračovat“ se počítá z pozice při otevření stránky, ne z právě ukládané.
   const [initialPosition, setInitialPosition] = useState<string | undefined | null>(null);
   if (initialPosition === null && subject !== undefined) setInitialPosition(subject?.scriptPosition);
@@ -121,7 +201,7 @@ export default function ScriptPage() {
   if (subject === undefined || !data) return <PageFallback />;
   if (!subject) return <NotFoundPage />;
 
-  const noteCount = chapters.reduce((sum, ch) => sum + ch.sections.length, 0);
+  const noteCount = noteOrder.length;
 
   return (
     <div className="subject-color" style={subjectColorStyle(subject.color)}>
@@ -164,9 +244,8 @@ export default function ScriptPage() {
         </EmptyState>
       ) : (
         <div className="flex gap-10">
-          <nav ref={tocRef} aria-label="Obsah skript" className="sticky top-8 hidden max-h-[calc(100dvh-4rem)] w-72 shrink-0 self-start overflow-y-auto pb-4 xl:block print:!hidden">
-            <ScriptToc chapters={chapters} active={active} onJump={jumpTo} />
-          </nav>
+          <ScrollTracker toc={toc} store={store} subjectId={subject.id} stored={subject.scriptPosition} />
+          <DesktopToc chapters={chapters} toc={toc} store={store} onJump={jumpTo} />
 
           <article className="prose-width min-w-0 flex-1">
             {resume && (
@@ -192,7 +271,7 @@ export default function ScriptPage() {
                 Obsah
               </summary>
               <div className="mt-2">
-                <ScriptToc chapters={chapters} active={active} onJump={jumpTo} />
+                <ScriptToc chapters={chapters} toc={toc} store={store} onJump={jumpTo} />
               </div>
             </details>
 
@@ -202,7 +281,14 @@ export default function ScriptPage() {
                   {ch.topic.name}
                 </h2>
                 {ch.sections.map((s) => (
-                  <NoteSection key={s.note.id} section={s} subjectId={subject.id} topicId={ch.topic.id} forced={renderAll || forced.has(s.note.id)} />
+                  <NoteSection
+                    key={s.note.id}
+                    section={s}
+                    subjectId={subject.id}
+                    topicId={ch.topic.id}
+                    visible={renderAll || !IO_SUPPORTED || (imagesReady && rendered.has(s.note.id))}
+                    observer={observer}
+                  />
                 ))}
               </section>
             ))}
@@ -213,29 +299,108 @@ export default function ScriptPage() {
   );
 }
 
-/** Poznámka jako podkapitola; Markdown se vykreslí, až se přiblíží k obrazovce. */
-function NoteSection({ section, subjectId, topicId, forced }: { section: ScriptSection<Note>; subjectId: string; topicId: string; forced: boolean }) {
+/** Kde se počítá „aktuální“ sekce: nadpis nad touto čarou (px od horního okraje okna). */
+const ACTIVE_OFFSET = 120;
+
+/**
+ * Aktuální sekce skript. Kapitoly a poznámky se hledají půlením (jejich nadpisy jsou vždy v dokumentu),
+ * nadpisy z Markdownu jen uvnitř nalezené poznámky – při posouvání se neměří stovky prvků
+ * a nevynucuje se výpočet rozvržení poznámek mimo obrazovku (content-visibility).
+ */
+function useScriptActive(toc: ScriptTocEntry[]): string | null {
+  const [active, setActive] = useState<string | null>(null);
+  useEffect(() => {
+    const outline = toc.filter((e) => e.level <= 1);
+    const headingsOf = new Map<string, ScriptTocEntry[]>();
+    for (const e of toc) if (e.level >= 2 && e.noteId) headingsOf.set(e.noteId, [...(headingsOf.get(e.noteId) ?? []), e]);
+    const top = (id: string) => document.getElementById(id)?.getBoundingClientRect().top ?? Infinity;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      // Poslední kapitola / poznámka, jejíž nadpis je nad čarou.
+      let lo = 0;
+      let hi = outline.length - 1;
+      let found = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (top(outline[mid].id) <= ACTIVE_OFFSET) {
+          found = mid;
+          lo = mid + 1;
+        } else hi = mid - 1;
+      }
+      let current = outline[Math.max(0, found)]?.id ?? null;
+      const entry = outline[found];
+      if (entry?.noteId) {
+        for (const h of headingsOf.get(entry.noteId) ?? []) {
+          const t = top(h.id);
+          if (t > ACTIVE_OFFSET) break;
+          if (t !== Infinity) current = h.id;
+        }
+      }
+      setActive(current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [toc]);
+  return active;
+}
+
+/** Sleduje aktuální sekci (pro obsah) a ukládá pozici čtení; sám nic nevykresluje. */
+function ScrollTracker({ toc, store, subjectId, stored }: { toc: ScriptTocEntry[]; store: ActiveStore; subjectId: string; stored: string | undefined }) {
+  const active = useScriptActive(toc);
+  useEffect(() => store.set(active), [active, store]);
+
+  // Uloží se po chvíli na sekci, jen když čtenář sjel pod začátek stránky.
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    if (!active || active === stored || window.scrollY < 200) return;
+    pending.current = active;
+    const timer = setTimeout(() => {
+      pending.current = null;
+      void setScriptPosition(db, subjectId, active);
+    }, SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [active, stored, subjectId]);
+  useEffect(
+    () => () => {
+      if (pending.current) void setScriptPosition(db, subjectId, pending.current);
+    },
+    [subjectId],
+  );
+  return null;
+}
+
+/** Poznámka jako podkapitola; dokud se nevykreslí, drží odhadnutou výšku. */
+const NoteSection = memo(function NoteSection({
+  section,
+  subjectId,
+  topicId,
+  visible,
+  observer,
+}: {
+  section: ScriptSection<Note>;
+  subjectId: string;
+  topicId: string;
+  visible: boolean;
+  observer: IntersectionObserver | null;
+}) {
   const { note } = section;
   const ref = useRef<HTMLDivElement>(null);
-  const [seen, setSeen] = useState(false);
-  // Bez IntersectionObserveru (starý prohlížeč) se vykreslí rovnou.
-  const visible = seen || forced || typeof IntersectionObserver === 'undefined';
-
   useEffect(() => {
     const el = ref.current;
-    if (visible || !el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setSeen(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: '1500px 0px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [visible]);
+    if (visible || !el || !observer) return;
+    observer.observe(el);
+    return () => observer.unobserve(el);
+  }, [visible, observer]);
 
   return (
     <section className="mb-10" aria-labelledby={section.anchor}>
@@ -252,7 +417,12 @@ function NoteSection({ section, subjectId, topicId, forced }: { section: ScriptS
           <Pencil size={14} aria-hidden="true" />
         </Link>
       </div>
-      <div ref={ref} style={visible ? undefined : { minHeight: estimateSectionHeight(note.content) }}>
+      <div
+        ref={ref}
+        data-note={note.id}
+        className={visible ? 'script-note-body' : undefined}
+        style={visible ? ({ '--script-est': `${estimateSectionHeight(note.content)}px` } as CSSProperties) : { minHeight: estimateSectionHeight(note.content) }}
+      >
         {visible && (
           <Markdown className="text-[17px]" headingIdPrefix={section.headingPrefix}>
             {note.content}
@@ -262,15 +432,39 @@ function NoteSection({ section, subjectId, topicId, forced }: { section: ScriptS
       {note.source && <p className="mt-3 text-sm text-muted">Zdroj: {note.source}</p>}
     </section>
   );
+});
+
+interface TocProps {
+  chapters: ScriptChapter<Note>[];
+  toc: ScriptTocEntry[];
+  store: ActiveStore;
+  onJump: (e: ScriptTocEntry) => void;
 }
 
+/** Obsah vlevo (od 1280 px); aktuální položka zůstává vidět – posouvá se jen panel obsahu, ne stránka. */
+const DesktopToc = memo(function DesktopToc(props: TocProps) {
+  const ref = useRef<HTMLElement>(null);
+  const active = useActive(props.store);
+  useEffect(() => {
+    const nav = ref.current;
+    const item = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!nav || !item || nav.offsetParent === null) return;
+    const top = item.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+    if (top < 0 || top > nav.clientHeight - item.offsetHeight) nav.scrollTop += top - nav.clientHeight / 3;
+  }, [active]);
+  return (
+    <nav ref={ref} aria-label="Obsah skript" className="sticky top-8 hidden max-h-[calc(100dvh-4rem)] w-72 shrink-0 self-start overflow-y-auto pb-4 xl:block print:!hidden">
+      <ScriptToc {...props} />
+    </nav>
+  );
+});
+
 /** Obsah skript sbalitelný po okruzích; okruh s aktuální sekcí je rozbalený, dokud ho čtenář nesbalí. */
-function ScriptToc({ chapters, active, onJump }: { chapters: ScriptChapter<Note>[]; active: string | null; onJump: (e: ScriptTocEntry) => void }) {
+const ScriptToc = memo(function ScriptToc({ chapters, toc, store, onJump }: TocProps) {
+  const active = useActive(store);
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const toc = useMemo(() => scriptToc(chapters), [chapters]);
-  const activeEntry = toc.find((e) => e.id === active);
+  const activeEntry = useMemo(() => toc.find((e) => e.id === active), [toc, active]);
   const activeTopic = activeEntry?.topicId;
-  // Poznámka s aktuální sekcí (zvýrazní se i při čtení nadpisu uvnitř).
   const activeNote = activeEntry?.noteId;
   const isOpen = (topicId: string) => open[topicId] ?? topicId === activeTopic;
   const setAll = (value: boolean) => setOpen(Object.fromEntries(chapters.map((c) => [c.topic.id, value])));
@@ -357,4 +551,4 @@ function ScriptToc({ chapters, active, onJump }: { chapters: ScriptChapter<Note>
       </ul>
     </div>
   );
-}
+});

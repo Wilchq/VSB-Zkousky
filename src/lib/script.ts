@@ -124,8 +124,13 @@ export function positionLabel(entry: ScriptTocEntry, toc: readonly ScriptTocEntr
   return [...new Set(parts)].join(' › ');
 }
 
-/** Odhad výšky nevykreslené poznámky v px (aby posuvník neskákal), podle délky textu. */
-export function estimateSectionHeight(content: string, charsPerLine = 72, lineHeight = 29): number {
-  const lines = content.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
-  return Math.max(lineHeight * 2, Math.round(lines * lineHeight * 0.85));
+/**
+ * Odhad výšky nevykreslené poznámky v px (aby posuvník neskákal): řádky textu, tabulky a obrázky.
+ * Nemusí být přesný – poznámka se vykreslí s velkým předstihem, než na ni čtenář dojede.
+ */
+export function estimateSectionHeight(content: string, charsPerLine = 72, lineHeight = 29, imageHeight = 420): number {
+  const images = content.match(/!\[[^\]]*\]\([^)]*\)/g)?.length ?? 0;
+  const text = content.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+  const lines = text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
+  return Math.max(lineHeight * 2, Math.round(lines * lineHeight * 0.85) + images * imageHeight);
 }

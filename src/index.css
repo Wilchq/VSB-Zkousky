@@ -281,6 +281,13 @@ body {
   padding: 0 0.25em;
 }
 
+/* Skripta: vykreslené poznámky mimo obrazovku prohlížeč nepočítá ani nekreslí (plynulé posouvání
+   i u stovek poznámek); „auto“ si pamatuje skutečnou výšku, takže nic neposkočí. */
+.script-note-body {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--script-est, 600px);
+}
+
 /* Tisk (skripta a poznámky): bez navigace, vždy světlé barvy na bílém papíře. */
 @media print {
   @page {
@@ -303,6 +310,9 @@ body {
   }
   main {
     padding: 0 !important;
+  }
+  .script-note-body {
+    content-visibility: visible;
   }
   .script-chapter + .script-chapter {
     break-before: page;
