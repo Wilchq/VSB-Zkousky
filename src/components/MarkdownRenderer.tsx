@@ -111,5 +111,11 @@ export default function MarkdownRenderer({
       </ReactMarkdown>
     );
   }, [children, inline, headingIdPrefix]);
-  return inline ? <span className={`md-inline ${className}`}>{content}</span> : <div className={`md ${className}`}>{content}</div>;
+  if (inline) return <span className={`md-inline ${className}`}>{content}</span>;
+  // data-md-ready: výstup je vykreslený (zvýraznění se neukotvují v náhradním textu, než se renderer načte).
+  return (
+    <div className={`md ${className}`} data-md-ready="">
+      {content}
+    </div>
+  );
 }

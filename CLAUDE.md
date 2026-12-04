@@ -100,6 +100,18 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   se načtou předem (`primeImageMeta`). `MarkdownRenderer` výstup memoizuje – nikdy v něm nevytvářet komponenty
   při každém renderu (obrázky by se odpojily a ztratily výšku). Prvky, které se nemají tisknout, mají `print:hidden`.
   Prompt „Skripta z prezentace“ (`SCRIPT_PROMPT`) je text od uživatele – neměnit bez jeho přání.
+- **Zvýrazňování** (skripta i čtení okruhu): data zvlášť od Markdownu v tabulce `highlights` (DB v4), poznámka se nikdy
+  nemění. Ukotvení jako W3C TextQuoteSelector: `noteId` + `exact` + `prefix`/`suffix` (32 znaků) + `start` jako nápověda,
+  hledání je čistá funkce `anchorSelector` (`lib/anchor.ts`: přesná shoda podle kontextu a vzdálenosti → shoda bez
+  ohledu na mezery → nový text mezi zachovaným kontextem → `null`). `placeHighlights` (`lib/highlights.ts`) vrací
+  změny k uložení: posunutý citát přepíše selektor, nenalezený dostane `lost` – **nikdy se nemaže**, ukáže se v panelu
+  „Zvýraznění, která už nesedí“ (smazat / `lostIgnored`). Text pro ukotvení skládá `components/highlights/dom.ts`
+  z vykresleného DOM (vzorec KaTeX = jeden úsek s TeX zdrojem, výběr uvnitř se rozšíří na celý vzorec; mezi bloky
+  oddělovač) – pro vytvoření i ukotvení vždy stejně. Kreslí se přes CSS Custom Highlight API (`::highlight(hl-<barva>)`,
+  registr `components/highlights/registry.ts`), DOM se nemění; bez API náhradní obdélníky. `HighlightLayer` obaluje
+  `<Markdown>`, ukotvuje až po vykreslení rendereru (`data-md-ready`) a po každé změně DOM. Lišta, nabídka a panel
+  se načítají líně (`HighlightTools`). Barvy s pevným významem jen z `HIGHLIGHT_COLORS`. Mazání poznámky / okruhu /
+  předmětu maže zvýraznění i `sectionMarks` ve stejné transakci (`deleteNoteMarks`).
 - Doplňovačka (`ClozeCard`, `lib/cloze.ts`): `question` = celý text s mezerami, `clozeIndex` = zkoušená mezera (od 1).
   Import ji rozepíše na kartu na mezeru (`importCardToContents`, klíč `id#n`), editor ukládá celou skupinu
   (`saveClozeGroup`), sourozenci (stejný text v okruhu) nejdou ve frontě po sobě (`spreadSiblings`).

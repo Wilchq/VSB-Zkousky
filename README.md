@@ -47,6 +47,18 @@ jsou jen v tvém prohlížeči.
 | **Náhled importu balíčku** | |
 | ![Náhled importu balíčku s obrázky](docs/screenshots/import.webp) | |
 
+## Zvýrazňování a příprava na zkoušku
+
+Ve skriptech i při čtení okruhu stačí označit text myší (na mobilu dlouhým stiskem) – objeví se lišta se čtyřmi
+barvami s pevným významem: **žlutá** = důležité, **zelená** = definice / pojem, **modrá** = příklad,
+**červená** = nechápu / zeptat se. Klávesa `H` zvýrazní výchozí (žlutou) barvou, `1`–`4` zvolí barvu. Zvýraznit jde
+i přes víc odstavců, seznam nebo tabulku; vzorec se zvýrazní vždy celý. Kliknutím na zvýraznění změníš barvu, připíšeš
+krátkou poznámku (ukáže se při najetí a jako značka na okraji) nebo ho smažeš – smazání jde vrátit.
+
+Zvýraznění se ukládají zvlášť, text poznámky se nemění. Aplikace si pamatuje citovaný text s kouskem okolí, takže
+zvýraznění najde i po úpravě poznámky nebo opětovném importu. Co se už najít nedá, nesmaže – ukáže to
+v seznamu **Zvýraznění, která už nesedí**, kde je můžeš smazat nebo skrýt. Zvýraznění jsou součástí zálohy.
+
 ## Instalace na počítač
 
 V Chrome nebo Edge otevři adresu aplikace a klikni na ikonu instalace vpravo v adresním řádku

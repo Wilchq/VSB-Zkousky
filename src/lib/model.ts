@@ -24,6 +24,53 @@ export interface Subject {
 
 export type BookView = 'lessons' | 'script';
 
+/** Barva zvýraznění s pevným významem (lib/highlights.ts). */
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'red';
+
+/**
+ * Zvýraznění v poznámce (od schématu 4). Markdown poznámky se nemění – zvýraznění je ukotvené
+ * podle textu (lib/anchor.ts: citát + kontext + pozice jako nápověda).
+ */
+export interface Highlight {
+  id: string;
+  noteId: string;
+  color: HighlightColor;
+  /** Citovaný text. */
+  exact: string;
+  /** Kontext před a za citátem. */
+  prefix: string;
+  suffix: string;
+  /** Pozice citátu v textu poznámky při posledním ukotvení (nápověda). */
+  start: number;
+  /** Krátká poznámka ke zvýraznění. */
+  comment?: string;
+  /** Citát se v poznámce už nenašel – zvýraznění se nemaže, ukáže se v panelu „už nesedí“. */
+  lost?: boolean;
+  /** Ztracené zvýraznění, které uživatel ignoruje (v panelu se neukazuje). */
+  lostIgnored?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Priorita sekce pro zkoušku: na zkoušku / okrajově / nepotřebuju. */
+export type SectionPriority = 'exam' | 'minor' | 'skip';
+
+/** Priorita sekce poznámky (celá poznámka nebo nadpis ## / ### v ní). */
+export interface SectionMark {
+  id: string;
+  noteId: string;
+  /** '' = celá poznámka, jinak slug textu nadpisu. */
+  slug: string;
+  /** Text nadpisu při uložení (pro panel „už nesedí“). */
+  heading: string;
+  /** Pořadí nadpisu v poznámce při uložení – nápověda při přejmenování nadpisu. */
+  index: number;
+  priority: SectionPriority;
+  /** Nadpis se v poznámce už nenašel. */
+  lost?: boolean;
+  updatedAt: number;
+}
+
 export interface Topic {
   id: string;
   subjectId: string;

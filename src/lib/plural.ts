@@ -45,4 +45,6 @@ export const WORDS = {
   lesson: { one: 'lekce', few: 'lekce', many: 'lekcí' },
   page: { one: 'stránka', few: 'stránky', many: 'stránek' },
   block: { one: 'blok', few: 'bloky', many: 'bloků' },
+  highlight: { one: 'zvýraznění', few: 'zvýraznění', many: 'zvýraznění' },
+  section: { one: 'sekce', few: 'sekce', many: 'sekcí' },
 } as const satisfies Record<string, PluralForms>;

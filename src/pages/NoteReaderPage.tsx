@@ -1,11 +1,13 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { Markdown } from '../components/Markdown';
-import { useNotes, useSubject, useTopic } from '../db/hooks';
+import { useNoteHighlights, useNotes, useSubject, useTopic } from '../db/hooks';
+import { HighlightLayer } from '../components/highlights/HighlightLayer';
+import { HighlightTools } from '../components/highlights/HighlightTools';
 import { extractHeadings, headingId } from '../lib/toc';
 import { compareScriptNotes } from '../lib/script';
 import { useActiveSection } from '../components/useActiveSection';
@@ -34,6 +36,9 @@ export default function NoteReaderPage() {
     [notes],
   );
   const active = useActiveSection(toc.map((t) => t.id));
+  const noteIds = useMemo(() => (notes ?? []).map((n) => n.id), [notes]);
+  const highlights = useNoteHighlights(noteIds);
+  const noteTitle = useCallback((noteId: string) => notes?.find((n) => n.id === noteId)?.title ?? '', [notes]);
 
   if (subject === undefined || topic === undefined || !notes) return <PageFallback />;
   if (!subject || !topic) return <EmptyState title="Okruh nenalezen" />;
@@ -45,6 +50,7 @@ export default function NoteReaderPage() {
         <BackLink to={`${base}?tab=notes`} label={topic.name} />
         <p className="text-sm font-medium text-muted">{subject.name}</p>
         <h1 className="mb-6 text-3xl font-bold tracking-tight">{topic.name}</h1>
+        <HighlightTools highlights={highlights?.all ?? []} noteTitle={noteTitle} />
         {notes.length === 0 && <EmptyState title="Zatím tu nejsou žádné poznámky" />}
         {notes.map((note) => (
           <section key={note.id} className="mb-10">
@@ -62,9 +68,11 @@ export default function NoteReaderPage() {
                 Upravit
               </Link>
             </div>
-            <Markdown className="text-[17px]" headingIdPrefix={`n-${note.id}`}>
-              {note.content}
-            </Markdown>
+            <HighlightLayer noteId={note.id} highlights={highlights?.get(note.id) ?? []}>
+              <Markdown className="text-[17px]" headingIdPrefix={`n-${note.id}`}>
+                {note.content}
+              </Markdown>
+            </HighlightLayer>
             {note.source && <p className="mt-3 text-sm text-muted">Zdroj: {note.source}</p>}
           </section>
         ))}

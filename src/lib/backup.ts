@@ -6,6 +6,8 @@ import type {
   ExamAttempt,
   ImageMeta,
   BlockResponse,
+  Highlight,
+  SectionMark,
   Lesson,
   LessonActivity,
   LessonProgress,
@@ -46,6 +48,8 @@ export interface BackupData {
   lessonProgress: LessonProgress[];
   blockResponses: BlockResponse[];
   lessonActivity: LessonActivity[];
+  highlights: Highlight[];
+  sectionMarks: SectionMark[];
 }
 
 export interface BackupFile {
@@ -74,6 +78,8 @@ export const BACKUP_TABLES = [
   'lessonProgress',
   'blockResponses',
   'lessonActivity',
+  'highlights',
+  'sectionMarks',
 ] as const satisfies readonly (keyof BackupData)[];
 
 export function createBackup(data: BackupData, now: number): BackupFile {
@@ -310,6 +316,32 @@ const blockResponseSchema = z.object({
 
 const lessonActivitySchema = z.object({ id: z.string(), lessonId: z.string(), subjectId: z.string(), studyDay: day, readingMs: z.number() });
 
+const highlightSchema = z.object({
+  id: z.string(),
+  noteId: z.string(),
+  color: z.enum(['yellow', 'green', 'blue', 'red']).catch('yellow'),
+  exact: z.string(),
+  prefix: z.string(),
+  suffix: z.string(),
+  start: z.number(),
+  comment: optStr,
+  lost: z.boolean().optional(),
+  lostIgnored: z.boolean().optional(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const sectionMarkSchema = z.object({
+  id: z.string(),
+  noteId: z.string(),
+  slug: z.string(),
+  heading: z.string(),
+  index: z.number(),
+  priority: z.enum(['exam', 'minor', 'skip']),
+  lost: z.boolean().optional(),
+  updatedAt: z.number(),
+});
+
 const backupDataSchema = z.object({
   subjects: z.array(subjectSchema),
   topics: z.array(topicSchema),
@@ -328,6 +360,8 @@ const backupDataSchema = z.object({
   lessonProgress: z.array(lessonProgressSchema),
   blockResponses: z.array(blockResponseSchema),
   lessonActivity: z.array(lessonActivitySchema),
+  highlights: z.array(highlightSchema),
+  sectionMarks: z.array(sectionMarkSchema),
 });
 
 const backupHeaderSchema = z.object({
@@ -361,6 +395,12 @@ export const BACKUP_MIGRATIONS: Record<number, BackupMigration> = {
     lessonProgress: [],
     blockResponses: [],
     lessonActivity: [],
+  }),
+  // 3 → 4: zvýrazňování a priority sekcí – prázdné tabulky, poznámky se nemění.
+  3: (data) => ({
+    ...data,
+    highlights: [],
+    sectionMarks: [],
   }),
 };
 

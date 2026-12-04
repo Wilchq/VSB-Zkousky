@@ -68,8 +68,8 @@ describe('záloha', () => {
     expect(parsed.backup?.data.images).toEqual([]);
   });
 
-  it('záloha verze 2 (bez lekcí) se převede na verzi 3 beze změny dat', () => {
-    const { lessons: _a, lessonProgress: _b, blockResponses: _c, lessonActivity: _d, ...rest } = SAMPLE_BACKUP_DATA;
+  it('záloha verze 2 (bez lekcí) se převede na aktuální verzi beze změny dat', () => {
+    const { lessons: _a, lessonProgress: _b, blockResponses: _c, lessonActivity: _d, highlights: _h, sectionMarks: _m, ...rest } = SAMPLE_BACKUP_DATA;
     const v2 = {
       format: 'studijni-zaloha',
       verzeSchematu: 2,
@@ -83,13 +83,31 @@ describe('záloha', () => {
     const parsed = parseBackupText(JSON.stringify(v2));
     expect(parsed.errors).toEqual([]);
     expect(parsed.migratedFrom).toBe(2);
-    expect(parsed.backup?.verzeSchematu).toBe(3);
+    expect(parsed.backup?.verzeSchematu).toBe(SCHEMA_VERSION);
     expect(parsed.backup?.data.lessons).toEqual([]);
     expect(parsed.backup?.data.lessonProgress).toEqual([]);
     expect(parsed.backup?.data.blockResponses).toEqual([]);
     expect(parsed.backup?.data.lessonActivity).toEqual([]);
     expect(parsed.backup?.data.cards).toHaveLength(4);
     expect(parsed.backup?.data.images).toEqual(SAMPLE_BACKUP_DATA.images);
+  });
+
+  it('záloha verze 3 (bez zvýraznění) se převede na verzi 4 s prázdnými tabulkami', () => {
+    const { highlights: _h, sectionMarks: _m, ...rest } = SAMPLE_BACKUP_DATA;
+    const v3 = { format: 'studijni-zaloha', verzeSchematu: 3, exportovano: '2026-01-01T00:00:00.000Z', data: rest };
+    const parsed = parseBackupText(JSON.stringify(v3));
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.migratedFrom).toBe(3);
+    expect(parsed.backup?.verzeSchematu).toBe(4);
+    expect(parsed.backup?.data.highlights).toEqual([]);
+    expect(parsed.backup?.data.sectionMarks).toEqual([]);
+    expect(parsed.backup?.data.notes).toEqual(SAMPLE_BACKUP_DATA.notes);
+  });
+
+  it('zvýraznění a priority projdou zálohou beze změny', () => {
+    const parsed = parseBackupText(JSON.stringify(createBackup(SAMPLE_BACKUP_DATA, NOW)));
+    expect(parsed.backup?.data.highlights).toEqual(SAMPLE_BACKUP_DATA.highlights);
+    expect(parsed.backup?.data.sectionMarks).toEqual(SAMPLE_BACKUP_DATA.sectionMarks);
   });
 
   it('chybějící migrace = srozumitelná chyba', () => {

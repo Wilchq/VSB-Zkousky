@@ -4,6 +4,7 @@
  * (Samostatný soubor, aby se zod ze zálohy nedostal do hlavního balíčku.)
  *
  * 1 – výchozí schéma, 2 – obrázky (images, imageBlobs, imageThumbs, topicImages, imageRefs),
- * 3 – Učebnice (lessons, lessonProgress, blockResponses, lessonActivity, Card.lessonId).
+ * 3 – Učebnice (lessons, lessonProgress, blockResponses, lessonActivity, Card.lessonId),
+ * 4 – zvýrazňování a priority sekcí ve skriptech (highlights, sectionMarks).
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
