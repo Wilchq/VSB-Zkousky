@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { describeImportResult } from './summary';
 
-const t = (newCards = 0, updatedCards = 0, newNotes = 0) => ({ newCards, updatedCards, unchangedCards: 0, newNotes, updatedNotes: 0, unchangedNotes: 0, newGallery: 0, updatedGallery: 0, unchangedGallery: 0 });
+const t = (newCards = 0, updatedCards = 0, newNotes = 0, newLessons = 0, updatedLessons = 0) => ({
+  newCards,
+  updatedCards,
+  unchangedCards: 0,
+  newNotes,
+  updatedNotes: 0,
+  unchangedNotes: 0,
+  newGallery: 0,
+  updatedGallery: 0,
+  unchangedGallery: 0,
+  newLessons,
+  updatedLessons,
+  unchangedLessons: 0,
+});
 
 describe('souhrn importu', () => {
   it('tvary podle čísla', () => {
@@ -12,6 +25,11 @@ describe('souhrn importu', () => {
   it('kombinace', () => {
     expect(describeImportResult('Bio', t(2, 5, 1))).toBe('Přidány 2 nové karty do předmětu Bio, aktualizováno 5 karet, přidáno 1 nová poznámka.');
     expect(describeImportResult('Bio', t(0, 3))).toBe('Aktualizovány 3 karty v předmětu Bio.');
+  });
+  it('lekce', () => {
+    expect(describeImportResult('Bio', t(0, 0, 0, 3))).toBe('Přidány 3 nové lekce do předmětu Bio.');
+    expect(describeImportResult('Bio', t(4, 0, 0, 1, 2))).toBe('Přidány 4 nové karty do předmětu Bio, přidáno 1 nová lekce, aktualizováno 2 lekce.');
+    expect(describeImportResult('Bio', t(0, 0, 0, 0, 5))).toBe('Aktualizováno 5 lekcí v předmětu Bio.');
   });
   it('nic nového', () => {
     expect(describeImportResult('Bio', t())).toBe('Předmět Bio je aktuální, nic nového.');

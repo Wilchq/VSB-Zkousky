@@ -87,7 +87,7 @@ describe('správa obsahu', () => {
 
   it('smazání předmětu je kaskádové', async () => {
     const { s } = await seed();
-    expect(await countSubjectContent(db, s.id)).toEqual({ topics: 2, cards: 1, notes: 0 });
+    expect(await countSubjectContent(db, s.id)).toEqual({ topics: 2, cards: 1, notes: 0, lessons: 0 });
     await deleteSubject(db, s.id);
     expect(await db.subjects.count()).toBe(0);
     expect(await db.topics.count()).toBe(0);

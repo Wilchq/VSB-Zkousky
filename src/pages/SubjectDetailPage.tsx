@@ -48,7 +48,7 @@ export default function SubjectDetailPage() {
     const c = await countSubjectContent(db, subject.id);
     const ok = await confirmDialog({
       title: `Smazat předmět ${subject.name}?`,
-      message: `Smaže se ${plural(c.topics, WORDS.topic)}, ${plural(c.notes, WORDS.note)} a ${plural(c.cards, WORDS.card)} včetně postupu učení a historie testů. Tuto akci nelze vrátit.`,
+      message: `Smaže se ${plural(c.topics, WORDS.topic)}, ${plural(c.notes, WORDS.note)}${c.lessons ? `, ${plural(c.lessons, WORDS.lesson)}` : ''} a ${plural(c.cards, WORDS.card)} včetně postupu učení a historie testů. Tuto akci nelze vrátit.`,
       confirmLabel: 'Smazat předmět',
       danger: true,
     });

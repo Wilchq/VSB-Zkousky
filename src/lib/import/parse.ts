@@ -1,7 +1,9 @@
 import type { ImportCard, ImportFile } from './format';
 import { normalizeName } from '../normalize';
 import { collectPackageImageRefs, IMAGES_NEED_PACKAGE_ERROR } from './packageRefs';
+import { lessonFileIssues } from './lessonChecks';
 import {
+  BLOCK_FIELDS,
   cardListSchema,
   describeLocation,
   formatMessage,
@@ -136,11 +138,13 @@ export function parseJsonText(text: string): { value?: unknown; error?: string }
 /* ---------- Varování ---------- */
 
 const ALLOWED_KEYS = {
-  root: ['verze', 'predmet', 'okruhy'],
-  topic: ['nazev', 'obrazky', 'poznamky', 'karty'],
+  root: ['verze', 'predmet', 'styl', 'stylZduvodneni', 'okruhy'],
+  topic: ['nazev', 'obrazky', 'poznamky', 'karty', 'lekce'],
   image: ['soubor', 'popis', 'zdroj'],
   note: ['id', 'nadpis', 'obsah', 'zdroj'],
-  card: ['id', 'typ', 'otazka', 'odpoved', 'moznosti', 'spravna', 'vysvetleni', 'stitky', 'zdroj', 'obrazek', 'obrazekPopis'],
+  card: ['id', 'typ', 'otazka', 'odpoved', 'moznosti', 'spravna', 'vysvetleni', 'stitky', 'zdroj', 'obrazek', 'obrazekPopis', 'lekce', 'stranka'],
+  lesson: ['id', 'nazev', 'cil', 'predpoklady', 'navaznosti', 'proc', 'minuty', 'obtiznost', 'styl', 'zdroj', 'stranky'],
+  page: ['id', 'nadpis', 'bloky'],
 };
 
 export const MAX_GALLERY_IMAGES = 30;
@@ -183,6 +187,20 @@ function collectCardWarnings(root: unknown, cards: unknown, path: PropertyKey[],
   });
 }
 
+function collectLessonWarnings(root: unknown, lesson: unknown, path: PropertyKey[], out: string[]) {
+  unknownKeyWarnings(root, lesson, ALLOWED_KEYS.lesson, path, out);
+  if (!isRecord(lesson) || !Array.isArray(lesson.stranky)) return;
+  lesson.stranky.forEach((page, i) => {
+    unknownKeyWarnings(root, page, ALLOWED_KEYS.page, [...path, 'stranky', i], out);
+    if (!isRecord(page) || !Array.isArray(page.bloky)) return;
+    page.bloky.forEach((block, j) => {
+      if (!isRecord(block) || typeof block.typ !== 'string' || !(block.typ in BLOCK_FIELDS)) return;
+      const allowed = ['typ', 'id', ...BLOCK_FIELDS[block.typ as keyof typeof BLOCK_FIELDS]];
+      unknownKeyWarnings(root, block, allowed, [...path, 'stranky', i, 'bloky', j], out);
+    });
+  });
+}
+
 function rawWarnings(raw: unknown): string[] {
   const out: string[] = [];
   unknownKeyWarnings(raw, raw, ALLOWED_KEYS.root, [], out);
@@ -197,6 +215,7 @@ function rawWarnings(raw: unknown): string[] {
         topic.poznamky.forEach((n, j) => unknownKeyWarnings(raw, n, ALLOWED_KEYS.note, ['okruhy', i, 'poznamky', j], out));
       }
       collectCardWarnings(raw, topic.karty, ['okruhy', i, 'karty'], out);
+      if (Array.isArray(topic.lekce)) topic.lekce.forEach((l, j) => collectLessonWarnings(raw, l, ['okruhy', i, 'lekce', j], out));
     });
   }
   return out;
@@ -240,6 +259,7 @@ function duplicateIdErrors(file: ImportFile): string[] {
     };
     (topic.poznamky ?? []).forEach((n, j) => check(n.id, `Okruh ${i + 1} („${topic.nazev}“), poznámka ${j + 1}`));
     (topic.karty ?? []).forEach((c, j) => check(c.id, `Okruh ${i + 1} („${topic.nazev}“), karta ${j + 1}`));
+    (topic.lekce ?? []).forEach((l, j) => check(l.id, `Okruh ${i + 1} („${topic.nazev}“), lekce ${j + 1} („${l.nazev}“)`));
   });
   return out;
 }
@@ -292,9 +312,10 @@ export function validateImportValue(raw: unknown, options: ParseOptions = {}): P
   if (!options.allowImages && collectPackageImageRefs(file).length > 0) {
     return { errors: [IMAGES_NEED_PACKAGE_ERROR], warnings };
   }
-  const errors = [...duplicateIdErrors(file), ...(options.requireIds ? missingIdErrors(file) : [])];
-  if (errors.length > 0) return { errors, warnings };
-  return { data: file, errors: [], warnings: [...warnings, ...contentWarnings(file)] };
+  const lessonIssues = lessonFileIssues(file);
+  const errors = [...duplicateIdErrors(file), ...(options.requireIds ? missingIdErrors(file) : []), ...lessonIssues.errors];
+  if (errors.length > 0) return { errors, warnings: [...warnings, ...lessonIssues.warnings] };
+  return { data: file, errors: [], warnings: [...warnings, ...lessonIssues.warnings, ...contentWarnings(file)] };
 }
 
 /** Celý import z textu: vyčištění → oprava lomítek → JSON → validace → varování. */

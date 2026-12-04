@@ -6,6 +6,10 @@ import type {
   ExamAttempt,
   ImageData,
   ImageMeta,
+  Lesson,
+  LessonActivity,
+  LessonProgress,
+  BlockResponse,
   Note,
   ReviewLog,
   ReviewState,
@@ -40,6 +44,10 @@ export type AppDB = Dexie & {
   imageBlobs: EntityTable<ImageData, 'id'>;
   imageThumbs: EntityTable<ImageData, 'id'>;
   topicImages: EntityTable<TopicImage, 'id'>;
+  lessons: EntityTable<Lesson, 'id'>;
+  lessonProgress: EntityTable<LessonProgress, 'lessonId'>;
+  blockResponses: EntityTable<BlockResponse, 'id'>;
+  lessonActivity: EntityTable<LessonActivity, 'id'>;
 };
 
 export function createDb(name = DB_NAME): AppDB {
@@ -86,7 +94,17 @@ export function createDb(name = DB_NAME): AppDB {
         });
     });
 
-  // Další verze přidávej sem: db.version(3).stores({ ... }).upgrade(...)
+  // Verze 3 – Učebnice (zadání v3, sekce 8): lekce, postup čtení, odpovědi z bloků, dny čtení
+  // a vazba karty na lekci. Existující data se nemění – karty bez lessonId jsou běžné karty.
+  db.version(3).stores({
+    cards: 'id, topicId, type, sourceKey, starred, *imageRefs, lessonId',
+    lessons: 'id, subjectId, topicId, [topicId+order], sourceKey, *imageRefs',
+    lessonProgress: 'lessonId, subjectId, lastOpenedAt',
+    blockResponses: 'id, lessonId',
+    lessonActivity: 'id, lessonId, subjectId, studyDay',
+  });
+
+  // Další verze přidávej sem: db.version(4).stores({ ... }).upgrade(...)
 
   return db;
 }
@@ -111,6 +129,10 @@ export function allTables(d: AppDB = db) {
     d.imageBlobs,
     d.imageThumbs,
     d.topicImages,
+    d.lessons,
+    d.lessonProgress,
+    d.blockResponses,
+    d.lessonActivity,
   ];
 }
 

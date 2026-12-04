@@ -56,7 +56,7 @@ export default function TopicPage() {
     const c = await countTopicContent(db, currentTopic.id);
     const ok = await confirmDialog({
       title: `Smazat okruh ${currentTopic.name} a ${plural(c.cards, WORDS.card)}?`,
-      message: `Smaže se také ${plural(c.notes, WORDS.note)} a postup učení těchto karet.`,
+      message: `Smaže se také ${plural(c.notes, WORDS.note)}${c.lessons ? `, ${plural(c.lessons, WORDS.lesson)} i s postupem čtení` : ''} a postup učení těchto karet.`,
       confirmLabel: 'Smazat okruh',
       danger: true,
     });

@@ -1,7 +1,8 @@
-import type { Card, CardContent, Note, Subject, Topic, TopicImage } from '../model';
+import type { Card, CardContent, LearningStyle, Lesson, LessonContent, Note, Subject, Topic, TopicImage } from '../model';
 import { imageUrl, rewriteImageTargets } from '../images';
 import { normalizeName } from '../normalize';
-import { importCardToContent } from './convert';
+import { findCycle } from '../lesson/graph';
+import { importCardToContent, importLessonToContent } from './convert';
 import type { ImportFile } from './format';
 
 /**
@@ -18,6 +19,22 @@ export interface CardPlan {
   existingId?: string;
   content: CardContent;
   sourceKey?: string;
+  /** Vazba na lekci podle id ze souboru (jen když jde dohledat); bez ní zůstane vazba karty, jak byla. */
+  lessonLink?: { key: string; pageId?: string };
+}
+
+export interface LessonPlan {
+  action: ItemAction;
+  existingId?: string;
+  /** Id lekce ze souboru. */
+  sourceKey: string;
+  content: LessonContent;
+  /** Předpoklady a návaznosti jako id ze souboru – jen ty, které jdou dohledat (v souboru nebo v předmětu). */
+  prerequisiteKeys: string[];
+  followUpKeys: string[];
+  /** Ručně přidané vazby (na lekce bez id ze souboru) – zachovají se. */
+  keptPrerequisites: string[];
+  keptFollowUps: string[];
 }
 
 export interface NotePlan {
@@ -39,6 +56,9 @@ export interface PlanCounts {
   newGallery: number;
   updatedGallery: number;
   unchangedGallery: number;
+  newLessons: number;
+  updatedLessons: number;
+  unchangedLessons: number;
 }
 
 export interface GalleryPlan {
@@ -58,13 +78,20 @@ export interface TopicPlan {
   cards: CardPlan[];
   notes: NotePlan[];
   gallery: GalleryPlan[];
+  lessons: LessonPlan[];
   counts: PlanCounts;
 }
 
 export interface MergePlan {
   subject: { name: string; existingId?: string };
+  /** Styl předmětu ze souboru; `apply` = nastaví se (nový předmět nebo předmět bez stylu). */
+  style?: { value: LearningStyle; reason?: string; apply: boolean };
   topics: TopicPlan[];
   totals: PlanCounts;
+  /** Varování k vazbám lekcí (vynechané odkazy). */
+  warnings: string[];
+  /** Chyby, kvůli kterým nejde import zapsat (kruh v předpokladech přes uložené lekce). */
+  errors: string[];
 }
 
 export interface ExistingData {
@@ -73,6 +100,7 @@ export interface ExistingData {
   cards: readonly Card[];
   notes: readonly Note[];
   topicImages?: readonly TopicImage[];
+  lessons?: readonly Lesson[];
 }
 
 export interface MergeOptions {
@@ -92,6 +120,9 @@ const emptyCounts = (): PlanCounts => ({
   newGallery: 0,
   updatedGallery: 0,
   unchangedGallery: 0,
+  newLessons: 0,
+  updatedLessons: 0,
+  unchangedLessons: 0,
 });
 
 function sameArray<T>(a: readonly T[], b: readonly T[]): boolean {
@@ -117,6 +148,38 @@ export function cardContentEquals(card: Card, content: CardContent): boolean {
   }
 }
 
+/** Hluboké porovnání JSON hodnot; chybějící pole = undefined, na pořadí klíčů nezáleží. */
+export function jsonEquals(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => jsonEquals(v, b[i]));
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const ra = a as Record<string, unknown>;
+    const rb = b as Record<string, unknown>;
+    const keys = new Set([...Object.keys(ra), ...Object.keys(rb)]);
+    return [...keys].every((k) => jsonEquals(ra[k], rb[k]));
+  }
+  return false;
+}
+
+/** Má lekce stejný obsah jako importovaná? */
+export function lessonContentEquals(lesson: LessonContent, content: LessonContent): boolean {
+  const pick = (l: LessonContent) => ({
+    title: l.title,
+    goals: l.goals,
+    reason: l.reason,
+    minutes: l.minutes,
+    difficulty: l.difficulty,
+    style: l.style,
+    source: l.source,
+    pages: l.pages,
+  });
+  return jsonEquals(pick(lesson), pick(content));
+}
+
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && new Set([...a, ...b]).size === new Set(a).size;
+
 export function buildMergePlan(file: ImportFile, existing: ExistingData, options: MergeOptions = {}): MergePlan {
   // Předmět: buď zvolený, nebo podle normalizovaného názvu.
   const subject =
@@ -138,6 +201,15 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
   }
   const rewrite = (md: string) => (pathMap.size ? rewriteImageTargets(md, pathMap) : md);
 
+  // Lekce předmětu podle id ze souboru; lekce ze souboru je „známá“ i když je nová.
+  const subjectLessons = subject ? (existing.lessons ?? []).filter((l) => l.subjectId === subject.id) : [];
+  const lessonsByKey = new Map(subjectLessons.filter((l) => l.sourceKey).map((l) => [l.sourceKey as string, l]));
+  const fileLessonKeys = new Set(file.okruhy.flatMap((t) => (t.lekce ?? []).map((l) => l.id)));
+  const knownLesson = (key: string) => fileLessonKeys.has(key) || lessonsByKey.has(key);
+  const warnings: string[] = [];
+  const dropped = (where: string, what: string, key: string) =>
+    warnings.push(`${where}: ${what} "${key}" není v balíčku ani v aplikaci – vazba se vynechá.`);
+
   const topicPlans = new Map<string, TopicPlan>();
 
   for (const t of file.okruhy) {
@@ -145,7 +217,7 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
     let plan = topicPlans.get(key);
     if (!plan) {
       const existingTopic = subjectTopics.find((et) => normalizeName(et.name) === key);
-      plan = { name: existingTopic?.name ?? t.nazev.trim(), existingId: existingTopic?.id, cards: [], notes: [], gallery: [], counts: emptyCounts() };
+      plan = { name: existingTopic?.name ?? t.nazev.trim(), existingId: existingTopic?.id, cards: [], notes: [], gallery: [], lessons: [], counts: emptyCounts() };
       topicPlans.set(key, plan);
     }
     const topicId = plan.existingId;
@@ -189,17 +261,26 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
           (c) => !usedCards.has(c.id) && normalizeName(c.question) === q && (!ic.id || !c.sourceKey || c.sourceKey === ic.id),
         );
       }
+      let lessonLink: CardPlan['lessonLink'];
+      if (ic.lekce) {
+        if (knownLesson(ic.lekce)) lessonLink = { key: ic.lekce, ...(ic.stranka && { pageId: ic.stranka }) };
+        else dropped(`Okruh „${t.nazev}“, karta „${ic.otazka.slice(0, 40)}“`, 'lekce', ic.lekce);
+      }
+      const link = lessonLink ? { lessonLink } : {};
       if (match) {
         usedCards.add(match.id);
         // Zdroj a obrázek, které import neuvádí, zůstanou (např. ručně přidané).
         if (content.source === undefined && match.source) content.source = match.source;
         if (content.image === undefined && match.image) content.image = match.image;
-        const unchanged = cardContentEquals(match, content) && match.topicId === topicId && (!ic.id || match.sourceKey === ic.id);
-        plan.cards.push({ action: unchanged ? 'unchanged' : 'update', existingId: match.id, content, sourceKey: ic.id ?? match.sourceKey });
+        const linkUnchanged =
+          !lessonLink ||
+          (match.lessonId !== undefined && match.lessonId === lessonsByKey.get(lessonLink.key)?.id && (match.lessonPageId ?? '') === (lessonLink.pageId ?? ''));
+        const unchanged = cardContentEquals(match, content) && match.topicId === topicId && (!ic.id || match.sourceKey === ic.id) && linkUnchanged;
+        plan.cards.push({ action: unchanged ? 'unchanged' : 'update', existingId: match.id, content, sourceKey: ic.id ?? match.sourceKey, ...link });
         if (unchanged) plan.counts.unchangedCards++;
         else plan.counts.updatedCards++;
       } else {
-        plan.cards.push({ action: 'new', content, sourceKey: ic.id });
+        plan.cards.push({ action: 'new', content, sourceKey: ic.id, ...link });
         plan.counts.newCards++;
       }
     }
@@ -240,6 +321,42 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
         plan.counts.newNotes++;
       }
     }
+
+    for (const il of t.lekce ?? []) {
+      const content = importLessonToContent(il, { rewrite });
+      const where = `Lekce „${il.nazev}“`;
+      const resolve = (keys: readonly string[] | undefined, what: string) =>
+        [...new Set(keys ?? [])].filter((k) => {
+          if (knownLesson(k)) return true;
+          dropped(where, what, k);
+          return false;
+        });
+      const prerequisiteKeys = resolve(il.predpoklady, 'předpoklad');
+      const followUpKeys = resolve(il.navaznosti, 'návaznost');
+      const match = lessonsByKey.get(il.id);
+      if (match) {
+        // Vazby na lekce bez id ze souboru přidal uživatel ručně – zůstanou.
+        const manual = (ids: readonly string[]) =>
+          ids.filter((id) => {
+            const target = subjectLessons.find((l) => l.id === id);
+            return !!target && !target.sourceKey;
+          });
+        const keptPrerequisites = manual(match.prerequisites);
+        const keptFollowUps = manual(match.followUps);
+        const idsOf = (keys: string[], kept: string[]) => [...keys.map((k) => lessonsByKey.get(k)?.id ?? `new:${k}`), ...kept];
+        const unchanged =
+          match.topicId === topicId &&
+          lessonContentEquals(match, content) &&
+          sameSet(match.prerequisites, idsOf(prerequisiteKeys, keptPrerequisites)) &&
+          sameSet(match.followUps, idsOf(followUpKeys, keptFollowUps));
+        plan.lessons.push({ action: unchanged ? 'unchanged' : 'update', existingId: match.id, sourceKey: il.id, content, prerequisiteKeys, followUpKeys, keptPrerequisites, keptFollowUps });
+        if (unchanged) plan.counts.unchangedLessons++;
+        else plan.counts.updatedLessons++;
+      } else {
+        plan.lessons.push({ action: 'new', sourceKey: il.id, content, prerequisiteKeys, followUpKeys, keptPrerequisites: [], keptFollowUps: [] });
+        plan.counts.newLessons++;
+      }
+    }
   }
 
   const topics = [...topicPlans.values()];
@@ -247,7 +364,32 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
   for (const t of topics) {
     for (const k of Object.keys(totals) as (keyof PlanCounts)[]) totals[k] += t.counts[k];
   }
-  return { subject: { name: subject?.name ?? file.predmet.trim(), existingId: subject?.id }, topics, totals };
+  const errors: string[] = [];
+  // Kruh v předpokladech přes lekce souboru i uložené lekce předmětu.
+  const planLessons = topics.flatMap((t) => t.lessons);
+  const planned = new Set(planLessons.map((l) => l.existingId).filter((id): id is string => !!id));
+  const nodeOf = (key: string) => lessonsByKey.get(key)?.id ?? `new:${key}`;
+  const edges = new Map<string, string[]>();
+  for (const l of subjectLessons) if (!planned.has(l.id)) edges.set(l.id, l.prerequisites);
+  for (const l of planLessons) edges.set(l.existingId ?? `new:${l.sourceKey}`, [...l.prerequisiteKeys.map(nodeOf), ...l.keptPrerequisites]);
+  const cycle = findCycle(edges);
+  if (cycle) {
+    const label = (node: string) => (node.startsWith('new:') ? node.slice(4) : (subjectLessons.find((l) => l.id === node)?.sourceKey ?? subjectLessons.find((l) => l.id === node)?.title ?? node));
+    errors.push(`Předpoklady tvoří kruh (i přes lekce uložené v aplikaci): ${cycle.map(label).join(' → ')}.`);
+  }
+
+  const style = file.styl
+    ? { value: file.styl, ...(file.stylZduvodneni?.trim() && { reason: file.stylZduvodneni.trim() }), apply: !subject || !subject.style }
+    : undefined;
+
+  return {
+    subject: { name: subject?.name ?? file.predmet.trim(), existingId: subject?.id },
+    ...(style && { style }),
+    topics,
+    totals,
+    warnings,
+    errors,
+  };
 }
 
 /** Má plán vůbec nějakou změnu? */
@@ -256,6 +398,7 @@ export function planHasChanges(plan: MergePlan): boolean {
   return (
     !plan.subject.existingId ||
     plan.topics.some((x) => !x.existingId) ||
-    t.newCards + t.updatedCards + t.newNotes + t.updatedNotes + t.newGallery + t.updatedGallery > 0
+    !!plan.style?.apply ||
+    t.newCards + t.updatedCards + t.newNotes + t.updatedNotes + t.newGallery + t.updatedGallery + t.newLessons + t.updatedLessons > 0
   );
 }

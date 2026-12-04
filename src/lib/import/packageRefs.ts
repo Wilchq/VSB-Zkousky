@@ -1,5 +1,5 @@
 import { markdownImages } from '../images';
-import type { ImportCard, ImportFile } from './format';
+import type { ImportBlock, ImportCard, ImportFile } from './format';
 
 export interface PackageImageRef {
   /** Cesta v balíčku, např. obrazky/bunka.webp */
@@ -18,6 +18,31 @@ function cardTexts(card: ImportCard): string[] {
   if (card.typ === 'flashcard' || card.typ === 'open') texts.push(card.odpoved);
   if (card.typ === 'mcq') texts.push(...card.moznosti);
   return texts;
+}
+
+function blockTexts(block: ImportBlock): string[] {
+  switch (block.typ) {
+    case 'text':
+    case 'pomucka':
+    case 'hacek':
+      return [block.obsah];
+    case 'odhadni':
+      return [block.otazka, block.odhaleni, ...(block.moznosti ?? [])];
+    case 'proc':
+      return [block.otazka, block.odpoved];
+    case 'kontrola':
+      return [block.otazka, block.vysvetleni, ...(block.druh === 'mcq' ? block.moznosti : []), ...(block.druh === 'open' ? [block.odpoved] : [])];
+    case 'vlastnimi-slovy':
+      return [block.zadani, block.vzor];
+    case 'kroky':
+      return [block.nadpis ?? '', block.zadani ?? '', ...block.kroky.flatMap((k) => [k.obsah, k.proc])];
+    case 'rozbal':
+      return [block.nadpis, block.obsah];
+    case 'shrnuti':
+      return block.body;
+    case 'pojmy':
+      return block.pojmy.flatMap((t) => [t.pojem, t.vyznam]);
+  }
 }
 
 /** Všechny odkazy na soubory obrázků v balíčku (galerie, obrázky karet, Markdown). */
@@ -40,6 +65,16 @@ export function collectPackageImageRefs(file: ImportFile): PackageImageRef[] {
         }
       }
     });
+    for (const lesson of topic.lekce ?? []) {
+      const add = (text: string, where: string) => {
+        for (const img of markdownImages(text)) if (isPackageTarget(img.target)) refs.push({ path: img.target, location: where });
+      };
+      const l = `${t}, lekce „${lesson.nazev}“`;
+      for (const text of [...lesson.cil, lesson.proc ?? '']) add(text, l);
+      lesson.stranky.forEach((page, i) => {
+        for (const block of page.bloky) for (const text of blockTexts(block)) add(text, `${l}, stránka ${i + 1}`);
+      });
+    }
   }
   return refs;
 }

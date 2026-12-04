@@ -41,7 +41,7 @@ describe('záloha', () => {
     expect(parsed.backup?.data.examAttempts).toEqual([]);
   });
 
-  it('stará záloha verze 1 (bez obrázků) se převede na verzi 2', () => {
+  it('stará záloha verze 1 (bez obrázků) se převede na aktuální verzi', () => {
     const v1 = {
       format: 'studijni-zaloha',
       verzeSchematu: 1,
@@ -50,16 +50,46 @@ describe('záloha', () => {
         ...SAMPLE_BACKUP_DATA,
         images: undefined,
         topicImages: undefined,
+        lessons: undefined,
+        lessonProgress: undefined,
+        blockResponses: undefined,
+        lessonActivity: undefined,
+        subjects: SAMPLE_BACKUP_DATA.subjects.map(({ style: _s, ...x }) => x),
         notes: SAMPLE_BACKUP_DATA.notes.map(({ imageRefs: _r, ...n }) => ({ ...n, content: '# x' })),
-        cards: SAMPLE_BACKUP_DATA.cards.map(({ imageRefs: _r, ...c }) => c),
+        cards: SAMPLE_BACKUP_DATA.cards.map(({ imageRefs: _r, lessonId: _l, lessonPageId: _p, ...c }) => c),
       },
     };
     const parsed = parseBackupText(JSON.stringify(v1));
     expect(parsed.errors).toEqual([]);
     expect(parsed.migratedFrom).toBe(1);
-    expect(parsed.backup?.verzeSchematu).toBe(2);
+    expect(parsed.backup?.verzeSchematu).toBe(SCHEMA_VERSION);
+    expect(parsed.backup?.data.lessons).toEqual([]);
     expect(parsed.backup?.data.cards.every((c) => Array.isArray(c.imageRefs) && c.imageRefs.length === 0)).toBe(true);
     expect(parsed.backup?.data.images).toEqual([]);
+  });
+
+  it('záloha verze 2 (bez lekcí) se převede na verzi 3 beze změny dat', () => {
+    const { lessons: _a, lessonProgress: _b, blockResponses: _c, lessonActivity: _d, ...rest } = SAMPLE_BACKUP_DATA;
+    const v2 = {
+      format: 'studijni-zaloha',
+      verzeSchematu: 2,
+      exportovano: '2026-01-01T00:00:00.000Z',
+      data: {
+        ...rest,
+        subjects: rest.subjects.map(({ style: _s, ...x }) => x),
+        cards: rest.cards.map(({ lessonId: _l, lessonPageId: _p, ...c }) => c),
+      },
+    };
+    const parsed = parseBackupText(JSON.stringify(v2));
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.migratedFrom).toBe(2);
+    expect(parsed.backup?.verzeSchematu).toBe(3);
+    expect(parsed.backup?.data.lessons).toEqual([]);
+    expect(parsed.backup?.data.lessonProgress).toEqual([]);
+    expect(parsed.backup?.data.blockResponses).toEqual([]);
+    expect(parsed.backup?.data.lessonActivity).toEqual([]);
+    expect(parsed.backup?.data.cards).toHaveLength(3);
+    expect(parsed.backup?.data.images).toEqual(SAMPLE_BACKUP_DATA.images);
   });
 
   it('chybějící migrace = srozumitelná chyba', () => {

@@ -6,7 +6,7 @@ import type { ImageMeta, TopicImage } from '../../lib/model';
 
 /** Tabulky potřebné pro práci s obrázky v transakci. */
 export function imageTables(db: AppDB) {
-  return [db.images, db.imageBlobs, db.imageThumbs, db.topicImages, db.cards, db.notes];
+  return [db.images, db.imageBlobs, db.imageThumbs, db.topicImages, db.cards, db.notes, db.lessons];
 }
 
 export async function sha256OfBuffer(data: ArrayBuffer): Promise<string> {
@@ -50,12 +50,13 @@ export async function saveImage(db: AppDB, processed: ProcessedImage, now: numbe
 
 /** Je obrázek ještě někde použitý (karta, poznámka, galerie)? */
 export async function isImageUsed(db: AppDB, id: string): Promise<boolean> {
-  const [cards, notes, gallery] = await Promise.all([
+  const [cards, notes, gallery, lessons] = await Promise.all([
     db.cards.where('imageRefs').equals(id).count(),
     db.notes.where('imageRefs').equals(id).count(),
     db.topicImages.where('imageId').equals(id).count(),
+    db.lessons.where('imageRefs').equals(id).count(),
   ]);
-  return cards + notes + gallery > 0;
+  return cards + notes + gallery + lessons > 0;
 }
 
 /**
@@ -88,6 +89,7 @@ export async function findUnusedImages(db: AppDB): Promise<ImageMeta[]> {
   await db.cards.each((c) => c.imageRefs?.forEach((r) => used.add(r)));
   await db.notes.each((n) => n.imageRefs?.forEach((r) => used.add(r)));
   await db.topicImages.each((t) => used.add(t.imageId));
+  await db.lessons.each((l) => l.imageRefs?.forEach((r) => used.add(r)));
   return all.filter((i) => !used.has(i.id));
 }
 

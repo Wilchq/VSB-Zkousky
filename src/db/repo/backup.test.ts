@@ -69,11 +69,51 @@ describe('upgrade databáze 1 → 2', () => {
     old.close();
 
     const upgraded = createDb(name);
-    expect(upgraded.verno).toBe(2);
+    expect(upgraded.verno).toBe(3);
     expect(await upgraded.cards.get('c1')).toMatchObject({ question: 'Q', starred: true, imageRefs: [] });
     expect(await upgraded.notes.get('n1')).toMatchObject({ content: 'x', imageRefs: [] });
     expect(await upgraded.reviewStates.get('c1')).toMatchObject({ intervalDays: 9 });
     expect(await upgraded.images.count()).toBe(0);
+    upgraded.close();
+    await upgraded.delete();
+  });
+});
+
+describe('upgrade databáze 2 → 3', () => {
+  it('data z verze 2 zůstanou beze změny a přibudou prázdné tabulky lekcí', async () => {
+    const name = `upgrade-${n++}`;
+    const old = new Dexie(name);
+    old.version(2).stores({
+      subjects: 'id, name, isSample',
+      topics: 'id, subjectId, [subjectId+order]',
+      notes: 'id, topicId, sourceKey, *imageRefs',
+      cards: 'id, topicId, type, sourceKey, starred, *imageRefs',
+      reviewStates: 'cardId, dueDay, state',
+      reviewLogs: 'id, cardId, topicId, subjectId, studyDay, timestamp, mode',
+      studySessions: 'id, startedAt, subjectId',
+      examAttempts: 'id, subjectId, finishedAt',
+      activeRuns: 'id, kind',
+      contentSync: 'fileKey',
+      settings: 'id',
+      images: 'id, createdAt',
+      imageBlobs: 'id',
+      imageThumbs: 'id',
+      topicImages: 'id, topicId, imageId, [topicId+order], sourceKey',
+    });
+    await old.table('subjects').add({ id: 's1', name: 'Bio', color: 'green', isSample: false, createdAt: 1 });
+    await old.table('cards').add({ id: 'c1', topicId: 't1', type: 'flashcard', question: 'Q', answer: 'A', tags: [], starred: false, imageRefs: ['x'], createdAt: 1, updatedAt: 1 });
+    await old.table('reviewStates').add({ cardId: 'c1', ease: 2.5, intervalDays: 9, reps: 3, lapses: 0, dueDay: '2026-01-01', state: 'review' });
+    await old.table('topicImages').add({ id: 'g1', topicId: 't1', imageId: 'x', caption: 'C', order: 0 });
+    old.close();
+
+    const upgraded = createDb(name);
+    expect(upgraded.verno).toBe(3);
+    expect(await upgraded.cards.get('c1')).toEqual({ id: 'c1', topicId: 't1', type: 'flashcard', question: 'Q', answer: 'A', tags: [], starred: false, imageRefs: ['x'], createdAt: 1, updatedAt: 1 });
+    expect(await upgraded.reviewStates.get('c1')).toMatchObject({ intervalDays: 9 });
+    expect(await upgraded.topicImages.count()).toBe(1);
+    expect(await upgraded.lessons.count()).toBe(0);
+    expect(await upgraded.lessonProgress.count()).toBe(0);
+    expect(await upgraded.cards.where('lessonId').equals('x').count()).toBe(0);
     upgraded.close();
     await upgraded.delete();
   });

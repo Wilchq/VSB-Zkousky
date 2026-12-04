@@ -2,11 +2,11 @@ import type { BackupData } from './backup';
 
 /** Testovací data zálohy (všechny tabulky). */
 export const SAMPLE_BACKUP_DATA: BackupData = {
-  subjects: [{ id: 's1', name: 'Bio', color: 'green', examDate: '2026-06-01', isSample: false, createdAt: 1 }],
+  subjects: [{ id: 's1', name: 'Bio', color: 'green', examDate: '2026-06-01', isSample: false, createdAt: 1, style: 'porozumeni' }],
   topics: [{ id: 't1', subjectId: 's1', name: 'Buňka', order: 0 }],
   notes: [{ id: 'n1', topicId: 't1', title: 'N', content: `![Schéma](obrazek:${'a'.repeat(64)})`, imageRefs: ['a'.repeat(64)], updatedAt: 2 }],
   cards: [
-    { id: 'c1', topicId: 't1', type: 'flashcard', question: 'Q', answer: 'A', tags: ['a'], starred: true, imageRefs: [], createdAt: 3, updatedAt: 3 },
+    { id: 'c1', topicId: 't1', type: 'flashcard', question: 'Q', answer: 'A', tags: ['a'], starred: true, imageRefs: [], lessonId: 'les1', lessonPageId: 'uvod', createdAt: 3, updatedAt: 3 },
     { id: 'c2', topicId: 't1', type: 'mcq', question: 'Q2', options: ['a', 'b'], correctIndex: 1, tags: [], starred: false, imageRefs: [], sourceKey: 'bio-1', createdAt: 4, updatedAt: 4 },
     { id: 'c3', topicId: 't1', type: 'truefalse', question: 'T', correctBool: false, explanation: 'E', tags: [], starred: false, imageRefs: [], createdAt: 5, updatedAt: 5 },
   ],
@@ -25,5 +25,52 @@ export const SAMPLE_BACKUP_DATA: BackupData = {
   ],
   images: [{ id: 'a'.repeat(64), mime: 'image/svg+xml', width: 10, height: 10, bytes: 3, createdAt: 1 }],
   topicImages: [{ id: 'g1', topicId: 't1', imageId: 'a'.repeat(64), caption: 'Schéma', source: 'Přednáška 1', order: 0, sourceKey: 'obrazky/a.svg' }],
+  lessons: [
+    {
+      id: 'les1',
+      subjectId: 's1',
+      topicId: 't1',
+      order: 0,
+      title: 'Proč buňka potřebuje energii',
+      goals: ['vysvětlit ATP'],
+      prerequisites: [],
+      followUps: [],
+      reason: 'Základ všeho dalšího.',
+      minutes: 12,
+      difficulty: 1,
+      style: 'pamet',
+      pages: [
+        {
+          id: 'uvod',
+          title: 'Úvod',
+          blocks: [
+            { type: 'text', content: `Text ![Schéma](obrazek:${'a'.repeat(64)})` },
+            { type: 'estimate', id: 'odhad', question: 'Kde?', options: ['A', 'B'], reveal: 'Tady.' },
+            { type: 'why', id: 'proc', question: 'Proč?', answer: 'Protože.' },
+            { type: 'check', id: 'k1', kind: 'mcq', question: 'Q', options: ['a', 'b'], correctIndex: 1, explanation: 'E', required: true },
+            { type: 'check', id: 'k2', kind: 'truefalse', question: 'Q', correctBool: false, explanation: 'E', required: false },
+            { type: 'check', id: 'k3', kind: 'open', question: 'Q', answer: 'A', explanation: 'E', required: false },
+            { type: 'ownWords', id: 'v1', prompt: 'Vysvětli', model: 'Vzor' },
+            { type: 'steps', id: 'kr', title: 'Výpočet', steps: [{ content: '1', why: 'a' }, { content: '2', why: 'b' }] },
+            { type: 'expand', title: 'Víc', content: 'Detail' },
+            { type: 'mnemonic', content: 'Pomůcka' },
+            { type: 'hook', content: 'Háček' },
+            { type: 'summary', points: ['Bod'] },
+            { type: 'terms', terms: [{ term: 'ATP', meaning: 'energie', pageId: 'uvod' }] },
+          ],
+        },
+      ],
+      sourceKey: 'bio-l1',
+      imageRefs: ['a'.repeat(64)],
+      createdAt: 6,
+      updatedAt: 6,
+    },
+  ],
+  lessonProgress: [{ lessonId: 'les1', subjectId: 's1', startedAt: 7, lastPageId: 'uvod', lastOpenedAt: 8, completedAt: 9, cardsReleasedAt: 9, readingMs: 60000 }],
+  blockResponses: [
+    { id: 'les1:k1', lessonId: 'les1', blockKey: 'k1', kind: 'check', answerIndex: 1, correct: true, revealed: true, attempts: 1, answeredAt: 8, studyDay: '2026-04-24' },
+    { id: 'les1:v1', lessonId: 'les1', blockKey: 'v1', kind: 'ownWords', answerText: 'Moje', selfRating: 'castecne', revealed: true, attempts: 2, answeredAt: 8, studyDay: '2026-04-24' },
+  ],
+  lessonActivity: [{ id: '2026-04-24:les1', lessonId: 'les1', subjectId: 's1', studyDay: '2026-04-24', readingMs: 60000 }],
 };
 

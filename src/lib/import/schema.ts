@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import type { ImportCard, ImportFile, ImportImage, ImportNote, ImportTopic } from './format';
+import type { ImportBlock, ImportCard, ImportFile, ImportImage, ImportLesson, ImportNote, ImportPage, ImportTopic } from './format';
 
 /**
- * Sdílené zod schéma importního formátu (verze 1 a 2).
+ * Sdílené zod schéma importního formátu (verze 1, 2 a 3).
  * Používá ho import v aplikaci, validace `content/` (scripts/validate-content.ts) i převod do modelu.
  */
 
@@ -34,6 +34,36 @@ const imageSchema = z
     }
   });
 
+type IssueFn = (message: string, path: string) => void;
+
+/** Pravidla pro výběr z možností (karta mcq i blok kontrola). */
+function checkChoices(moznosti: string[] | undefined, spravna: unknown, label: string, ofLabel: string, issue: IssueFn) {
+  if (moznosti === undefined) {
+    issue(`${label} vyžaduje pole „moznosti“`, 'moznosti');
+  } else {
+    const opts = moznosti.map((o) => o.trim());
+    if (opts.length < 2 || opts.length > 6) issue(`pole „moznosti“ musí mít 2–6 položek (má ${opts.length})`, 'moznosti');
+    if (opts.some((o) => !o)) issue('položky v „moznosti“ nesmí být prázdné', 'moznosti');
+    if (new Set(opts).size !== opts.length) issue('položky v „moznosti“ se nesmí opakovat', 'moznosti');
+  }
+  if (spravna === undefined) issue(`${label} vyžaduje pole „spravna“ (index správné možnosti od 0)`, 'spravna');
+  else if (typeof spravna !== 'number' || !Number.isInteger(spravna) || spravna < 0) {
+    issue(`„spravna“ u ${ofLabel} musí být celé číslo od 0 (je ${JSON.stringify(spravna)})`, 'spravna');
+  } else if (moznosti && spravna >= moznosti.length) {
+    issue(`„spravna“ je ${spravna}, ale možností je jen ${moznosti.length} (počítá se od 0)`, 'spravna');
+  }
+}
+
+function checkBool(spravna: unknown, label: string, ofLabel: string, issue: IssueFn) {
+  if (spravna === undefined) issue(`${label} vyžaduje pole „spravna“ (true nebo false)`, 'spravna');
+  else if (typeof spravna !== 'boolean') issue(`„spravna“ u ${ofLabel} musí být true nebo false (je ${JSON.stringify(spravna)})`, 'spravna');
+}
+
+function requireText(value: string | undefined, field: string, label: string, issue: IssueFn) {
+  if (value === undefined) issue(`${label} vyžaduje pole „${field}“`, field);
+  else if (!value.trim()) issue(`pole „${field}“ nesmí být prázdné`, field);
+}
+
 const cardSchema = z
   .object({
     id: idSchema.optional(),
@@ -47,9 +77,12 @@ const cardSchema = z
     zdroj: z.string().optional(),
     obrazek: z.string().optional(),
     obrazekPopis: z.string().optional(),
+    lekce: idSchema.optional(),
+    stranka: idSchema.optional(),
   })
   .superRefine((card, ctx) => {
     const issue = (message: string, path: string) => ctx.addIssue({ code: 'custom', message, path: [path] });
+    if (card.stranka !== undefined && card.lekce === undefined) issue('pole „stranka“ jde použít jen spolu s „lekce“', 'stranka');
     if (card.obrazek !== undefined && !IMAGE_PATH_PATTERN.test(card.obrazek)) {
       issue(`„obrazek“ ${JSON.stringify(card.obrazek)} ${IMAGE_PATH_HINT}`, 'obrazek');
     }
@@ -59,30 +92,183 @@ const cardSchema = z
         if (card.odpoved === undefined) issue(`typ „${card.typ}“ vyžaduje pole „odpoved“`, 'odpoved');
         else if (!card.odpoved.trim()) issue('pole „odpoved“ nesmí být prázdné', 'odpoved');
         break;
-      case 'mcq': {
-        if (card.moznosti === undefined) {
-          issue('typ „mcq“ vyžaduje pole „moznosti“', 'moznosti');
-        } else {
-          const opts = card.moznosti.map((o) => o.trim());
-          if (opts.length < 2 || opts.length > 6) issue(`pole „moznosti“ musí mít 2–6 položek (má ${opts.length})`, 'moznosti');
-          if (opts.some((o) => !o)) issue('položky v „moznosti“ nesmí být prázdné', 'moznosti');
-          if (new Set(opts).size !== opts.length) issue('položky v „moznosti“ se nesmí opakovat', 'moznosti');
-        }
-        if (card.spravna === undefined) issue('typ „mcq“ vyžaduje pole „spravna“ (index správné možnosti od 0)', 'spravna');
-        else if (typeof card.spravna !== 'number' || !Number.isInteger(card.spravna) || card.spravna < 0) {
-          issue(`„spravna“ u typu „mcq“ musí být celé číslo od 0 (je ${JSON.stringify(card.spravna)})`, 'spravna');
-        } else if (card.moznosti && card.spravna >= card.moznosti.length) {
-          issue(`„spravna“ je ${card.spravna}, ale možností je jen ${card.moznosti.length} (počítá se od 0)`, 'spravna');
-        }
+      case 'mcq':
+        checkChoices(card.moznosti, card.spravna, 'typ „mcq“', 'typu „mcq“', issue);
         break;
-      }
       case 'truefalse':
-        if (card.spravna === undefined) issue('typ „truefalse“ vyžaduje pole „spravna“ (true nebo false)', 'spravna');
-        else if (typeof card.spravna !== 'boolean') {
-          issue(`„spravna“ u typu „truefalse“ musí být true nebo false (je ${JSON.stringify(card.spravna)})`, 'spravna');
-        }
+        checkBool(card.spravna, 'typ „truefalse“', 'typu „truefalse“', issue);
         break;
     }
+  });
+
+
+/* ---------- Verze 3: lekce ---------- */
+
+export const LEARNING_STYLES = ['porozumeni', 'pamet', 'mix'] as const;
+export const BLOCK_TYPES = ['text', 'odhadni', 'proc', 'kontrola', 'vlastnimi-slovy', 'kroky', 'rozbal', 'pomucka', 'hacek', 'shrnuti', 'pojmy'] as const;
+export const CHECK_KINDS = ['mcq', 'truefalse', 'open'] as const;
+export const LESSON_LIMITS = { lessonsPerFile: 100, pagesPerLesson: 30, blocksPerPage: 20, goals: 6, steps: [2, 15], points: 10, terms: 30 } as const;
+
+/** Pole, která jednotlivé typy bloků používají (kromě „typ“ a „id“) – pro varování o neznámých polích. */
+export const BLOCK_FIELDS: Record<(typeof BLOCK_TYPES)[number], string[]> = {
+  text: ['obsah'],
+  odhadni: ['otazka', 'odhaleni', 'moznosti'],
+  proc: ['otazka', 'odpoved'],
+  kontrola: ['druh', 'otazka', 'moznosti', 'spravna', 'odpoved', 'vysvetleni', 'povinna'],
+  'vlastnimi-slovy': ['zadani', 'vzor'],
+  kroky: ['nadpis', 'zadani', 'kroky'],
+  rozbal: ['nadpis', 'obsah'],
+  pomucka: ['obsah'],
+  hacek: ['obsah'],
+  shrnuti: ['body'],
+  pojmy: ['pojmy'],
+};
+
+const blockSchema = z
+  .object({
+    typ: z.string(),
+    id: idSchema.optional(),
+    obsah: z.string().optional(),
+    otazka: z.string().optional(),
+    odhaleni: z.string().optional(),
+    odpoved: z.string().optional(),
+    moznosti: z.array(z.string()).optional(),
+    spravna: z.unknown().optional(),
+    druh: z.string().optional(),
+    vysvetleni: z.string().optional(),
+    povinna: z.boolean().optional(),
+    zadani: z.string().optional(),
+    vzor: z.string().optional(),
+    nadpis: z.string().optional(),
+    kroky: z.array(z.object({ obsah: text, proc: text })).optional(),
+    body: z.array(text).optional(),
+    pojmy: z.array(z.object({ pojem: text, vyznam: text, stranka: idSchema.optional() })).optional(),
+  })
+  .superRefine((b, ctx) => {
+    const issue: IssueFn = (message, path) => ctx.addIssue({ code: 'custom', message, path: [path] });
+    const label = `blok „${b.typ}“`;
+    const need = (field: 'obsah' | 'otazka' | 'odhaleni' | 'odpoved' | 'vysvetleni' | 'zadani' | 'vzor' | 'nadpis') => requireText(b[field], field, label, issue);
+    const count = (field: string, n: number | undefined, min: number, max: number) => {
+      if (n === undefined) issue(`${label} vyžaduje pole „${field}“`, field);
+      else if (n < min || n > max) issue(`pole „${field}“ musí mít ${min}–${max} položek (má ${n})`, field);
+    };
+    switch (b.typ) {
+      case 'text':
+      case 'pomucka':
+      case 'hacek':
+        need('obsah');
+        break;
+      case 'odhadni':
+        need('otazka');
+        need('odhaleni');
+        if (b.moznosti !== undefined) {
+          const opts = b.moznosti.map((o) => o.trim());
+          count('moznosti', opts.length, 2, 6);
+          if (opts.some((o) => !o)) issue('položky v „moznosti“ nesmí být prázdné', 'moznosti');
+        }
+        break;
+      case 'proc':
+        need('otazka');
+        need('odpoved');
+        break;
+      case 'kontrola':
+        need('otazka');
+        need('vysvetleni');
+        if (b.druh === undefined) issue('blok „kontrola“ vyžaduje pole „druh“ (mcq, truefalse nebo open)', 'druh');
+        else if (b.druh === 'mcq') checkChoices(b.moznosti, b.spravna, 'blok „kontrola“ druhu „mcq“', 'druhu „mcq“', issue);
+        else if (b.druh === 'truefalse') checkBool(b.spravna, 'blok „kontrola“ druhu „truefalse“', 'druhu „truefalse“', issue);
+        else if (b.druh === 'open') requireText(b.odpoved, 'odpoved', 'blok „kontrola“ druhu „open“', issue);
+        else issue(`neznámý druh ${JSON.stringify(b.druh)} – povolené jsou mcq, truefalse, open`, 'druh');
+        break;
+      case 'vlastnimi-slovy':
+        need('zadani');
+        need('vzor');
+        break;
+      case 'kroky':
+        count('kroky', b.kroky?.length, LESSON_LIMITS.steps[0], LESSON_LIMITS.steps[1]);
+        break;
+      case 'rozbal':
+        need('nadpis');
+        need('obsah');
+        break;
+      case 'shrnuti':
+        count('body', b.body?.length, 1, LESSON_LIMITS.points);
+        break;
+      case 'pojmy':
+        count('pojmy', b.pojmy?.length, 1, LESSON_LIMITS.terms);
+        break;
+      default:
+        issue(`neznámý typ bloku ${JSON.stringify(b.typ)} – povolené jsou ${BLOCK_TYPES.join(', ')}`, 'typ');
+    }
+  });
+
+const pageSchema = z
+  .object({
+    id: idSchema.optional(),
+    nadpis: z.string().optional(),
+    bloky: z.array(blockSchema).min(1),
+  })
+  .superRefine((p, ctx) => {
+    if (p.bloky.length > LESSON_LIMITS.blocksPerPage) {
+      ctx.addIssue({ code: 'custom', message: `stránka má ${p.bloky.length} bloků – nejvýš ${LESSON_LIMITS.blocksPerPage}, rozděl ji na víc stránek`, path: ['bloky'] });
+    }
+  });
+
+/** Celé číslo v rozsahu – vlastní hláška místo obecné chyby zod. */
+function intInRange(value: unknown, field: string, min: number, max: number, ctx: z.RefinementCtx) {
+  if (value === undefined) return;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    ctx.addIssue({ code: 'custom', message: `pole „${field}“ musí být celé číslo ${min}–${max} (je ${JSON.stringify(value)})`, path: [field] });
+  }
+}
+
+const lessonSchema = z
+  .object({
+    id: idSchema,
+    nazev: text,
+    cil: z.array(text).min(1),
+    predpoklady: z.array(idSchema).optional(),
+    navaznosti: z.array(idSchema).optional(),
+    proc: z.string().optional(),
+    minuty: z.unknown().optional(),
+    obtiznost: z.unknown().optional(),
+    styl: z.enum(LEARNING_STYLES).optional(),
+    zdroj: z.string().optional(),
+    stranky: z.array(pageSchema).min(1),
+  })
+  .superRefine((l, ctx) => {
+    const issue = (message: string, path: PropertyKey[]) => ctx.addIssue({ code: 'custom', message, path });
+    if (l.cil.length > LESSON_LIMITS.goals) issue(`pole „cil“ může mít nejvýš ${LESSON_LIMITS.goals} položek (má ${l.cil.length})`, ['cil']);
+    intInRange(l.minuty, 'minuty', 3, 60, ctx);
+    intInRange(l.obtiznost, 'obtiznost', 1, 3, ctx);
+    if (l.stranky.length > LESSON_LIMITS.pagesPerLesson) {
+      issue(`lekce má ${l.stranky.length} stránek – nejvýš ${LESSON_LIMITS.pagesPerLesson}, rozděl ji na víc lekcí`, ['stranky']);
+    }
+    if (l.predpoklady?.includes(l.id)) issue(`lekce nemůže být svým vlastním předpokladem`, ['predpoklady']);
+    // Id stránek a bloků jsou unikátní v lekci.
+    const pageIds = new Set<string>();
+    const blockIds = new Set<string>();
+    l.stranky.forEach((p, i) => {
+      if (p.id) {
+        if (pageIds.has(p.id)) issue(`id stránky „${p.id}“ je v lekci dvakrát`, ['stranky', i, 'id']);
+        pageIds.add(p.id);
+      }
+      p.bloky.forEach((b, j) => {
+        if (!b.id) return;
+        if (blockIds.has(b.id)) issue(`id bloku „${b.id}“ je v lekci dvakrát`, ['stranky', i, 'bloky', j, 'id']);
+        blockIds.add(b.id);
+      });
+    });
+    // Odkazy pojmů na stránky lekce.
+    l.stranky.forEach((p, i) =>
+      p.bloky.forEach((b, j) =>
+        (b.pojmy ?? []).forEach((t, k) => {
+          if (t.stranka && !pageIds.has(t.stranka)) {
+            issue(`stránka „${t.stranka}“ v lekci není (pojem „${t.pojem}“)`, ['stranky', i, 'bloky', j, 'pojmy', k, 'stranka']);
+          }
+        }),
+      ),
+    );
   });
 
 const topicSchema = z
@@ -91,6 +277,7 @@ const topicSchema = z
     obrazky: z.array(imageSchema).optional(),
     poznamky: z.array(noteSchema).optional(),
     karty: z.array(cardSchema).optional(),
+    lekce: z.array(lessonSchema).optional(),
   })
   .superRefine((topic, ctx) => {
     const seen = new Set<string>();
@@ -102,15 +289,32 @@ const topicSchema = z
 
 export const importFileSchema = z
   .object({
-    verze: z.union([z.literal(1), z.literal(2)]),
+    verze: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     predmet: text,
+    styl: z.enum(LEARNING_STYLES).optional(),
+    stylZduvodneni: z.string().optional(),
     okruhy: z.array(topicSchema).min(1),
   })
   .superRefine((file, ctx) => {
+    const lessonCount = file.okruhy.reduce((n, t) => n + (t.lekce?.length ?? 0), 0);
+    if (lessonCount > LESSON_LIMITS.lessonsPerFile) {
+      ctx.addIssue({ code: 'custom', message: `soubor má ${lessonCount} lekcí – nejvýš ${LESSON_LIMITS.lessonsPerFile}, rozděl ho na víc balíčků`, path: [] });
+    }
+    if (file.verze === 3) return;
+    const onlyIn = (version: number) => (path: PropertyKey[], field: string) =>
+      ctx.addIssue({ code: 'custom', message: `pole „${field}“ je jen ve formátu verze ${version} – nastav "verze": ${version}`, path });
+    // Styl, lekce a vazby karet na lekci jsou jen ve verzi 3.
+    const v3 = onlyIn(3);
+    for (const f of ['styl', 'stylZduvodneni'] as const) if (file[f] !== undefined) v3([f], f);
+    file.okruhy.forEach((t, i) => {
+      if (t.lekce !== undefined) v3(['okruhy', i, 'lekce'], 'lekce');
+      (t.karty ?? []).forEach((c, j) => {
+        for (const f of ['lekce', 'stranka'] as const) if (c[f] !== undefined) v3(['okruhy', i, 'karty', j, f], f);
+      });
+    });
     if (file.verze !== 1) return;
-    // Obrázky a zdroje jsou jen ve verzi 2.
-    const v2 = (path: PropertyKey[], field: string) =>
-      ctx.addIssue({ code: 'custom', message: `pole „${field}“ je jen ve formátu verze 2 – nastav "verze": 2`, path });
+    // Obrázky a zdroje jsou od verze 2.
+    const v2 = onlyIn(2);
     file.okruhy.forEach((t, i) => {
       if (t.obrazky !== undefined) v2(['okruhy', i, 'obrazky'], 'obrazky');
       (t.poznamky ?? []).forEach((n, j) => {
@@ -137,6 +341,8 @@ export function toImportCard(c: ParsedCard): ImportCard {
     ...(c.zdroj !== undefined && { zdroj: c.zdroj }),
     ...(c.obrazek !== undefined && { obrazek: c.obrazek }),
     ...(c.obrazekPopis !== undefined && { obrazekPopis: c.obrazekPopis }),
+    ...(c.lekce !== undefined && { lekce: c.lekce }),
+    ...(c.stranka !== undefined && { stranka: c.stranka }),
   };
   switch (c.typ) {
     case 'flashcard':
@@ -150,10 +356,74 @@ export function toImportCard(c: ParsedCard): ImportCard {
   }
 }
 
+
+type ParsedBlock = z.infer<typeof blockSchema>;
+type ParsedLesson = z.infer<typeof lessonSchema>;
+
+/** Převede zvalidovaný blok na přesný typ importu. */
+export function toImportBlock(b: ParsedBlock): ImportBlock {
+  const id = b.id !== undefined ? { id: b.id } : {};
+  const s = (v: string | undefined) => v ?? '';
+  switch (b.typ) {
+    case 'odhadni':
+      return { typ: 'odhadni', ...id, otazka: s(b.otazka), odhaleni: s(b.odhaleni), ...(b.moznosti !== undefined && { moznosti: b.moznosti }) };
+    case 'proc':
+      return { typ: 'proc', ...id, otazka: s(b.otazka), odpoved: s(b.odpoved) };
+    case 'kontrola': {
+      const common = { typ: 'kontrola' as const, ...id, otazka: s(b.otazka), vysvetleni: s(b.vysvetleni), ...(b.povinna !== undefined && { povinna: b.povinna }) };
+      if (b.druh === 'mcq') return { ...common, druh: 'mcq', moznosti: b.moznosti ?? [], spravna: typeof b.spravna === 'number' ? b.spravna : 0 };
+      if (b.druh === 'truefalse') return { ...common, druh: 'truefalse', spravna: b.spravna === true };
+      return { ...common, druh: 'open', odpoved: s(b.odpoved) };
+    }
+    case 'vlastnimi-slovy':
+      return { typ: 'vlastnimi-slovy', ...id, zadani: s(b.zadani), vzor: s(b.vzor) };
+    case 'kroky':
+      return {
+        typ: 'kroky',
+        ...id,
+        ...(b.nadpis !== undefined && { nadpis: b.nadpis }),
+        ...(b.zadani !== undefined && { zadani: b.zadani }),
+        kroky: (b.kroky ?? []).map((k) => ({ obsah: k.obsah, proc: k.proc })),
+      };
+    case 'rozbal':
+      return { typ: 'rozbal', ...id, nadpis: s(b.nadpis), obsah: s(b.obsah) };
+    case 'pomucka':
+      return { typ: 'pomucka', ...id, obsah: s(b.obsah) };
+    case 'hacek':
+      return { typ: 'hacek', ...id, obsah: s(b.obsah) };
+    case 'shrnuti':
+      return { typ: 'shrnuti', ...id, body: b.body ?? [] };
+    case 'pojmy':
+      return { typ: 'pojmy', ...id, pojmy: (b.pojmy ?? []).map((t) => ({ pojem: t.pojem, vyznam: t.vyznam, ...(t.stranka !== undefined && { stranka: t.stranka }) })) };
+    default:
+      return { typ: 'text', ...id, obsah: s(b.obsah) };
+  }
+}
+
+function toImportLesson(l: ParsedLesson): ImportLesson {
+  return {
+    id: l.id,
+    nazev: l.nazev,
+    cil: l.cil,
+    ...(l.predpoklady !== undefined && { predpoklady: l.predpoklady }),
+    ...(l.navaznosti !== undefined && { navaznosti: l.navaznosti }),
+    ...(l.proc !== undefined && { proc: l.proc }),
+    ...(typeof l.minuty === 'number' && { minuty: l.minuty }),
+    ...((l.obtiznost === 1 || l.obtiznost === 2 || l.obtiznost === 3) && { obtiznost: l.obtiznost }),
+    ...(l.styl !== undefined && { styl: l.styl }),
+    ...(l.zdroj !== undefined && { zdroj: l.zdroj }),
+    stranky: l.stranky.map(
+      (p): ImportPage => ({ ...(p.id !== undefined && { id: p.id }), ...(p.nadpis !== undefined && { nadpis: p.nadpis }), bloky: p.bloky.map(toImportBlock) }),
+    ),
+  };
+}
+
 export function toImportFile(f: z.infer<typeof importFileSchema>): ImportFile {
   return {
     verze: f.verze,
     predmet: f.predmet,
+    ...(f.styl !== undefined && { styl: f.styl }),
+    ...(f.stylZduvodneni !== undefined && { stylZduvodneni: f.stylZduvodneni }),
     okruhy: f.okruhy.map(
       (t): ImportTopic => ({
         nazev: t.nazev,
@@ -164,6 +434,7 @@ export function toImportFile(f: z.infer<typeof importFileSchema>): ImportFile {
           (n): ImportNote => ({ ...(n.id !== undefined && { id: n.id }), nadpis: n.nadpis, obsah: n.obsah, ...(n.zdroj !== undefined && { zdroj: n.zdroj }) }),
         ),
         karty: (t.karty ?? []).map(toImportCard),
+        ...(t.lekce !== undefined && { lekce: t.lekce.map(toImportLesson) }),
       }),
     ),
   };
@@ -192,6 +463,18 @@ function getAt(root: unknown, path: readonly PathKey[]): unknown {
   return cur;
 }
 
+const LOCATION_WORDS: Record<string, (n: number) => string> = {
+  okruhy: (n) => `Okruh ${n}`,
+  lekce: (n) => `lekce ${n}`,
+  karty: (n) => `karta ${n}`,
+  poznamky: (n) => `poznámka ${n}`,
+  obrazky: (n) => `obrázek ${n} v galerii`,
+  stranky: (n) => `stránka ${n}`,
+  bloky: (n) => `blok ${n}`,
+  kroky: (n) => `krok ${n}`,
+  pojmy: (n) => `pojem ${n}`,
+};
+
 /** Popis místa podle cesty: ['okruhy', 1, 'karty', 4] → „Okruh 2 („Buňka“), karta 5“. */
 export function describeLocation(root: unknown, path: readonly PathKey[]): { location: string; field?: string } {
   const parts: string[] = [];
@@ -199,14 +482,13 @@ export function describeLocation(root: unknown, path: readonly PathKey[]): { loc
   for (let i = 0; i < path.length; i++) {
     const key = path[i];
     const next = path[i + 1];
-    if (typeof next === 'number' && (key === 'okruhy' || key === 'karty' || key === 'poznamky' || key === 'obrazky')) {
-      if (key === 'obrazky') {
-        parts.push(`obrázek ${next + 1} v galerii`);
-      } else if (key === 'okruhy') {
+    if (typeof next === 'number' && typeof key === 'string' && key in LOCATION_WORDS) {
+      if (key === 'okruhy' || key === 'lekce') {
         const name = getAt(root, [...path.slice(0, i + 2), 'nazev']);
-        parts.push(typeof name === 'string' && name.trim() ? `Okruh ${next + 1} („${name.trim()}“)` : `Okruh ${next + 1}`);
+        const word = key === 'okruhy' ? 'Okruh' : 'lekce';
+        parts.push(typeof name === 'string' && name.trim() ? `${word} ${next + 1} („${name.trim()}“)` : `${word} ${next + 1}`);
       } else {
-        parts.push(`${key === 'karty' ? 'karta' : 'poznámka'} ${next + 1}`);
+        parts.push(LOCATION_WORDS[key](next + 1));
       }
       i++;
     } else if (typeof key === 'number') {
@@ -242,7 +524,8 @@ export function issueToMessage(root: unknown, issue: z.core.$ZodIssue): Validati
       else message = `pole ${f} musí být ${TYPE_NAMES[issue.expected] ?? issue.expected}`;
       break;
     case 'invalid_value':
-      if (field === 'verze') message = `pole „verze“ musí být číslo 1 nebo 2 (je ${JSON.stringify(issue.input)})`;
+      if (field === 'verze') message = `pole „verze“ musí být číslo 1, 2 nebo 3 (je ${JSON.stringify(issue.input)})`;
+      else if (field === 'styl') message = `neznámý styl ${JSON.stringify(issue.input)} – povolené jsou porozumeni, pamet, mix`;
       else if (field === 'typ') message = `neznámý typ ${JSON.stringify(issue.input)} – povolené jsou flashcard, mcq, truefalse, open`;
       else message = `pole ${f} má nepovolenou hodnotu`;
       break;
@@ -255,7 +538,7 @@ export function issueToMessage(root: unknown, issue: z.core.$ZodIssue): Validati
     case 'invalid_union':
       message =
         field === 'verze'
-          ? `pole „verze“ musí být číslo 1 nebo 2 (je ${JSON.stringify(issue.input)})`
+          ? `pole „verze“ musí být číslo 1, 2 nebo 3 (je ${JSON.stringify(issue.input)})`
           : `pole ${f} má špatný typ hodnoty`;
       break;
     case 'custom':

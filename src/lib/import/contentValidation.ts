@@ -2,6 +2,7 @@ import type { ImportFile } from './format';
 import { parseImportText } from './parse';
 import { readPackage } from './package';
 import { normalizeName } from '../normalize';
+import { findCycle } from '../lesson/graph';
 
 /** Samostatný JSON (`text`), nebo balíček jako složka (`files` – balicek.json + obrazky/). */
 export type ContentFileInput = { name: string; text: string } | { name: string; files: ReadonlyMap<string, Uint8Array> };
@@ -39,7 +40,7 @@ export function validateContentFiles(files: readonly ContentFileInput[]): Conten
       subjectOwners.set(subjectKey, report.name);
     }
     for (const topic of report.file.okruhy) {
-      const ids = [...(topic.poznamky ?? []).map((n) => n.id), ...(topic.karty ?? []).map((c) => c.id)];
+      const ids = [...(topic.poznamky ?? []).map((n) => n.id), ...(topic.karty ?? []).map((c) => c.id), ...(topic.lekce ?? []).map((l) => l.id)];
       for (const id of ids) {
         if (!id) continue;
         const owner = idOwners.get(id);
@@ -50,7 +51,25 @@ export function validateContentFiles(files: readonly ContentFileInput[]): Conten
         }
       }
     }
-    if (report.errors.length > 0) report.file = undefined;
   }
+
+  // Kruh v předpokladech lekcí napříč soubory.
+  const lessonOwner = new Map<string, ContentFileReport>();
+  const edges = new Map<string, string[]>();
+  for (const report of reports) {
+    for (const topic of report.file?.okruhy ?? []) {
+      for (const lesson of topic.lekce ?? []) {
+        lessonOwner.set(lesson.id, report);
+        edges.set(lesson.id, lesson.predpoklady ?? []);
+      }
+    }
+  }
+  const cycle = findCycle(edges);
+  if (cycle) {
+    const files = [...new Set(cycle.map((id) => lessonOwner.get(id)).filter((r) => !!r))];
+    for (const r of files) r.errors.push(`Předpoklady lekcí tvoří kruh napříč soubory: ${cycle.join(' → ')}.`);
+  }
+
+  for (const report of reports) if (report.errors.length > 0) report.file = undefined;
   return reports;
 }

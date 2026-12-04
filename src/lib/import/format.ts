@@ -1,6 +1,7 @@
 /**
  * Typy importního formátu (klíče česky – formát generuje AI).
- * Verze 1 = texty; verze 2 = verze 1 + obrázky (galerie okruhu, obrázek u karty) a zdroje.
+ * Verze 1 = texty; verze 2 = verze 1 + obrázky (galerie okruhu, obrázek u karty) a zdroje;
+ * verze 3 = verze 2 + styl předmětu, lekce v okruhu a vazby karet na lekci (zadání v3).
  * Zod schéma s validací je v lib/import/schema.ts a musí odpovídat těmto typům.
  */
 export interface ImportImage {
@@ -26,6 +27,10 @@ interface ImportCardBase {
   /** Cesta k obrázku u otázky (jen verze 2). */
   obrazek?: string;
   obrazekPopis?: string;
+  /** Id lekce ze souboru (jen verze 3). */
+  lekce?: string;
+  /** Id stránky v té lekci (jen verze 3). */
+  stranka?: string;
 }
 
 export type ImportCard =
@@ -39,10 +44,52 @@ export interface ImportTopic {
   obrazky?: ImportImage[];
   poznamky?: ImportNote[];
   karty?: ImportCard[];
+  lekce?: ImportLesson[];
 }
 
 export interface ImportFile {
-  verze: 1 | 2;
+  verze: 1 | 2 | 3;
   predmet: string;
+  styl?: ImportStyle;
+  stylZduvodneni?: string;
   okruhy: ImportTopic[];
+}
+
+/* ---------- Verze 3: Učebnice ---------- */
+
+export type ImportStyle = 'porozumeni' | 'pamet' | 'mix';
+
+export type ImportBlock =
+  | { typ: 'text'; id?: string; obsah: string }
+  | { typ: 'odhadni'; id?: string; otazka: string; odhaleni: string; moznosti?: string[] }
+  | { typ: 'proc'; id?: string; otazka: string; odpoved: string }
+  | { typ: 'kontrola'; id?: string; druh: 'mcq'; otazka: string; moznosti: string[]; spravna: number; vysvetleni: string; povinna?: boolean }
+  | { typ: 'kontrola'; id?: string; druh: 'truefalse'; otazka: string; spravna: boolean; vysvetleni: string; povinna?: boolean }
+  | { typ: 'kontrola'; id?: string; druh: 'open'; otazka: string; odpoved: string; vysvetleni: string; povinna?: boolean }
+  | { typ: 'vlastnimi-slovy'; id?: string; zadani: string; vzor: string }
+  | { typ: 'kroky'; id?: string; nadpis?: string; zadani?: string; kroky: { obsah: string; proc: string }[] }
+  | { typ: 'rozbal'; id?: string; nadpis: string; obsah: string }
+  | { typ: 'pomucka'; id?: string; obsah: string }
+  | { typ: 'hacek'; id?: string; obsah: string }
+  | { typ: 'shrnuti'; id?: string; body: string[] }
+  | { typ: 'pojmy'; id?: string; pojmy: { pojem: string; vyznam: string; stranka?: string }[] };
+
+export interface ImportPage {
+  id?: string;
+  nadpis?: string;
+  bloky: ImportBlock[];
+}
+
+export interface ImportLesson {
+  id: string;
+  nazev: string;
+  cil: string[];
+  predpoklady?: string[];
+  navaznosti?: string[];
+  proc?: string;
+  minuty?: number;
+  obtiznost?: 1 | 2 | 3;
+  styl?: ImportStyle;
+  zdroj?: string;
+  stranky: ImportPage[];
 }

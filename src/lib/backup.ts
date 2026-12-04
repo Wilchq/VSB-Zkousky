@@ -5,6 +5,10 @@ import type {
   ContentSync,
   ExamAttempt,
   ImageMeta,
+  BlockResponse,
+  Lesson,
+  LessonActivity,
+  LessonProgress,
   Note,
   ReviewLog,
   ReviewState,
@@ -38,6 +42,10 @@ export interface BackupData {
   /** Metadata obrázků – binární data jsou v ZIPu ve složce obrazky/. */
   images: ImageMeta[];
   topicImages: TopicImage[];
+  lessons: Lesson[];
+  lessonProgress: LessonProgress[];
+  blockResponses: BlockResponse[];
+  lessonActivity: LessonActivity[];
 }
 
 export interface BackupFile {
@@ -62,6 +70,10 @@ export const BACKUP_TABLES = [
   'settings',
   'images',
   'topicImages',
+  'lessons',
+  'lessonProgress',
+  'blockResponses',
+  'lessonActivity',
 ] as const satisfies readonly (keyof BackupData)[];
 
 export function createBackup(data: BackupData, now: number): BackupFile {
@@ -86,6 +98,7 @@ const subjectSchema = z.object({
   examNote: optStr,
   isSample: z.boolean(),
   createdAt: z.number(),
+  style: z.enum(['porozumeni', 'pamet', 'mix']).optional(),
 });
 
 const topicSchema = z.object({ id: z.string(), subjectId: z.string(), name: z.string(), order: z.number() });
@@ -112,6 +125,8 @@ const cardBase = {
   source: optStr,
   image: z.object({ imageId: z.string(), alt: z.string() }).optional(),
   imageRefs: z.array(z.string()),
+  lessonId: optStr,
+  lessonPageId: optStr,
   createdAt: z.number(),
   updatedAt: z.number(),
 };
@@ -212,7 +227,84 @@ const settingsSchema = z.object({
   defaultExamMinutes: z.number(),
   defaultExamQuestions: z.number(),
   lastBackupAt: z.number().optional(),
+  readerFontSize: z.union([z.literal(16), z.literal(18), z.literal(20)]).optional(),
+  readerFont: z.enum(['sans', 'serif']).optional(),
 });
+
+const strArr = z.array(z.string());
+const checkBase = { type: z.literal('check'), id: optStr, question: z.string(), explanation: z.string(), required: z.boolean() };
+
+const lessonBlockSchema = z.union([
+  z.object({ type: z.literal('text'), id: optStr, content: z.string() }),
+  z.object({ type: z.literal('estimate'), id: optStr, question: z.string(), options: strArr.optional(), reveal: z.string() }),
+  z.object({ type: z.literal('why'), id: optStr, question: z.string(), answer: z.string() }),
+  z.object({ ...checkBase, kind: z.literal('mcq'), options: strArr, correctIndex: z.number().int() }),
+  z.object({ ...checkBase, kind: z.literal('truefalse'), correctBool: z.boolean() }),
+  z.object({ ...checkBase, kind: z.literal('open'), answer: z.string() }),
+  z.object({ type: z.literal('ownWords'), id: optStr, prompt: z.string(), model: z.string() }),
+  z.object({
+    type: z.literal('steps'),
+    id: optStr,
+    title: optStr,
+    intro: optStr,
+    steps: z.array(z.object({ content: z.string(), why: z.string() })),
+  }),
+  z.object({ type: z.literal('expand'), id: optStr, title: z.string(), content: z.string() }),
+  z.object({ type: z.literal('mnemonic'), id: optStr, content: z.string() }),
+  z.object({ type: z.literal('hook'), id: optStr, content: z.string() }),
+  z.object({ type: z.literal('summary'), id: optStr, points: strArr }),
+  z.object({ type: z.literal('terms'), id: optStr, terms: z.array(z.object({ term: z.string(), meaning: z.string(), pageId: optStr })) }),
+]);
+
+const lessonSchema = z.object({
+  id: z.string(),
+  subjectId: z.string(),
+  topicId: z.string(),
+  order: z.number(),
+  title: z.string(),
+  goals: strArr,
+  prerequisites: strArr,
+  followUps: strArr,
+  reason: optStr,
+  minutes: z.number().optional(),
+  difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  style: z.enum(['porozumeni', 'pamet', 'mix']).optional(),
+  source: optStr,
+  pages: z.array(z.object({ id: z.string(), title: optStr, blocks: z.array(lessonBlockSchema) })),
+  sourceKey: optStr,
+  imageRefs: strArr,
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const lessonProgressSchema = z.object({
+  lessonId: z.string(),
+  subjectId: z.string(),
+  startedAt: z.number(),
+  lastPageId: optStr,
+  lastOpenedAt: z.number(),
+  completedAt: z.number().optional(),
+  cardsReleasedAt: z.number().optional(),
+  readingMs: z.number(),
+});
+
+const blockResponseSchema = z.object({
+  id: z.string(),
+  lessonId: z.string(),
+  blockKey: z.string(),
+  kind: z.enum(['estimate', 'why', 'check', 'ownWords', 'steps']),
+  answerText: optStr,
+  answerIndex: z.number().int().optional(),
+  answerBool: z.boolean().optional(),
+  correct: z.boolean().optional(),
+  selfRating: z.enum(['ano', 'castecne', 'ne']).optional(),
+  revealed: z.boolean(),
+  attempts: z.number(),
+  answeredAt: z.number(),
+  studyDay: day,
+});
+
+const lessonActivitySchema = z.object({ id: z.string(), lessonId: z.string(), subjectId: z.string(), studyDay: day, readingMs: z.number() });
 
 const backupDataSchema = z.object({
   subjects: z.array(subjectSchema),
@@ -228,6 +320,10 @@ const backupDataSchema = z.object({
   settings: z.array(settingsSchema),
   images: z.array(imageMetaSchema),
   topicImages: z.array(topicImageSchema),
+  lessons: z.array(lessonSchema),
+  lessonProgress: z.array(lessonProgressSchema),
+  blockResponses: z.array(blockResponseSchema),
+  lessonActivity: z.array(lessonActivitySchema),
 });
 
 const backupHeaderSchema = z.object({
@@ -253,6 +349,14 @@ export const BACKUP_MIGRATIONS: Record<number, BackupMigration> = {
     cards: withImageRefs(data.cards),
     images: [],
     topicImages: [],
+  }),
+  // 2 → 3: Učebnice – prázdné tabulky lekcí; karty a předměty se nemění (vazba na lekci je volitelná).
+  2: (data) => ({
+    ...data,
+    lessons: [],
+    lessonProgress: [],
+    blockResponses: [],
+    lessonActivity: [],
   }),
 };
 
