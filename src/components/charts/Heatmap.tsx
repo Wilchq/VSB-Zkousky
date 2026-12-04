@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatDay } from '../../lib/format';
-import { monthlySummary, type HeatCell } from '../../lib/stats';
+import { isActiveDay, monthlySummary, type HeatCell } from '../../lib/stats';
 import { plural, WORDS } from '../../lib/plural';
 
 const CELL = 12;
@@ -25,12 +25,16 @@ function monthLabel(day: string): string {
   return monthFormat.format(new Date(y, m - 1, 1));
 }
 
+function cellLabel(cell: HeatCell): string {
+  return `${formatDay(cell.day)}: ${plural(cell.count, WORDS.answer)}${cell.reading ? ', čtení lekce' : ''}`;
+}
+
 /** Heatmapa dní učení (jako na GitHubu). Najetí / klepnutí ukáže datum a počet; k dispozici i tabulka. */
 export function Heatmap({ weeks }: { weeks: HeatCell[][] }) {
   const [selected, setSelected] = useState<HeatCell | null>(null);
   const width = LEFT + weeks.length * (CELL + GAP);
   const height = TOP + 7 * (CELL + GAP);
-  const active = weeks.flat().filter((c) => c.count > 0 && !c.future);
+  const active = weeks.flat().filter((c) => isActiveDay(c) && !c.future);
 
   return (
     <div>
@@ -74,7 +78,7 @@ export function Heatmap({ weeks }: { weeks: HeatCell[][] }) {
                   onPointerEnter={() => setSelected(cell)}
                   onClick={() => setSelected(cell)}
                 >
-                  <title>{`${formatDay(cell.day)}: ${plural(cell.count, WORDS.answer)}`}</title>
+                  <title>{cellLabel(cell)}</title>
                 </rect>
               ),
             ),
@@ -83,7 +87,7 @@ export function Heatmap({ weeks }: { weeks: HeatCell[][] }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
         <p aria-live="polite" className="min-h-5 text-muted">
-          {selected ? `${formatDay(selected.day)}: ${plural(selected.count, WORDS.answer)}` : 'Najeď nebo klepni na den pro detail.'}
+          {selected ? cellLabel(selected) : 'Najeď nebo klepni na den pro detail.'}
         </p>
         <div className="flex items-center gap-1 text-xs text-muted" aria-hidden="true">
           méně

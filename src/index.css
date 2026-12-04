@@ -233,3 +233,42 @@ body {
   --heat-3: color-mix(in srgb, var(--accent) 76%, var(--surface));
   --heat-4: var(--accent);
 }
+
+/* Čtečka lekce (zadání v3, sekce 3.5): ~70 znaků na řádek, řádkování 1,7, klidné mezery. */
+.reader {
+  --reader-size: 18px;
+  --reader-text: var(--text);
+  font-size: var(--reader-size);
+  line-height: 1.7;
+  color: var(--reader-text);
+}
+.dark .reader {
+  /* tmavý režim s nižším kontrastem textu */
+  --reader-text: #d6d6d1;
+}
+.reader-serif {
+  font-family: Georgia, Cambria, 'Times New Roman', serif;
+}
+.reader-measure {
+  max-width: 70ch;
+}
+.reader .md {
+  line-height: 1.7;
+}
+.reader .md > * + * {
+  margin-top: 0.9em;
+}
+.reader-blocks > * + * {
+  margin-top: 1.75rem;
+}
+@keyframes reader-flash {
+  from { background: var(--accent-soft); }
+  to { background: transparent; }
+}
+.reader-flash {
+  animation: reader-flash 1.6s ease-out;
+  border-radius: 0.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-flash { animation: none; }
+}

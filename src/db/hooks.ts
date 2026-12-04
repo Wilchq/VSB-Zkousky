@@ -3,7 +3,8 @@ import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
 import { computeStreaks, topicRows, weakestTopics, type TopicRow } from '../lib/stats';
 import { addDays } from '../lib/studyDay';
-import type { Card, ExamAttempt, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { Card, ExamAttempt, Lesson, LessonProgress, Note, ReviewState, Subject, Topic } from '../lib/model';
+import { buildSubjectBook, type SubjectBook } from '../lib/lesson/book';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
 import type { SrsRunState } from '../lib/srsSession';
@@ -127,7 +128,8 @@ export function useExamAttempts(subjectId: string | undefined): ExamAttempt[] | 
 export function useStreak(today: string): { current: number; longest: number } | undefined {
   return useLiveQuery(async () => {
     const days = (await db.reviewLogs.orderBy('studyDay').uniqueKeys()) as string[];
-    return computeStreaks(days, today);
+    const readingDays = (await db.lessonActivity.orderBy('studyDay').uniqueKeys()) as string[];
+    return computeStreaks([...days, ...readingDays], today);
   }, [today]);
 }
 
@@ -149,4 +151,68 @@ export function useDashboardStats(today: string): { reviewedToday: number; weak:
       weak: weakestTopics(rows).map((r) => ({ ...r, topicName: topicName.get(r.topicId) ?? '—', subjectName: subjectName.get(r.subjectId) ?? '—' })),
     };
   }, [today]);
+}
+
+/* ---------- Učebnice ---------- */
+
+async function loadBooks(subjectId?: string): Promise<SubjectBook[]> {
+  const [subjects, topics, lessons, progress, lessonKeys] = await Promise.all([
+    subjectId ? db.subjects.where('id').equals(subjectId).toArray() : db.subjects.toArray(),
+    subjectId ? db.topics.where('subjectId').equals(subjectId).toArray() : db.topics.toArray(),
+    subjectId ? db.lessons.where('subjectId').equals(subjectId).toArray() : db.lessons.toArray(),
+    subjectId ? db.lessonProgress.where('subjectId').equals(subjectId).toArray() : db.lessonProgress.toArray(),
+    db.cards.orderBy('lessonId').keys(),
+  ]);
+  const cardCounts = new Map<string, number>();
+  for (const key of lessonKeys) cardCounts.set(String(key), (cardCounts.get(String(key)) ?? 0) + 1);
+  const progressMap = new Map(progress.map((p) => [p.lessonId, p]));
+  subjects.sort((a, b) => a.createdAt - b.createdAt);
+  return subjects.map((s) => buildSubjectBook(s, topics, lessons, progressMap, cardCounts));
+}
+
+/** Cesty učení všech předmětů (i bez lekcí – entries je pak prázdné). */
+export function useBooks(): SubjectBook[] | undefined {
+  return useLiveQuery(() => loadBooks());
+}
+
+/** Cesta učení jednoho předmětu; null = předmět neexistuje. */
+export function useSubjectBook(subjectId: string | undefined): SubjectBook | null | undefined {
+  return useLiveQuery(async () => (subjectId ? ((await loadBooks(subjectId))[0] ?? null) : null), [subjectId]);
+}
+
+export interface LessonView {
+  lesson: Lesson;
+  subject: Subject;
+  topic: Topic | undefined;
+  progress: LessonProgress | undefined;
+  /** Lekce předmětu (pro názvy předpokladů a návazností). */
+  subjectLessons: Lesson[];
+  subjectTopics: Topic[];
+  subjectProgress: Map<string, LessonProgress>;
+}
+
+/** Data pro čtečku; null = lekce nebo předmět neexistuje. */
+export function useLessonView(lessonId: string | undefined): LessonView | null | undefined {
+  return useLiveQuery(async () => {
+    if (!lessonId) return null;
+    const lesson = await db.lessons.get(lessonId);
+    if (!lesson) return null;
+    const [subject, progress, subjectLessons, subjectTopics, subjectProgress] = await Promise.all([
+      db.subjects.get(lesson.subjectId),
+      db.lessonProgress.get(lesson.id),
+      db.lessons.where('subjectId').equals(lesson.subjectId).toArray(),
+      db.topics.where('subjectId').equals(lesson.subjectId).toArray(),
+      db.lessonProgress.where('subjectId').equals(lesson.subjectId).toArray(),
+    ]);
+    if (!subject) return null;
+    return {
+      lesson,
+      subject,
+      topic: subjectTopics.find((t) => t.id === lesson.topicId),
+      progress,
+      subjectLessons,
+      subjectTopics,
+      subjectProgress: new Map(subjectProgress.map((p) => [p.lessonId, p])),
+    };
+  }, [lessonId]);
 }

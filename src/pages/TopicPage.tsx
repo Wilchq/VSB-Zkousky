@@ -4,6 +4,7 @@ import { BookOpenText, ChevronRight, FilePlus2, ListPlus, Pencil, Plus, Star, Tr
 import { BackLink } from '../components/BackLink';
 import { BulkAddDialog } from '../components/BulkAddDialog';
 import { TopicGallery } from '../components/images/TopicGallery';
+import { TopicLessons } from '../components/book/TopicLessons';
 import { CardStatusBadge } from '../components/CardStatusBadge';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
@@ -12,7 +13,7 @@ import { TextPromptDialog } from '../components/TextPromptDialog';
 import { buttonClass, cardClass } from '../components/styles';
 import { db } from '../db/db';
 import { countTopicContent, deleteTopic, renameTopic } from '../db/repo/content';
-import { useCards, useNotes, useReviewStates, useSubject, useTopic } from '../db/hooks';
+import { useCards, useNotes, useReviewStates, useSubject, useSubjectBook, useTopic } from '../db/hooks';
 import { cardStatus } from '../lib/cardStatus';
 import { CARD_TYPE_LABELS } from '../lib/model';
 import { subjectColorStyle } from '../lib/palette';
@@ -20,7 +21,7 @@ import { plural, WORDS } from '../lib/plural';
 import { confirmDialog } from '../store/dialog';
 import { toast } from '../store/toast';
 
-type Tab = 'notes' | 'cards' | 'images';
+type Tab = 'lessons' | 'notes' | 'cards' | 'images';
 
 const iconBtn = 'grid size-11 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-text';
 
@@ -33,7 +34,9 @@ export default function TopicPage() {
   const states = useReviewStates(cards?.map((c) => c.id));
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('tab');
-  const tab: Tab = tabParam === 'cards' || tabParam === 'images' ? tabParam : 'notes';
+  const book = useSubjectBook(subjectId);
+  const lessons = book?.entries.filter((e) => e.lesson.topicId === topicId) ?? [];
+  const tab: Tab = tabParam === 'cards' || tabParam === 'images' || (tabParam === 'lessons' && lessons.length > 0) ? tabParam : 'notes';
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -66,6 +69,7 @@ export default function TopicPage() {
     navigate(`/subjects/${currentTopic.subjectId}`);
   }
   const tabs: { id: Tab; label: string; count?: number }[] = [
+    ...(lessons.length > 0 ? [{ id: 'lessons' as const, label: 'Lekce', count: lessons.length }] : []),
     { id: 'notes', label: 'Poznámky', count: notes.length },
     { id: 'cards', label: 'Karty', count: cards.length },
     { id: 'images', label: 'Obrázky' },
@@ -104,6 +108,11 @@ export default function TopicPage() {
         ))}
       </div>
 
+      {tab === 'lessons' && (
+        <section role="tabpanel" id="panel-lessons" aria-labelledby="tab-lessons">
+          <TopicLessons entries={lessons} subjectId={subject.id} />
+        </section>
+      )}
       {tab === 'images' && (
         <section role="tabpanel" id="panel-images" aria-labelledby="tab-images">
           <TopicGallery topicId={topic.id} subjectId={subject.id} />

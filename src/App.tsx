@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
-import { FocusLayout, Layout } from './components/Layout';
+import { FocusLayout, Layout, ReaderLayout } from './components/Layout';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const LearnPage = lazy(() => import('./pages/LearnPage'));
@@ -19,6 +19,9 @@ const ImportPage = lazy(() => import('./pages/ImportPage'));
 const ImportHelpPage = lazy(() => import('./pages/ImportHelpPage'));
 const StatsPage = lazy(() => import('./pages/StatsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const BookPage = lazy(() => import('./pages/BookPage'));
+const BookSubjectPage = lazy(() => import('./pages/BookSubjectPage'));
+const LessonReaderPage = lazy(() => import('./pages/LessonReaderPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 export function App() {
@@ -27,6 +30,8 @@ export function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
+          <Route path="book" element={<BookPage />} />
+          <Route path="book/:subjectId" element={<BookSubjectPage />} />
           <Route path="learn" element={<LearnPage />} />
           <Route path="learn/quiz" element={<QuizSetupPage />} />
           <Route path="learn/exam" element={<ExamSetupPage />} />
@@ -41,6 +46,9 @@ export function App() {
           <Route path="stats" element={<StatsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        <Route element={<ReaderLayout />}>
+          <Route path="book/:subjectId/lessons/:lessonId" element={<LessonReaderPage />} />
         </Route>
         <Route element={<FocusLayout />}>
           <Route path="learn/review" element={<ReviewPage />} />

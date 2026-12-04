@@ -60,7 +60,7 @@ export default function StatsPage() {
   const [sort, setSort] = useState<{ key: TopicSortKey; dir: 'asc' | 'desc' } | null>(null);
 
   const data = useLiveQuery(async () => {
-    const [logs, subjects, topics, attempts, cards, states, sessions] = await Promise.all([
+    const [logs, subjects, topics, attempts, cards, states, sessions, reading] = await Promise.all([
       db.reviewLogs.toArray(),
       db.subjects.toArray(),
       db.topics.toArray(),
@@ -68,6 +68,7 @@ export default function StatsPage() {
       db.cards.toArray(),
       db.reviewStates.toArray(),
       db.studySessions.toArray(),
+      db.lessonActivity.toArray(),
     ]);
     subjects.sort((a, b) => a.name.localeCompare(b.name, 'cs'));
     return {
@@ -78,6 +79,7 @@ export default function StatsPage() {
       cards: cards.map((c) => ({ id: c.id, topicId: c.topicId })),
       states: new Map(states.map((s) => [s.cardId, s])),
       sessions,
+      reading,
     };
   });
 
@@ -104,10 +106,11 @@ export default function StatsPage() {
       .filter((s) => subjectFilter === ALL || s.subjectId === subjectFilter)
       .map((s) => ({ ...s, studyDay: toStudyDay(s.startedAt, dayStartHour) }));
     const attempts = data.attempts.filter((a) => inFilter(a.subjectId));
+    const reading = data.reading.filter((r) => inFilter(r.subjectId));
     return {
       subjectFilter,
-      tiles: computeTiles({ logs, cardIds: cards.map((c) => c.id), learned, sessions, today }),
-      heat: buildHeatmap(countByDay(logs), today, 53),
+      tiles: computeTiles({ logs, cardIds: cards.map((c) => c.id), learned, sessions, reading, today }),
+      heat: buildHeatmap(countByDay(logs), today, 53, new Set(reading.map((r) => r.studyDay))),
       answers: correctWrongByDay(logs, today, 30),
       rows: topicRows(topics, logs, byTopic, today),
       attempts,
@@ -119,7 +122,7 @@ export default function StatsPage() {
   }, [data, filter, today, dayStartHour]);
 
   if (!data || !view) return <PageFallback />;
-  if (data.logs.length === 0) {
+  if (data.logs.length === 0 && data.reading.length === 0) {
     return (
       <>
         <PageHeader title="Statistiky" />

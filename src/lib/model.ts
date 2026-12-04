@@ -323,7 +323,10 @@ export interface LessonProgress {
   lessonId: string;
   subjectId: string;
   startedAt: number;
+  /** Id stránky obsahu, „uvod“ nebo „konec“. */
   lastPageId?: string;
+  /** Index stránky obsahu (pro návrat na nejbližší stránku, když stránka zmizí). */
+  lastPageIndex?: number;
   lastOpenedAt: number;
   completedAt?: number;
   /** Kdy uživatel zařadil karty lekce do opakování. */

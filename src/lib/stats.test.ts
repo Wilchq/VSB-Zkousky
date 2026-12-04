@@ -156,6 +156,29 @@ describe('statistiky v2', () => {
     expect(weakestTopics(rows).map((r) => r.topicId)).toEqual(['a', 'b']);
   });
 
+  it('čtení lekce se počítá do série, heatmapy a času učení (zadání v3)', () => {
+    const t = computeTiles({
+      logs: [log('2026-03-11')],
+      cardIds: [],
+      learned: 0,
+      sessions: [],
+      reading: [
+        { studyDay: '2026-03-10', readingMs: 600_000 },
+        { studyDay: '2026-03-09', readingMs: 60_000 },
+        { studyDay: '2025-01-01', readingMs: 999_999 },
+      ],
+      today: '2026-03-11',
+    });
+    expect(t.streak.current).toBe(3);
+    expect(t.studyMs30).toBe(660_000);
+    expect(t.answers30).toBe(1);
+    const heat = buildHeatmap(new Map([['2026-03-11', 4]]), '2026-03-11', 2, new Set(['2026-03-10']));
+    const cells = heat.flat();
+    expect(cells.find((c) => c.day === '2026-03-10')).toMatchObject({ count: 0, level: 1, reading: true });
+    expect(cells.find((c) => c.day === '2026-03-11')).toMatchObject({ level: 4, reading: false });
+    expect(monthlySummary(heat).find((m) => m.month === '2026-03')?.days).toBe(2);
+  });
+
   it('série zkušebních testů po předmětech', () => {
     const s = examSeries([
       { subjectId: 'x', finishedAt: 3, percent: 80 },
