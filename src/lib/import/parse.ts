@@ -142,7 +142,7 @@ const ALLOWED_KEYS = {
   topic: ['nazev', 'obrazky', 'poznamky', 'karty', 'lekce'],
   image: ['soubor', 'popis', 'zdroj'],
   note: ['id', 'nadpis', 'obsah', 'zdroj'],
-  card: ['id', 'typ', 'otazka', 'odpoved', 'moznosti', 'spravna', 'vysvetleni', 'stitky', 'zdroj', 'obrazek', 'obrazekPopis', 'lekce', 'stranka'],
+  card: ['id', 'typ', 'otazka', 'text', 'odpoved', 'moznosti', 'spravna', 'vysvetleni', 'stitky', 'zdroj', 'obrazek', 'obrazekPopis', 'lekce', 'stranka'],
   lesson: ['id', 'nazev', 'cil', 'predpoklady', 'navaznosti', 'proc', 'minuty', 'obtiznost', 'styl', 'zdroj', 'stranky'],
   page: ['id', 'nadpis', 'bloky'],
 };
@@ -154,6 +154,7 @@ const TYPE_FIELDS: Record<string, string[]> = {
   open: ['odpoved'],
   mcq: ['moznosti', 'spravna'],
   truefalse: ['spravna'],
+  doplnovacka: [],
 };
 
 function isRecord(v: unknown): v is Record<string, unknown> {
