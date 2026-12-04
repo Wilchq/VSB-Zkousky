@@ -280,3 +280,42 @@ body {
   color: var(--color-accent);
   padding: 0 0.25em;
 }
+
+/* Tisk (skripta a poznámky): bez navigace, vždy světlé barvy na bílém papíře. */
+@media print {
+  @page {
+    margin: 16mm 15mm;
+  }
+  :root,
+  .dark {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f2f2ee;
+    --border: #cfcfc8;
+    --text: #000000;
+    --muted: #44474f;
+    --accent: #2f3d99;
+    --accent-soft: #e3e6f6;
+    color-scheme: light;
+  }
+  body {
+    background: #ffffff;
+  }
+  main {
+    padding: 0 !important;
+  }
+  .script-chapter + .script-chapter {
+    break-before: page;
+  }
+  .script-chapter h2,
+  .script-chapter h3,
+  .script-chapter h4 {
+    break-after: avoid;
+  }
+  .script-chapter table,
+  .script-chapter figure,
+  .script-chapter .md-figure,
+  .script-chapter .katex-display {
+    break-inside: avoid;
+  }
+}

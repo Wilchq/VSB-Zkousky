@@ -66,3 +66,34 @@ describe('zápis importu', () => {
     expect((await db.subjects.get(s.id))?.color).toBe('green');
   });
 });
+
+describe('skripta – pokračování přednášky', () => {
+  const part = (notes: { id: string; nadpis: string }[], topic = '03 – Vesmír a jeho míry') =>
+    JSON.stringify({
+      verze: 2,
+      predmet: 'Základy geografie',
+      okruhy: [{ nazev: topic, poznamky: notes.map((n) => ({ ...n, obsah: `### ${n.nadpis}\nText.`, zdroj: 'Přednáška 3' })) }],
+    });
+
+  it('druhý import se stejným předmětem a okruhem poznámky doplní a nic nezduplikuje', async () => {
+    await importText(part([{ id: 'zgeo-p03-1', nadpis: 'Jednotky vzdálenosti' }, { id: 'zgeo-p03-2', nadpis: 'Světelný rok' }]));
+    const { plan } = await importText(part([{ id: 'zgeo-p03-3', nadpis: 'Parsek' }, { id: 'zgeo-p03-4', nadpis: 'Galaxie' }]), NOW + 1000);
+    expect(plan.totals).toMatchObject({ newNotes: 2 });
+    expect(await db.subjects.count()).toBe(1);
+    expect(await db.topics.count()).toBe(1);
+    const topic = (await db.topics.toArray())[0];
+    const notes = await db.notes.where('topicId').equals(topic.id).toArray();
+    expect(notes.map((n) => n.sourceKey).sort()).toEqual(['zgeo-p03-1', 'zgeo-p03-2', 'zgeo-p03-3', 'zgeo-p03-4']);
+
+    // Opakované vložení první části nic nepřidá.
+    await importText(part([{ id: 'zgeo-p03-1', nadpis: 'Jednotky vzdálenosti' }, { id: 'zgeo-p03-2', nadpis: 'Světelný rok' }]), NOW + 2000);
+    expect(await db.notes.count()).toBe(4);
+  });
+
+  it('nový okruh z importu jde na konec předmětu', async () => {
+    await importText(part([{ id: 'zgeo-p03-1', nadpis: 'Jednotky' }]));
+    await importText(part([{ id: 'zgeo-p01-1', nadpis: 'Úvod' }], '01 – Úvod'), NOW + 1000);
+    const topics = (await db.topics.toArray()).sort((a, b) => a.order - b.order);
+    expect(topics.map((t) => t.name)).toEqual(['03 – Vesmír a jeho míry', '01 – Úvod']);
+  });
+});

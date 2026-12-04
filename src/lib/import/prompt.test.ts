@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOK_PROMPT, PACKAGE_PROMPT, TEXT_PROMPT } from './prompt';
+import { BOOK_PROMPT, PACKAGE_PROMPT, SCRIPT_PROMPT, TEXT_PROMPT } from './prompt';
 import { LESSON_SAMPLE_JSON, SAMPLE_IMPORT_JSON, TEXT_SAMPLE_JSON } from './sampleJson';
 import { parseImportText } from './parse';
 import { collectPackageImageRefs } from './packageRefs';
@@ -58,5 +58,17 @@ describe('prompty pro AI', () => {
 
   it('JSON s obrázky vložený jako text = chyba „importuj celý balíček“', () => {
     expect(parseImportText(SAMPLE_IMPORT_JSON).errors).toEqual(['Tento materiál obsahuje obrázky – importuj celý balíček .zip.']);
+  });
+
+  it('„Skripta z prezentace“: text od uživatele a platná ukázka verze 2 bez lekcí a karet', () => {
+    expect(SCRIPT_PROMPT.startsWith('Z přiložené prezentace udělej skripta do mé aplikace VŠB Zkoušky')).toBe(true);
+    expect(SCRIPT_PROMPT).toContain('OBRÁZKY: NE        ← přepiš na ANO, pokud chceš pár klíčových obrázků');
+    expect(SCRIPT_PROMPT).toContain(String.raw`- JSON: každé zpětné lomítko zdvoj (\\frac), nový řádek jako \n, id jen [a-z0-9-].`);
+    const sample = SCRIPT_PROMPT.slice(SCRIPT_PROMPT.indexOf('UKÁZKA\n') + 'UKÁZKA\n'.length);
+    const r = parseImportText(sample);
+    expect(r.errors).toEqual([]);
+    expect(r.data?.okruhy[0]).toMatchObject({ nazev: '03 – Vesmír a jeho míry', karty: [] });
+    expect(r.data?.okruhy[0].poznamky?.[0]).toMatchObject({ id: 'zgeo-p03-1', zdroj: 'Přednáška 3, snímky 4–6' });
+    expect(r.data?.okruhy[0].poznamky?.[0]?.obsah).toContain('| 1 AU | 150 mil. km |');
   });
 });

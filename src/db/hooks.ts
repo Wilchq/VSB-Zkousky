@@ -237,3 +237,20 @@ export function useLessonView(lessonId: string | undefined): LessonView | null |
     };
   }, [lessonId]);
 }
+
+export interface SubjectNotes {
+  topics: Topic[];
+  notes: Map<string, Note[]>;
+}
+
+/** Okruhy a poznámky předmětu pro skripta (bez předmětu – uložení pozice čtení dotaz nespouští znovu). */
+export function useSubjectNotes(subjectId: string | undefined): SubjectNotes | undefined {
+  return useLiveQuery(async () => {
+    if (!subjectId) return { topics: [], notes: new Map() };
+    const topics = await db.topics.where('subjectId').equals(subjectId).toArray();
+    const all = await db.notes.where('topicId').anyOf(topics.map((t) => t.id)).toArray();
+    const notes = new Map<string, Note[]>();
+    for (const n of all) notes.set(n.topicId, [...(notes.get(n.topicId) ?? []), n]);
+    return { topics, notes };
+  }, [subjectId]);
+}

@@ -99,6 +99,8 @@ const subjectSchema = z.object({
   isSample: z.boolean(),
   createdAt: z.number(),
   style: z.enum(['porozumeni', 'pamet', 'mix']).optional(),
+  bookView: z.enum(['lessons', 'script']).optional().catch(undefined),
+  scriptPosition: optStr,
 });
 
 const topicSchema = z.object({ id: z.string(), subjectId: z.string(), name: z.string(), order: z.number() });

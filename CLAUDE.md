@@ -48,7 +48,8 @@ Před každým pushem: `typecheck`, `lint`, `test`, `validate:content`, `build`.
 ```
 src/
   lib/          čistá logika bez Reactu a Dexie (srs, queue, import/{schema,parse,merge}, csv,
-                backup, stats, studyDay, grading, plural, normalize, shuffle, format, cloze);
+                backup, stats, studyDay, grading, plural, normalize, shuffle, format, cloze,
+                toc, script = skripta: obsah přes okruhy a pozice čtení);
                 lib/lesson/ = cesta učení, stránky čtečky, bloky a odpovědi, odhad času,
                 graf předpokladů, kontrola a úpravy v editoru (path, pages, blocks, estimate,
                 graph, book, validate, edit)
@@ -82,12 +83,19 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   `validate:content` i synchronizace `content/` (`db/repo/contentSync.ts`). Balíček (ZIP / složka)
   čte `lib/import/package.ts` (`readPackage` – stejně v aplikaci, `validate:content` i `balicek:check`),
   obrázky připraví `db/repo/packageImport.ts`, plán sloučení přepíše cesty na `obrazek:<id>` před porovnáním.
-- Prompty pro AI jsou v `lib/import/prompt.ts` (balíček s obrázky, učebnice, jen text); ukázky v `sampleJson.ts`
+- Prompty pro AI jsou v `lib/import/prompt.ts` (balíček s obrázky, učebnice, skripta z prezentace, jen text); ukázky v `sampleJson.ts`
   (`SAMPLE_IMPORT_JSON` verze 3, `LESSON_SAMPLE_JSON` s lekcí se všemi bloky), textová ukázka (verze 2)
   se odvozuje kódem.
 - Lekce: čtečka i editor se načítají líně. Odpovědi na bloky jsou v `blockResponses` pod `id` bloku
   (proto interaktivní bloky mají id). Karty s `lessonId` jdou do fronty až po dočtení / uvolnění lekce.
   Lekce se nezamykají – aplikace jen doporučuje pořadí podle předpokladů (bez kruhů, `lib/lesson/graph`).
+- Skripta (`pages/ScriptPage.tsx`, route `book/:subjectId/skripta`): všechny poznámky předmětu za sebou,
+  okruhy podle `order` (prázdné vynechat), poznámky podle `compareScriptNotes` (importované podle id s čísly,
+  ruční podle názvu – stejně i čtení okruhu). Obsah a kotvy jen z `lib/script.ts` (`buildScript`, `scriptToc`).
+  Volba „Lekce | Skripta“ = `Subject.bookView`, poslední sekce = `Subject.scriptPosition` (nepovinná neindexovaná
+  pole, bez migrace). Markdown poznámek se vykresluje líně (IntersectionObserver), skok z obsahu poznámku vynutí,
+  před tiskem (`beforeprint`) se vykreslí vše. Prvky, které se nemají tisknout, mají `print:hidden`.
+  Prompt „Skripta z prezentace“ (`SCRIPT_PROMPT`) je text od uživatele – neměnit bez jeho přání.
 - Doplňovačka (`ClozeCard`, `lib/cloze.ts`): `question` = celý text s mezerami, `clozeIndex` = zkoušená mezera (od 1).
   Import ji rozepíše na kartu na mezeru (`importCardToContents`, klíč `id#n`), editor ukládá celou skupinu
   (`saveClozeGroup`), sourozenci (stejný text v okruhu) nejdou ve frontě po sobě (`spreadSiblings`).

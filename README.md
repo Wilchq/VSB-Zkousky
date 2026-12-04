@@ -17,6 +17,11 @@ jsou jen v tvém prohlížeči.
   Karty lekce se do opakování zařadí, až ji dočteš, a u špatné odpovědi v opakování nebo testu je tlačítko
   **Vysvětlit znovu**, které otevře příslušnou stránku lekce. Lekce jde napsat i v editoru s náhledem.
   Čtení se počítá do série a heatmapy.
+- **Skripta:** rychlá cesta přes celou látku – všechny poznámky předmětu na jedné stránce za sebou
+  (okruh = kapitola, poznámka = podkapitola). Vlevo sbalitelný obsah se zvýrazněním aktuální sekce, aplikace si pamatuje,
+  kde jsi skončil (**Pokračovat ve čtení**), a skripta jdou vytisknout nebo uložit jako PDF. V Učebnici se mezi
+  lekcemi a skripty přepíná přepínačem **Lekce | Skripta**, v detailu předmětu je tlačítko **Číst skripta**.
+  I stovky poznámek se načítají plynule – text se vykresluje postupně při posouvání.
 - **Předměty a okruhy** s datem zkoušky a odpočtem. Každý okruh má záložky Poznámky, Karty a Obrázky.
 - **Poznámky** v Markdownu se vzorci (KaTeX) a obrázky. Při čtení je vpravo obsah, který zvýrazňuje aktuální sekci.
 - **Pět typů karet:** kartička, výběr z možností, pravda/nepravda, otevřená otázka a doplňovačka
@@ -64,10 +69,13 @@ Formát balíčku je popsaný v [`docs/balicek.md`](docs/balicek.md) a v aplikac
 Jsou tři cesty:
 
 **A – Claude v chatu (běžná cesta)**
-1. V aplikaci otevři *Import → Nápověda* a zkopíruj prompt **„Učebnice (lekce)“** (výklad ke čtení)
+1. V aplikaci otevři *Import → Nápověda* a zkopíruj prompt **„Učebnice (lekce)“** (výklad ke čtení),
+   **„Skripta z prezentace“** (jedna přednáška = jeden okruh souvislého textu, rychlé přečtení celé látky)
    nebo **„Balíček s obrázky“** (rychlé karty a poznámky).
 2. Pošli ho Claudovi spolu s materiály (PDF přednášky, prezentace, fotky poznámek).
 3. Stáhni ZIP, který Claude vytvoří, a přetáhni ho kamkoli do okna aplikace. Zkontroluj náhled a potvrď import.
+   U skript bez obrázků Claude odpoví jen JSON – ten vlož na stránce Import. Když se přednáška nevejde do jedné
+   odpovědi, pokračování se stejným `predmet` a `nazev` okruhu se doplní do stejného okruhu, nic se nezduplikuje.
 
 **B – Claude Code lokálně (hodně materiálů najednou)**
 1. Podklady dej do složky `materialy/<předmět>/` (je mimo git).

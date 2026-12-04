@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CircleHelp, Upload } from 'lucide-react';
+import { BookOpenText, CircleHelp, Upload } from 'lucide-react';
 import { useBooks } from '../db/hooks';
 import { PageFallback } from '../components/Layout';
 import { PageHeader } from '../components/PageHeader';
@@ -22,7 +22,7 @@ export default function BookPage() {
 
   return (
     <>
-      <PageHeader title="Učebnice" description="Výklad ke čtení po lekcích – nejdřív pochopit, pak opakovat." />
+      <PageHeader title="Učebnice" description="Výklad ke čtení po lekcích, nebo celý předmět jako skripta – nejdřív pochopit, pak opakovat." />
       {withLessons.length === 0 ? (
         <EmptyState title="Zatím tu nejsou žádné lekce.">
           <p>Lekce přidáš importem balíčku s učebnicí.</p>
@@ -78,23 +78,30 @@ export default function BookPage() {
         </div>
       )}
 
-      {withLessons.length > 0 && without.length > 0 && (
+      {without.length > 0 && (
         <section className={`${cardClass} mt-8 p-4`} aria-labelledby="without-title">
           <h2 id="without-title" className="font-bold">
             Předměty bez lekcí
           </h2>
+          <p className="mt-1 text-sm text-muted">Jejich poznámky si můžeš přečíst jako skripta – celý předmět jako jeden souvislý text.</p>
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {without.map((b) => (
               <li key={b.subject.id}>
-                <Link to={`/subjects/${b.subject.id}`} className="hover:underline">
+                <Link to={`/book/${b.subject.id}/skripta`} className="inline-flex items-center gap-1 font-medium hover:underline">
+                  <BookOpenText size={14} aria-hidden="true" />
                   {b.subject.name}
                 </Link>
               </li>
             ))}
           </ul>
-          <Link to="/import/help" className="mt-3 inline-block text-sm font-medium text-accent hover:underline">
-            Jak přidat lekce
-          </Link>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+            <Link to="/import/help?tab=ucebnice" className="text-accent hover:underline">
+              Jak přidat lekce
+            </Link>
+            <Link to="/import/help?tab=skripta" className="text-accent hover:underline">
+              Prompt „Skripta z prezentace“
+            </Link>
+          </div>
         </section>
       )}
     </>

@@ -12,16 +12,22 @@ biologie-prednaska-02.zip
     └── mitoza-metafaze.webp
 ```
 
-## Dva prompty: Balíček s obrázky a Učebnice
+## Prompty: Balíček s obrázky, Učebnice a Skripta
 
 | Prompt | Co vznikne | Kdy |
 |---|---|---|
 | **Balíček s obrázky** | poznámky, karty a obrázky po okruzích | rychlé opakování, látka na zapamatování |
 | **Učebnice (lekce)** | lekce ke čtení po stránkách s otázkami na porozumění + karty navázané na lekce | výklad, kterému chceš rozumět |
+| **Skripta z prezentace** | jedna přednáška = jeden okruh (`"nazev": "03 – Téma"`) s 3–8 poznámkami souvislého textu, bez karet a lekcí; formát verze 2, s obrázky ZIP, bez nich JSON | rychlé přečtení celé látky (Učebnice → předmět → **Skripta**) |
 
-Pro výklad ke čtení použij prompt Učebnice. Pro rychlé karty a poznámky Balíček s obrázky. Oba jsou
-v `src/lib/import/prompt.ts` (`PACKAGE_PROMPT`, `BOOK_PROMPT`) a v aplikaci v **Import → Nápověda**
-(záložky; přímý odkaz na učebnici je `#/import/help?tab=ucebnice`).
+Pro výklad ke čtení použij prompt Učebnice, pro rychlé přečtení celé látky Skripta, pro rychlé karty
+a poznámky Balíček s obrázky. Všechny jsou v `src/lib/import/prompt.ts` (`PACKAGE_PROMPT`, `BOOK_PROMPT`,
+`SCRIPT_PROMPT`) a v aplikaci v **Import → Nápověda** (záložky; přímé odkazy `#/import/help?tab=ucebnice`
+a `#/import/help?tab=skripta`).
+
+Skripta se skládají z obyčejných poznámek: okruhy v pořadí z detailu předmětu (nové okruhy z importu jdou
+na konec, pořadí jde měnit šipkami), poznámky v okruhu podle `id` s čísly (`zgeo-p03-2` před `zgeo-p03-10`).
+Druhá část dlouhé přednášky se stejným `predmet` a `nazev` okruhu a navazujícími `id` se doplní do stejného okruhu.
 
 Hlavní zásada obou promptů (zadání v3): **vysvětlovat logiku a odvození, ne sepisovat fakta.**
 Poznámky a výklad v pořadí proč → intuice / příklad → přesná definice; Claude zvolí styl předmětu
