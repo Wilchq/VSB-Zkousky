@@ -16,7 +16,13 @@ export interface Subject {
   createdAt: number;
   /** Výchozí styl učebnice předmětu (zadání v3, sekce 1); bez stylu = „mix“. */
   style?: LearningStyle;
+  /** Zobrazení předmětu v Učebnici: cesta lekcí, nebo skripta (souvislý text z poznámek). Bez volby = lekce. */
+  bookView?: BookView;
+  /** Poslední čtená sekce skript (id kotvy, viz lib/script). */
+  scriptPosition?: string;
 }
+
+export type BookView = 'lessons' | 'script';
 
 export interface Topic {
   id: string;

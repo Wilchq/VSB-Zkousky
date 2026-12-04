@@ -130,5 +130,56 @@ Moje poznámky:
 export const PACKAGE_PROMPT = PACKAGE_PROMPT_TEMPLATE.replace('[UKÁZKOVÝ JSON]', SAMPLE_IMPORT_JSON);
 export const BOOK_PROMPT = BOOK_PROMPT_TEMPLATE.replace('[UKÁZKOVÝ JSON]', LESSON_SAMPLE_JSON);
 export const TEXT_PROMPT = TEXT_PROMPT_TEMPLATE.replace('[UKÁZKOVÝ JSON]', TEXT_SAMPLE_JSON);
+/**
+ * Prompt „Skripta z prezentace“: jedna přednáška = jeden okruh s poznámkami (formát verze 2, žádné lekce ani karty).
+ * Text převzatý od uživatele beze změny.
+ */
+export const SCRIPT_PROMPT = `Z přiložené prezentace udělej skripta do mé aplikace VŠB Zkoušky: všechen obsah jako souvislý
+text, logicky seřazený. Žádné lekce, karty ani otázky.
+
+OBRÁZKY: NE        ← přepiš na ANO, pokud chceš pár klíčových obrázků
+
+OBSAH
+- Převezmi všechny věcné informace z prezentace – nic podstatného nevynechávej, ale nic
+  nepřidávej z vlastní hlavy. Vynech jen titulní snímek, osnovu, organizační info a opakování.
+- Seřaď to logicky (od základních pojmů k tomu, co na nich staví), ne nutně podle pořadí snímků.
+  Duplicity slouč.
+- Piš souvislý text v krátkých odstavcích, ne přepis odrážek. Klíčové pojmy **tučně** při prvním
+  výskytu, hodnoty a srovnání do tabulek, vzorce v $…$.
+- Kde to jde, jednou větou souvislost nebo proč – ale nerozepisuj se, jsou to skripta.
+
+STRUKTURA
+- "verze": 2, "predmet": "[NÁZEV PŘEDMĚTU]" – vždy přesně stejně, podle toho se přednášky
+  skládají do jednoho předmětu.
+- Jeden okruh = tahle prezentace, "nazev": "[ČÍSLO PŘEDNÁŠKY] – [téma]", číslo dvoumístně
+  (např. „03 – Vesmír a jeho míry“), aby šly přednášky seřadit.
+- Okruh rozděl do poznámek ("poznamky") po hlavních tématech, obvykle 3–8. Každá poznámka:
+  "id" (zkratka-pNN-1, -2, …), "nadpis", "obsah" v Markdownu s podnadpisy ###,
+  "zdroj" (např. „Přednáška 3, snímky 4–11“).
+
+POKUD OBRÁZKY: NE
+- Výstup je jen JSON v jednom bloku kódu. Žádné obrázky, skripty ani nástroje.
+
+POKUD OBRÁZKY: ANO
+- Nejvýš 5 obrázků, jen ty, bez kterých text nedává smysl (schémata, diagramy, mapy –
+  ne fotky ani ilustrace). Vyrenderuj snímek z PDF, ořízni, převeď na WebP (kvalita 80,
+  delší strana max 1200 px). Každý obrázek vytvoř jednou a znovu ho neprohlížej.
+- Výstup: ZIP <predmet>-pNN-skripta.zip s balicek.json v kořeni a složkou obrazky/.
+  Obrázek v textu: ![popis](obrazky/nazev.webp), v galerii okruhu:
+  "obrazky": [{ "soubor": "obrazky/nazev.webp", "popis": "…", "zdroj": "…" }].
+
+VÝSTUP
+- Žádný úvod. Za výstupem jeden řádek: počet poznámek a obrázků a co jsi vynechal.
+- Když se to nevejde do jedné odpovědi, skonči po celé poznámce s platným JSON a napiš
+  „pokračuj“. Na mou výzvu pošli zbytek jako samostatný JSON se stejným "predmet",
+  stejným "nazev" okruhu a navazujícími id.
+- JSON: každé zpětné lomítko zdvoj (\\\\frac), nový řádek jako \\n, id jen [a-z0-9-].
+
+UKÁZKA
+{ "verze": 2, "predmet": "Základy geografie", "okruhy": [ { "nazev": "03 – Vesmír a jeho míry",
+  "poznamky": [ { "id": "zgeo-p03-1", "nadpis": "Jednotky vzdálenosti",
+    "obsah": "### Astronomická jednotka\\nPrůměrná vzdálenost Země od Slunce, **1 AU ≈ 150 mil. km**. Hodí se pro vzdálenosti uvnitř sluneční soustavy.\\n\\n| Jednotka | Přibližná hodnota |\\n|---|---|\\n| 1 AU | 150 mil. km |",
+    "zdroj": "Přednáška 3, snímky 4–6" } ] } ] }`;
+
 /** Zpětná kompatibilita. */
 export const AI_PROMPT = TEXT_PROMPT;

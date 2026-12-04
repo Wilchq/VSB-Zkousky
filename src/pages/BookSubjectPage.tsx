@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, BookOpen, Clock, Layers, Pencil, Plus } from 'lucide-react';
 import { db } from '../db/db';
 import { useSubjectBook } from '../db/hooks';
@@ -13,6 +13,7 @@ import { Markdown } from '../components/Markdown';
 import { DifficultyDots, LessonStatusLabel, StyleBadge } from '../components/book/bits';
 import { LEARNING_STYLE_HINTS, lessonUrl } from '../components/book/links';
 import { ContinueButton } from '../components/book/ContinueButton';
+import { BookViewToggle } from '../components/book/BookViewToggle';
 import { ReleaseCardsButton } from '../components/book/ReleaseCardsButton';
 import { scorePercent } from '../lib/lesson/blocks';
 import { buttonClass, cardClass, inputClass, labelClass } from '../components/styles';
@@ -32,9 +33,12 @@ export default function BookSubjectPage() {
   const { subjectId } = useParams();
   const book = useSubjectBook(subjectId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [params] = useSearchParams();
 
   if (book === undefined) return <PageFallback />;
   if (book === null) return <NotFoundPage />;
+  // Zapamatovaná volba „Skripta“ (odkaz s ?view=lekce ji přebije – po přepnutí ještě nemusí být uložená).
+  if (book.subject.bookView === 'script' && !params.has('view')) return <Navigate to={`/book/${book.subject.id}/skripta`} replace />;
 
   const { subject, entries } = book;
   const selected = entries.find((e) => e.lesson.id === selectedId) ?? book.next?.lesson ?? entries[0];
@@ -112,6 +116,7 @@ function PathHeader({ book }: { book: SubjectBook }) {
             {subject.name}
             <StyleBadge style={book.style} />
           </h1>
+          <BookViewToggle subjectId={subject.id} view="lessons" className="mt-2" />
           {entries.length > 0 && (
             <p className="mt-1 text-muted">
               {book.done} / {plural(entries.length, WORDS.lesson)} dokončeno

@@ -12,6 +12,8 @@ import {
   moveTopic,
   resetCardProgress,
   saveClozeGroup,
+  setScriptPosition,
+  setSubjectBookView,
   updateCard,
 } from './content';
 import { loadSampleData } from './sample';
@@ -52,6 +54,14 @@ async function seed() {
 }
 
 describe('správa obsahu', () => {
+  it('předmět si pamatuje volbu Lekce | Skripta a pozici čtení', async () => {
+    const { s } = await seed();
+    expect((await db.subjects.get(s.id))?.bookView).toBeUndefined();
+    await setSubjectBookView(db, s.id, 'script');
+    await setScriptPosition(db, s.id, 'n-abc-l3');
+    expect(await db.subjects.get(s.id)).toMatchObject({ bookView: 'script', scriptPosition: 'n-abc-l3', name: 'Matematika' });
+  });
+
   it('okruhy mají pořadí a jdou posouvat', async () => {
     const { s, t1, t2 } = await seed();
     expect(t1.order).toBe(0);

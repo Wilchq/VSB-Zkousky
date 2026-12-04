@@ -1,10 +1,10 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, BookOpen, Copy, FileArchive, FileText, Upload } from 'lucide-react';
+import { AlertTriangle, BookOpen, BookOpenText, Copy, FileArchive, FileText, Upload } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { copyToClipboard } from '../components/browser';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
-import { BOOK_PROMPT, PACKAGE_PROMPT, TEXT_PROMPT } from '../lib/import/prompt';
+import { BOOK_PROMPT, PACKAGE_PROMPT, SCRIPT_PROMPT, TEXT_PROMPT } from '../lib/import/prompt';
 import { LESSON_SAMPLE_JSON, SAMPLE_IMPORT_JSON } from '../lib/import/sampleJson';
 import { toast } from '../store/toast';
 
@@ -38,11 +38,11 @@ const RULES: [string, string, string][] = [
   ['bloky', 'stránka', 'text, odhadni, proc, kontrola, vlastnimi-slovy, kroky, rozbal, pomucka, hacek, shrnuti, pojmy'],
 ];
 
-type PromptTab = 'package' | 'book' | 'text';
+type PromptTab = 'package' | 'book' | 'script' | 'text';
 
-const TAB_PARAM: Record<string, PromptTab> = { balicek: 'package', ucebnice: 'book', text: 'text' };
-const PARAM_OF: Record<PromptTab, string> = { package: 'balicek', book: 'ucebnice', text: 'text' };
-const PROMPTS: Record<PromptTab, string> = { package: PACKAGE_PROMPT, book: BOOK_PROMPT, text: TEXT_PROMPT };
+const TAB_PARAM: Record<string, PromptTab> = { balicek: 'package', ucebnice: 'book', skripta: 'script', text: 'text' };
+const PARAM_OF: Record<PromptTab, string> = { package: 'balicek', book: 'ucebnice', script: 'skripta', text: 'text' };
+const PROMPTS: Record<PromptTab, string> = { package: PACKAGE_PROMPT, book: BOOK_PROMPT, script: SCRIPT_PROMPT, text: TEXT_PROMPT };
 
 async function copy(text: string, what: string) {
   const ok = await copyToClipboard(text);
@@ -77,11 +77,12 @@ export default function ImportHelpPage() {
       <div className="space-y-6">
         <section className={`${cardClass} p-5`}>
           <h2 className="text-lg font-bold">Prompt pro Clauda</h2>
-          <div role="tablist" aria-label="Typ promptu" className="mt-3 flex gap-1 rounded-xl bg-surface-2 p-1">
+          <div role="tablist" aria-label="Typ promptu" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 md:grid-cols-4">
             {(
               [
                 ['package', 'Balíček s obrázky', FileArchive],
                 ['book', 'Učebnice (lekce)', BookOpen],
+                ['script', 'Skripta z prezentace', BookOpenText],
                 ['text', 'Jen text (JSON)', FileText],
               ] as const
             ).map(([id, label, Icon]) => (
@@ -91,7 +92,7 @@ export default function ImportHelpPage() {
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold ${tab === id ? 'bg-surface shadow-sm' : 'text-muted hover:text-text'}`}
+                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold ${tab === id ? 'bg-surface shadow-sm' : 'text-muted hover:text-text'}`}
               >
                 <Icon size={16} aria-hidden="true" />
                 {label}
@@ -99,14 +100,17 @@ export default function ImportHelpPage() {
             ))}
           </div>
           <p className="mt-3 text-sm">
-            Pro <strong>výklad ke čtení</strong> použij prompt Učebnice. Pro <strong>rychlé karty a poznámky</strong> Balíček s obrázky.
+            Pro <strong>výklad ke čtení</strong> použij prompt Učebnice, pro <strong>rychlé přečtení celé látky</strong> Skripta z prezentace. Pro{' '}
+            <strong>rychlé karty a poznámky</strong> Balíček s obrázky.
           </p>
           <p className="mt-1 text-sm text-muted">
             {tab === 'package'
               ? 'Claude zpracuje přiložené materiály do souboru .zip s poznámkami, kartami a obrázky. Na místo „[NÁZEV PŘEDMĚTU]“ napiš název předmětu.'
               : tab === 'book'
                 ? 'Claude z materiálů sestaví lekce ke čtení (s otázkami na porozumění) a karty navázané na lekce – vše v jednom souboru .zip. Na místo „[NÁZEV PŘEDMĚTU]“ napiš název předmětu.'
-                : 'Když Claude nemůže vytvářet soubory: odpoví jen JSON bez obrázků, který vložíš na stránce Import (Ctrl+V). Na místo „[NÁZEV PŘEDMĚTU]“ napiš předmět a na konec vlož poznámky.'}
+                : tab === 'script'
+                  ? 'Jedna prezentace = jeden okruh s poznámkami jako souvislý text. Doplň název předmětu (u všech přednášek stejný) a číslo s tématem přednášky. Bez obrázků vznikne JSON k vložení, s obrázky ZIP. Pokračování dlouhé přednášky se stejným „nazev“ okruhu se doplní do stejného okruhu. Čti v Učebnici → předmět → Skripta.'
+                  : 'Když Claude nemůže vytvářet soubory: odpoví jen JSON bez obrázků, který vložíš na stránce Import (Ctrl+V). Na místo „[NÁZEV PŘEDMĚTU]“ napiš předmět a na konec vlož poznámky.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={buttonClass('primary')} onClick={() => void copy(prompt, 'Prompt')}>

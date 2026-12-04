@@ -2,7 +2,7 @@ import type { AppDB } from '../db';
 import { clozeGapCount, planClozeGroup } from '../../lib/cloze';
 import { newId } from '../db';
 import { collectCardImageRefs, collectImageRefs } from '../../lib/images';
-import type { Card, CardContent, LearningStyle, Note, Subject, Topic } from '../../lib/model';
+import type { BookView, Card, CardContent, LearningStyle, Note, Subject, Topic } from '../../lib/model';
 import { deleteUnusedImages, imageTables } from './images';
 import type { PaletteKey } from '../../lib/palette';
 
@@ -42,6 +42,16 @@ export async function updateSubject(db: AppDB, id: string, input: SubjectInput):
     examNote: clean.examNote,
     ...(clean.style && { style: clean.style }),
   });
+}
+
+/** Zapamatuje volbu „Lekce | Skripta“ u předmětu. */
+export async function setSubjectBookView(db: AppDB, id: string, view: BookView): Promise<void> {
+  await db.subjects.update(id, { bookView: view });
+}
+
+/** Zapamatuje poslední čtenou sekci skript. */
+export async function setScriptPosition(db: AppDB, id: string, position: string): Promise<void> {
+  await db.subjects.update(id, { scriptPosition: position });
 }
 
 /* ---------- Okruhy ---------- */

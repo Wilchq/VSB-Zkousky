@@ -109,7 +109,7 @@ export function Layout() {
       {/* Boční navigace (od 1024 px) */}
       <nav
         aria-label="Hlavní navigace"
-        className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-border bg-surface p-4 lg:flex"
+        className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-border bg-surface p-4 lg:flex print:!hidden"
       >
         <div className="mb-4 px-3 text-lg font-bold">VŠB Zkoušky</div>
         {SIDE_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
@@ -121,7 +121,7 @@ export function Layout() {
       </nav>
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none lg:pb-8">
-        <div className="mx-auto w-full max-w-6xl px-4 pt-[max(1rem,env(safe-area-inset-top))] lg:px-8 lg:pt-8">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-[max(1rem,env(safe-area-inset-top))] lg:px-8 lg:pt-8 print:max-w-none print:!p-0">
           <Suspense fallback={<PageFallback />}>
             <Outlet />
           </Suspense>
@@ -131,7 +131,7 @@ export function Layout() {
       {/* Spodní navigace (mobil) */}
       <nav
         aria-label="Hlavní navigace"
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur lg:hidden"
+        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur lg:hidden print:hidden"
       >
         <div className="mx-auto flex max-w-xl gap-1 px-2 py-1.5">
           {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
@@ -143,14 +143,16 @@ export function Layout() {
         </div>
       </nav>
 
-      <DropOverlay />
-      <UpdateBanner />
-      <ToastHost />
-      <ConfirmHost />
-      <PromptHost />
-      <ProgressHost />
-      <ShortcutsHost />
-      <ImageViewerHost />
+      <div className="print:hidden">
+        <DropOverlay />
+        <UpdateBanner />
+        <ToastHost />
+        <ConfirmHost />
+        <PromptHost />
+        <ProgressHost />
+        <ShortcutsHost />
+        <ImageViewerHost />
+      </div>
     </div>
   );
 }

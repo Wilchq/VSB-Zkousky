@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
@@ -7,6 +7,8 @@ import { PageFallback } from '../components/Layout';
 import { Markdown } from '../components/Markdown';
 import { useNotes, useSubject, useTopic } from '../db/hooks';
 import { extractHeadings, headingId } from '../lib/toc';
+import { compareScriptNotes } from '../lib/script';
+import { useActiveSection } from '../components/useActiveSection';
 
 interface TocEntry {
   id: string;
@@ -14,41 +16,14 @@ interface TocEntry {
   level: 1 | 2 | 3;
 }
 
-/** Sleduje, která sekce je právě na obrazovce (pro zvýraznění v obsahu). */
-function useActiveSection(ids: string[]): string | null {
-  const [active, setActive] = useState<string | null>(null);
-  const key = ids.join('|');
-  useEffect(() => {
-    const list = key ? key.split('|') : [];
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      let current: string | null = list[0] ?? null;
-      for (const id of list) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= 120) current = id;
-      }
-      setActive(current);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [key]);
-  return active;
-}
-
 /** Režim čtení: všechny poznámky okruhu pod sebou, na širokém monitoru s obsahem vpravo. */
 export default function NoteReaderPage() {
   const { subjectId, topicId } = useParams();
   const subject = useSubject(subjectId);
   const topic = useTopic(topicId);
-  const notes = useNotes(topicId);
+  const unsorted = useNotes(topicId);
+  // Stejné pořadí jako ve skriptech: importované podle id (pořadí z přednášky), ruční podle názvu.
+  const notes = useMemo(() => unsorted && [...unsorted].sort(compareScriptNotes), [unsorted]);
 
   const toc = useMemo<TocEntry[]>(
     () =>

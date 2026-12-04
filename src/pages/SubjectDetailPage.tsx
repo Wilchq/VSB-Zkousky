@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, CalendarClock, ClipboardCheck, GraduationCap, ListChecks, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpenText, CalendarClock, ClipboardCheck, GraduationCap, ListChecks, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
@@ -28,6 +28,7 @@ export default function SubjectDetailPage() {
   const book = useSubjectBook(subjectId);
   const topics = useTopics(subjectId);
   const counts = useTopicCounts(subjectId);
+  const noteTotal = counts ? [...counts.values()].reduce((sum, c) => sum + c.notes, 0) : 0;
   const overview = useSubjectOverviews()?.find((o) => o.subject.id === subjectId);
   const today = useToday();
   const attempts = useExamAttempts(subjectId);
@@ -203,6 +204,13 @@ export default function SubjectDetailPage() {
           Test
         </Link>
       </div>
+      {noteTotal > 0 && (
+        <Link to={`/book/${subject.id}/skripta`} className={buttonClass('secondary', 'md', 'w-full')} title="Všechny poznámky předmětu jako jeden souvislý text">
+          <BookOpenText size={18} aria-hidden="true" />
+          Číst skripta
+          <span className="font-normal text-muted">· {plural(noteTotal, WORDS.note)}</span>
+        </Link>
+      )}
 
       <section aria-labelledby="exam-history">
         <h2 id="exam-history" className="mb-3 text-lg font-bold">
