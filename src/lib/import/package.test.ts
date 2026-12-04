@@ -85,7 +85,7 @@ describe('studijní balíček', () => {
   });
 
   it('formát verze 1 s poli verze 2 = chyba', () => {
-    const json = SAMPLE_IMPORT_JSON.replace('"verze": 2', '"verze": 1');
+    const json = SAMPLE_IMPORT_JSON.replace('"verze": 3', '"verze": 1');
     const r = readPackage(sample({ 'balicek.json': enc(json) }));
     expect(r.errors).toContain('Okruh 1 („Buňka“): pole „obrazky“ je jen ve formátu verze 2 – nastav "verze": 2.');
   });

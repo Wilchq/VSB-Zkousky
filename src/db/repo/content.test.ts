@@ -107,13 +107,20 @@ describe('správa obsahu', () => {
     const types = new Set((await db.cards.toArray()).map((c) => c.type));
     expect(types).toEqual(new Set(['flashcard', 'mcq', 'truefalse', 'open']));
 
-    // dva vlastní SVG obrázky: v poznámce + galerii a u karty mcq
-    expect(await db.images.count()).toBe(2);
-    expect(await db.topicImages.count()).toBe(1);
+    // tři vlastní SVG obrázky: v poznámce + galerii, u karty mcq a v lekci + galerii
+    expect(await db.images.count()).toBe(3);
+    expect(await db.topicImages.count()).toBe(2);
+    expect(counts.lessons).toBe(3);
+    const lessons = await db.lessons.toArray();
+    expect(lessons.find((l) => l.sourceKey === 'uk-genetika-l1')?.prerequisites).toEqual([lessons.find((l) => l.sourceKey === 'uk-bunka-l1')?.id]);
+    expect(lessons.flatMap((l) => l.imageRefs).length).toBe(1);
+    expect((await db.cards.toArray()).filter((c) => c.lessonId).length).toBe(3);
+    expect(await db.lessons.count()).toBe(3);
     expect((await db.cards.toArray()).filter((c) => c.image).length).toBe(1);
 
     expect(await deleteSampleData(db)).toBe(1);
     expect(await db.images.count()).toBe(0);
+    expect(await db.lessons.count()).toBe(0);
     expect(await db.subjects.toArray()).toEqual([s]);
     expect(await db.topics.count()).toBe(2);
     expect(await db.cards.count()).toBe(1);

@@ -47,7 +47,7 @@ describe('zápis importu', () => {
   it('aktualizace zachová postup, záznamy i hvězdičku; nic se nemaže', async () => {
     const s = await createSubject(db, { name: 'Biologie', color: 'green' }, NOW);
     const t = await createTopic(db, s.id, 'Buňka');
-    const card = await createCard(db, t.id, { type: 'flashcard', question: 'Co je mitochondrie?', answer: 'stará', tags: [] }, NOW);
+    const card = await createCard(db, t.id, { type: 'flashcard', question: 'Proč má svalová buňka víc mitochondrií než tuková?', answer: 'stará', tags: [] }, NOW);
     const own = await createCard(db, t.id, { type: 'flashcard', question: 'Moje vlastní karta', answer: 'x', tags: [] }, NOW);
     await db.cards.update(card.id, { starred: true });
     await db.reviewStates.put({ cardId: card.id, ease: 2.2, intervalDays: 12, reps: 4, lapses: 1, dueDay: '2026-05-01', state: 'review' });
@@ -56,7 +56,7 @@ describe('zápis importu', () => {
     await importText(SAMPLE_IMPORT_JSON);
 
     const updated = await db.cards.get(card.id);
-    expect(updated).toMatchObject({ starred: true, createdAt: NOW, type: 'flashcard', answer: 'Organela zajišťující buněčné dýchání.' });
+    expect(updated).toMatchObject({ starred: true, createdAt: NOW, type: 'flashcard', answer: 'Spotřebuje víc ATP, a mitochondrie ho vyrábějí.' });
     expect(await db.reviewStates.get(card.id)).toMatchObject({ intervalDays: 12, reps: 4 });
     expect(await db.reviewLogs.count()).toBe(1);
     expect(await db.cards.get(own.id)).toBeDefined();

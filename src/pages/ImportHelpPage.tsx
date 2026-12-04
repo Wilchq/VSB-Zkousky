@@ -1,16 +1,16 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, Copy, FileArchive, FileText, Upload } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, BookOpen, Copy, FileArchive, FileText, Upload } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { copyToClipboard } from '../components/browser';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
-import { PACKAGE_PROMPT, TEXT_PROMPT } from '../lib/import/prompt';
-import { SAMPLE_IMPORT_JSON } from '../lib/import/sampleJson';
+import { BOOK_PROMPT, PACKAGE_PROMPT, TEXT_PROMPT } from '../lib/import/prompt';
+import { LESSON_SAMPLE_JSON, SAMPLE_IMPORT_JSON } from '../lib/import/sampleJson';
 import { toast } from '../store/toast';
 
 const RULES: [string, string, string][] = [
-  ['verze', 'kořen', 'povinné, 1 nebo 2; pole pro obrázky a „zdroj“ jen ve verzi 2'],
+  ['verze', 'kořen', 'povinné, 1, 2 nebo 3; pole pro obrázky a „zdroj“ od verze 2, styl a lekce jen ve verzi 3'],
+  ['styl, stylZduvodneni', 'kořen, lekce', 'volitelné (verze 3); styl = porozumeni | pamet | mix, zdůvodnění 1–2 věty'],
   ['predmet', 'kořen', 'povinné, neprázdný text'],
   ['okruhy', 'kořen', 'povinné, aspoň 1 okruh'],
   ['nazev', 'okruh', 'povinné'],
@@ -29,9 +29,19 @@ const RULES: [string, string, string][] = [
   ['obrazek', 'karta', 'volitelné; cesta k obrázku zobrazenému u otázky'],
   ['obrazekPopis', 'karta', 'volitelné; alternativní text obrázku karty – nesmí prozradit odpověď'],
   ['vysvetleni, stitky', 'karta', 'volitelné u všech typů'],
+  ['lekce, stranka', 'karta', 'volitelné (verze 3); id lekce a stránky, kde je výklad – karta čeká, než lekci dočteš'],
+  ['lekce', 'okruh', 'volitelné (verze 3); lekce učebnice – viz záložka „Učebnice (lekce)“ a její ukázka'],
+  ['id, nazev, cil, stranky', 'lekce', 'povinné; cíl 1–6 bodů, stránky 1–30, každá s id a bloky'],
+  ['predpoklady, navaznosti', 'lekce', 'volitelné; id jiných lekcí, předpoklady nesmí tvořit kruh'],
+  ['proc, minuty, obtiznost, zdroj', 'lekce', 'volitelné; obtížnost 1–3, minuty 3–60'],
+  ['bloky', 'stránka', 'text, odhadni, proc, kontrola, vlastnimi-slovy, kroky, rozbal, pomucka, hacek, shrnuti, pojmy'],
 ];
 
-type PromptTab = 'package' | 'text';
+type PromptTab = 'package' | 'book' | 'text';
+
+const TAB_PARAM: Record<string, PromptTab> = { balicek: 'package', ucebnice: 'book', text: 'text' };
+const PARAM_OF: Record<PromptTab, string> = { package: 'balicek', book: 'ucebnice', text: 'text' };
+const PROMPTS: Record<PromptTab, string> = { package: PACKAGE_PROMPT, book: BOOK_PROMPT, text: TEXT_PROMPT };
 
 async function copy(text: string, what: string) {
   const ok = await copyToClipboard(text);
@@ -39,8 +49,10 @@ async function copy(text: string, what: string) {
 }
 
 export default function ImportHelpPage() {
-  const [tab, setTab] = useState<PromptTab>('package');
-  const prompt = tab === 'package' ? PACKAGE_PROMPT : TEXT_PROMPT;
+  const [params, setParams] = useSearchParams();
+  const tab = TAB_PARAM[params.get('tab') ?? ''] ?? 'package';
+  const setTab = (t: PromptTab) => setParams({ tab: PARAM_OF[t] }, { replace: true });
+  const prompt = PROMPTS[tab];
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -67,7 +79,8 @@ export default function ImportHelpPage() {
           <div role="tablist" aria-label="Typ promptu" className="mt-3 flex gap-1 rounded-xl bg-surface-2 p-1">
             {(
               [
-                ['package', 'Balíček s obrázky (doporučeno)', FileArchive],
+                ['package', 'Balíček s obrázky', FileArchive],
+                ['book', 'Učebnice (lekce)', BookOpen],
                 ['text', 'Jen text (JSON)', FileText],
               ] as const
             ).map(([id, label, Icon]) => (
@@ -84,10 +97,15 @@ export default function ImportHelpPage() {
               </button>
             ))}
           </div>
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 text-sm">
+            Pro <strong>výklad ke čtení</strong> použij prompt Učebnice. Pro <strong>rychlé karty a poznámky</strong> Balíček s obrázky.
+          </p>
+          <p className="mt-1 text-sm text-muted">
             {tab === 'package'
               ? 'Claude zpracuje přiložené materiály do souboru .zip s poznámkami, kartami a obrázky. Na místo „[NÁZEV PŘEDMĚTU]“ napiš název předmětu.'
-              : 'Když Claude nemůže vytvářet soubory: odpoví jen JSON bez obrázků, který vložíš na stránce Import (Ctrl+V). Na místo „[NÁZEV PŘEDMĚTU]“ napiš předmět a na konec vlož poznámky.'}
+              : tab === 'book'
+                ? 'Claude z materiálů sestaví lekce ke čtení (s otázkami na porozumění) a karty navázané na lekce – vše v jednom souboru .zip. Na místo „[NÁZEV PŘEDMĚTU]“ napiš název předmětu.'
+                : 'Když Claude nemůže vytvářet soubory: odpoví jen JSON bez obrázků, který vložíš na stránce Import (Ctrl+V). Na místo „[NÁZEV PŘEDMĚTU]“ napiš předmět a na konec vlož poznámky.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={buttonClass('primary')} onClick={() => void copy(prompt, 'Prompt')}>
@@ -148,9 +166,9 @@ export default function ImportHelpPage() {
         </section>
 
         <section className={`${cardClass} p-5`}>
-          <h2 className="text-lg font-bold">Formát (verze 1 a 2)</h2>
+          <h2 className="text-lg font-bold">Formát (verze 1, 2 a 3)</h2>
           <p className="mt-1 text-sm text-muted">
-            Balíček = ZIP s <code>balicek.json</code> v kořeni a složkou <code>obrazky/</code>. Verze 1 (jen texty) se dál přijímá beze změny.
+            Balíček = ZIP s <code>balicek.json</code> v kořeni a složkou <code>obrazky/</code>. Verze 1 (jen texty) a 2 se dál přijímají beze změny.
           </p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
@@ -184,19 +202,29 @@ export default function ImportHelpPage() {
           </ul>
         </section>
 
-        <section className={`${cardClass} p-5`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Ukázka balicek.json (verze 2)</h2>
-            <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => void copy(SAMPLE_IMPORT_JSON, 'Ukázkový JSON')}>
-              <Copy size={16} aria-hidden="true" />
-              Zkopírovat ukázkový JSON
-            </button>
-          </div>
-          <pre tabIndex={0} aria-label="Ukázkový JSON" className="mt-3 max-h-96 overflow-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed">
-            <code>{SAMPLE_IMPORT_JSON}</code>
-          </pre>
-        </section>
+        <SampleSection title="Ukázka balicek.json (verze 3)" json={SAMPLE_IMPORT_JSON} />
+        <SampleSection title="Ukázka učebnice – lekce se všemi bloky" json={LESSON_SAMPLE_JSON} />
       </div>
     </div>
+  );
+}
+
+function SampleSection({ title, json }: { title: string; json: string }) {
+  return (
+    <section className={`${cardClass} p-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => void copy(json, 'Ukázkový JSON')}>
+          <Copy size={16} aria-hidden="true" />
+          Zkopírovat ukázkový JSON
+        </button>
+      </div>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-medium text-accent">Zobrazit JSON</summary>
+        <pre tabIndex={0} aria-label={title} className="mt-2 max-h-96 overflow-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed">
+          <code>{json}</code>
+        </pre>
+      </details>
+    </section>
   );
 }

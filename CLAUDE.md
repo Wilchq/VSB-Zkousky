@@ -1,9 +1,13 @@
 # CLAUDE.md – konvence projektu VSB-Zkoušky
 
-Webová aplikace na učení ke zkouškám (spaced repetition, kvízy, zkušební testy, studijní balíčky s obrázky).
+Webová aplikace na učení ke zkouškám (učebnice s lekcemi, spaced repetition, kvízy, zkušební testy,
+studijní balíčky s obrázky).
 
-- **Zadání:** `docs/zadani.md` (v1) a `docs/zadani-v2.md` (v2 – verze pro počítač, studijní balíčky,
-  obrázky, záloha ZIP, dokončení MVP). **Když si odporují, platí v2.** Co v2 nemění, platí podle v1.
+- **Zadání:** `docs/zadani.md` (v1), `docs/zadani-v2.md` (v2 – verze pro počítač, studijní balíčky,
+  obrázky, záloha ZIP, dokončení MVP) a `docs/zadani-v3.md` (v3 – Učebnice: lekce, cesta učení, čtečka,
+  otázky na porozumění, editor lekcí, styl předmětu). **Když si odporují, platí novější verze.**
+- **Hlavní zásada obsahu (v3):** vysvětlovat logiku a odvození, ne sepisovat fakta – pořadí
+  proč → intuice / příklad → přesná definice. Platí pro prompty, ukázková data i texty v aplikaci.
 - Postup tvorby studijních balíčků (prompt, formát, skripty, cesty A/B/C): **`docs/balicek.md`**.
 - Aplikace je **primárně pro počítač** (1280–1920 px, Chrome/Edge/Firefox); mobil musí zůstat použitelný.
 
@@ -44,14 +48,19 @@ Před každým pushem: `typecheck`, `lint`, `test`, `validate:content`, `build`.
 ```
 src/
   lib/          čistá logika bez Reactu a Dexie (srs, queue, import/{schema,parse,merge}, csv,
-                backup, stats, studyDay, grading, plural, normalize, shuffle, format)
+                backup, stats, studyDay, grading, plural, normalize, shuffle, format);
+                lib/lesson/ = cesta učení, stránky čtečky, bloky a odpovědi, odhad času,
+                graf předpokladů, kontrola a úpravy v editoru (path, pages, blocks, estimate,
+                graph, book, validate, edit)
   db/           schéma Dexie (verzované, db.ts), repozitáře (repo/*.ts, testy s fake-indexeddb),
                 reaktivní dotazy pro UI (hooks.ts – useLiveQuery)
   store/        Zustand (nastavení, běžící sezení)
   components/   znovupoužitelné komponenty (Card, RatingButtons, Markdown, Heatmap, Modal, …);
-                styles.ts = sdílené třídy tlačítek a polí, actions.ts = UI akce (dialog + DB + toast)
+                styles.ts = sdílené třídy tlačítek a polí, actions.ts = UI akce (dialog + DB + toast);
+                components/reader/ = čtečka lekce a bloky (LessonReader, BlockView, ExplainDialog …),
+                components/lessonEditor/ = formuláře editoru lekce, components/book/ = učebnice
   pages/        stránky podle routů (lazy loaded přes React.lazy)
-  data/         ukázková data (předmět „Ukázka – Biologie“, vlastní SVG obrázky)
+  data/         ukázková data (předmět „Ukázka – Biologie“, ukázkové lekce, vlastní SVG obrázky)
 content/        studijní materiály v repozitáři: `*.json` nebo složky `<název>/balicek.json + obrazky/`
 scripts/        validate-content.ts, balicek-check.ts, balicek-pack.ts
 docs/           zadani.md, zadani-v2.md, balicek.md
@@ -73,8 +82,12 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   `validate:content` i synchronizace `content/` (`db/repo/contentSync.ts`). Balíček (ZIP / složka)
   čte `lib/import/package.ts` (`readPackage` – stejně v aplikaci, `validate:content` i `balicek:check`),
   obrázky připraví `db/repo/packageImport.ts`, plán sloučení přepíše cesty na `obrazek:<id>` před porovnáním.
-- Prompty pro AI jsou v `lib/import/prompt.ts` (balíček s obrázky + jen text); ukázka v `sampleJson.ts`,
-  textová ukázka se z ní odvozuje kódem.
+- Prompty pro AI jsou v `lib/import/prompt.ts` (balíček s obrázky, učebnice, jen text); ukázky v `sampleJson.ts`
+  (`SAMPLE_IMPORT_JSON` verze 3, `LESSON_SAMPLE_JSON` s lekcí se všemi bloky), textová ukázka (verze 2)
+  se odvozuje kódem.
+- Lekce: čtečka i editor se načítají líně. Odpovědi na bloky jsou v `blockResponses` pod `id` bloku
+  (proto interaktivní bloky mají id). Karty s `lessonId` jdou do fronty až po dočtení / uvolnění lekce.
+  Lekce se nezamykají – aplikace jen doporučuje pořadí podle předpokladů (bez kruhů, `lib/lesson/graph`).
 - Hlavní balíček hlídej: zod, papaparse, fflate, ukázková data a KaTeX se načítají líně (dynamický import).
 - Rozvržení: přehledové stránky až `max-w-6xl` s mřížkou, text poznámek max ~72 znaků, sezení učení
   vycentrované s kartou ~760–860 px. Ikonová tlačítka mají `title` i `aria-label`, klikatelné prvky stav při najetí.
@@ -99,7 +112,7 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
 - Velikost balíčků řešit lazy loadingem, **nezvyšovat** `chunkSizeWarningLimit`.
 - Commity česky, konvenční prefix: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`.
 
-## Formát importu (verze 1 a 2)
+## Formát importu (verze 1, 2 a 3)
 
 Verze 2 = verze 1 + volitelná pole pro obrázky a zdroje (`zadani-v2.md`, sekce 4.3–4.4). Verze 1 se dál
 přijímá beze změny. Ukázka verze 1:
@@ -144,6 +157,18 @@ Nová pole verze 2 (`"verze": 2`):
 - Obrázky v Markdownu: `![popis](obrazky/soubor.webp)`. Každá odkazovaná cesta musí v balíčku existovat.
 - JSON s odkazy na obrázky vložený jako text (bez ZIPu) = chyba „importuj celý balíček .zip“.
 
+Verze 3 (`"verze": 3`, `zadani-v3.md` sekce 4) = verze 2 + styl a lekce:
+
+| Pole | Kde | Pravidlo |
+|---|---|---|
+| `styl`, `stylZduvodneni` | kořen (styl i lekce) | `porozumeni` \| `pamet` \| `mix` |
+| `lekce` | okruh | `[{ id, nazev, cil, predpoklady?, navaznosti?, proc?, minuty?, obtiznost?, styl?, zdroj?, stranky }]` |
+| `stranky` | lekce | `[{ id, nadpis?, bloky }]`, 1–30 stránek |
+| `bloky` | stránka | `text`, `odhadni`, `proc`, `kontrola`, `vlastnimi-slovy`, `kroky`, `rozbal`, `pomucka`, `hacek`, `shrnuti`, `pojmy` |
+| `lekce`, `stranka` | karta | vazba karty na lekci a stránku s výkladem |
+
+Ukázka se všemi bloky: `LESSON_SAMPLE_JSON` (`lib/import/sampleJson.ts`), prompt „Učebnice (lekce)“.
+
 ## Studijní balíček (ZIP)
 
 ```
@@ -161,7 +186,8 @@ Velké rastry (> 2000 px nebo > 1,5 MB) se převedou na WebP. Tři cesty (zadán
 
 1. Podklady jsou v `materialy/<předmět>/` (PDF, prezentace, fotky – vše mimo git).
 2. Balíček připrav ve složce `balicky/<předmet>-<tema>/` (`balicek.json` + `obrazky/`) **přesně podle
-   promptu „Balíček s obrázky“** (`lib/import/prompt.ts`, zadání v2 sekce 4.10): okruhy podle kapitol,
+   promptu „Balíček s obrázky“** (`lib/import/prompt.ts`, zadání v2 sekce 4.10 a v3 sekce 9.2), nebo pro výklad
+   ke čtení podle promptu **„Učebnice (lekce)“** (v3 sekce 9.3): okruhy podle kapitol,
    poznámky vlastními slovy, jen užitečné obrázky (WebP, ≤ 1600 px), karty v poměru 50/25/15/10,
    karta s obrázkem jen když obrázek neprozradí odpověď, nic si nevymýšlet, zdvojená zpětná lomítka.
 3. `npm run balicek:check -- balicky/<název>` a oprav všechny chyby.

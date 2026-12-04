@@ -1,5 +1,8 @@
 import type { AppDB } from '../db';
-import type { BlockResponse, Lesson, LessonActivity, LessonProgress, StudyDay } from '../../lib/model';
+import { newId } from '../db';
+import { collectLessonImageRefs } from '../../lib/images';
+import { deleteUnusedImages, imageTables } from './images';
+import type { BlockResponse, Lesson, LessonActivity, LessonContent, LessonProgress, StudyDay } from '../../lib/model';
 import { nextResponse, type ResponseInput, type ResponsePatch } from '../../lib/lesson/blocks';
 
 /** Postup čtení lekce (zadání v3, sekce 3.5 a 5.5). */
@@ -75,5 +78,63 @@ export async function saveBlockResponse(db: AppDB, input: ResponseInput, patch: 
     const next = nextResponse(await db.blockResponses.get(id), input, patch, newAttempt, now, studyDay);
     await db.blockResponses.put(next);
     return next;
+  });
+}
+
+/* ---------- Editor lekce (zadání v3, sekce 3.7) ---------- */
+
+export interface LessonInput {
+  id?: string;
+  subjectId: string;
+  topicId: string;
+  content: LessonContent;
+  prerequisites: string[];
+  followUps: string[];
+}
+
+/**
+ * Uloží lekci z editoru v jedné transakci: nová dostane místo na konci okruhu, při změně
+ * okruhu se přesune na jeho konec. Přepočítá imageRefs a uklidí obrázky, na které už nic
+ * neodkazuje. Vazby na lekce, které v předmětu nejsou, se vynechají.
+ */
+export async function saveLesson(db: AppDB, input: LessonInput, now: number): Promise<string> {
+  return db.transaction('rw', [...imageTables(db), db.lessons], async () => {
+    const siblings = await db.lessons.where('subjectId').equals(input.subjectId).toArray();
+    const known = new Set(siblings.map((l) => l.id));
+    const links = (ids: string[]) => [...new Set(ids)].filter((id) => known.has(id) && id !== input.id);
+    const before = input.id ? await db.lessons.get(input.id) : undefined;
+    const endOfTopic = () => Math.max(-1, ...siblings.filter((l) => l.topicId === input.topicId && l.id !== input.id).map((l) => l.order)) + 1;
+    const lesson: Lesson = {
+      ...input.content,
+      id: before?.id ?? newId(),
+      subjectId: input.subjectId,
+      topicId: input.topicId,
+      order: before && before.topicId === input.topicId ? before.order : endOfTopic(),
+      prerequisites: links(input.prerequisites),
+      followUps: links(input.followUps),
+      imageRefs: collectLessonImageRefs(input.content),
+      createdAt: before?.createdAt ?? now,
+      updatedAt: now,
+      ...(before?.sourceKey !== undefined && { sourceKey: before.sourceKey }),
+    };
+    await db.lessons.put(lesson);
+    if (before) await deleteUnusedImages(db, before.imageRefs);
+    return lesson.id;
+  });
+}
+
+/** Posun lekce v cestě učení o jedno místo v rámci okruhu. */
+export async function moveLesson(db: AppDB, id: string, direction: -1 | 1): Promise<void> {
+  await db.transaction('rw', db.lessons, async () => {
+    const lesson = await db.lessons.get(id);
+    if (!lesson) return;
+    const inTopic = (await db.lessons.where('topicId').equals(lesson.topicId).toArray()).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+    const index = inTopic.findIndex((l) => l.id === id);
+    const other = inTopic[index + direction];
+    if (!other) return;
+    // Přečíslování zaručí unikátní pořadí i po starších datech se stejným order.
+    const reordered = inTopic.map((l) => l.id);
+    [reordered[index], reordered[index + direction]] = [reordered[index + direction], reordered[index]];
+    await Promise.all(reordered.map((lid, order) => db.lessons.update(lid, { order })));
   });
 }
