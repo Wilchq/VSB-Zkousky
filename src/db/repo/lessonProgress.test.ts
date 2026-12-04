@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, type AppDB } from '../db';
-import { MAX_READING_CHUNK_MS, openLesson, recordReading, saveLessonPosition, setLessonCompleted } from './lessons';
+import { lessonStatus } from '../../lib/lesson/path';
+import { MAX_READING_CHUNK_MS, openLesson, recordReading, releaseLessonCards, saveBlockResponse, saveLessonPosition, setLessonCompleted } from './lessons';
 
 let db: AppDB;
 let n = 0;
@@ -40,5 +41,37 @@ describe('postup čtení lekce', () => {
       { id: '2026-01-01:l1', lessonId: 'l1', subjectId: 's1', studyDay: '2026-01-01', readingMs: 90_000 },
       { id: '2026-01-02:l1', lessonId: 'l1', subjectId: 's1', studyDay: '2026-01-02', readingMs: MAX_READING_CHUNK_MS },
     ]);
+  });
+});
+
+describe('karty lekce a odpovědi bloků', () => {
+  it('zařazení karet bez přečtení nechá lekci nepřečtenou, otevření ji rozečte', async () => {
+    await releaseLessonCards(db, lesson, 100);
+    const p = await db.lessonProgress.get('l1');
+    expect(p).toMatchObject({ cardsReleasedAt: 100, startedAt: 0 });
+    expect(lessonStatus(p)).toBe('unread');
+    await releaseLessonCards(db, lesson, 200);
+    expect((await db.lessonProgress.get('l1'))?.cardsReleasedAt).toBe(100);
+    await openLesson(db, lesson, 300);
+    const opened = await db.lessonProgress.get('l1');
+    expect(opened).toMatchObject({ startedAt: 300, cardsReleasedAt: 100 });
+    expect(lessonStatus(opened)).toBe('reading');
+  });
+
+  it('dokončení se zařazením karet (styl paměť)', async () => {
+    await openLesson(db, lesson, 10);
+    await setLessonCompleted(db, lesson, true, 20, true);
+    expect(await db.lessonProgress.get('l1')).toMatchObject({ completedAt: 20, cardsReleasedAt: 20 });
+  });
+
+  it('odpověď bloku: uložení, doplnění a nový pokus', async () => {
+    const input = { lessonId: 'l1', blockKey: 'b1', kind: 'ownWords' as const };
+    await saveBlockResponse(db, input, { answerText: 'moje', revealed: true }, true, 1, '2026-01-01');
+    await saveBlockResponse(db, input, { selfRating: 'castecne' }, false, 2, '2026-01-01');
+    expect(await db.blockResponses.get('l1:b1')).toMatchObject({ answerText: 'moje', selfRating: 'castecne', attempts: 1 });
+    await saveBlockResponse(db, input, { answerText: 'znovu', revealed: true }, true, 3, '2026-01-02');
+    const r = await db.blockResponses.get('l1:b1');
+    expect(r).toMatchObject({ answerText: 'znovu', attempts: 2 });
+    expect(r?.selfRating).toBeUndefined();
   });
 });

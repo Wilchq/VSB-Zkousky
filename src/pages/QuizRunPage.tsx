@@ -6,6 +6,7 @@ import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { Markdown } from '../components/Markdown';
 import { MistakeList } from '../components/practice/MistakeList';
+import { ExplainButton } from '../components/reader/ExplainButton';
 import { CardQuestionImage } from '../components/images/CardQuestionImage';
 import { OptionButton, type OptionState } from '../components/practice/OptionButton';
 import { useStudyKeys } from '../components/review/keyboard';
@@ -278,6 +279,7 @@ function QuizQuestion({ card, question, onDone }: { card: Card; question: Practi
             <Markdown>{card.explanation}</Markdown>
           </div>
         )}
+        {choice && answered && !correct && <ExplainButton card={card} className="mt-4" />}
       </div>
 
       <div className="sticky bottom-0 mt-auto bg-bg/95 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:mt-6 lg:bg-transparent lg:backdrop-blur-none">

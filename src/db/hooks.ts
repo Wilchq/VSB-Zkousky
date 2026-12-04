@@ -3,7 +3,7 @@ import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
 import { computeStreaks, topicRows, weakestTopics, type TopicRow } from '../lib/stats';
 import { addDays } from '../lib/studyDay';
-import type { Card, ExamAttempt, Lesson, LessonProgress, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { BlockResponse, Card, ExamAttempt, Lesson, LessonProgress, Note, ReviewState, Subject, Topic } from '../lib/model';
 import { buildSubjectBook, type SubjectBook } from '../lib/lesson/book';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
@@ -156,18 +156,39 @@ export function useDashboardStats(today: string): { reviewedToday: number; weak:
 /* ---------- Učebnice ---------- */
 
 async function loadBooks(subjectId?: string): Promise<SubjectBook[]> {
-  const [subjects, topics, lessons, progress, lessonKeys] = await Promise.all([
+  const [subjects, topics, lessons, progress, lessonKeys, responses] = await Promise.all([
     subjectId ? db.subjects.where('id').equals(subjectId).toArray() : db.subjects.toArray(),
     subjectId ? db.topics.where('subjectId').equals(subjectId).toArray() : db.topics.toArray(),
     subjectId ? db.lessons.where('subjectId').equals(subjectId).toArray() : db.lessons.toArray(),
     subjectId ? db.lessonProgress.where('subjectId').equals(subjectId).toArray() : db.lessonProgress.toArray(),
     db.cards.orderBy('lessonId').keys(),
+    db.blockResponses.toArray(),
   ]);
+  const responsesByLesson = groupResponses(responses);
   const cardCounts = new Map<string, number>();
   for (const key of lessonKeys) cardCounts.set(String(key), (cardCounts.get(String(key)) ?? 0) + 1);
   const progressMap = new Map(progress.map((p) => [p.lessonId, p]));
   subjects.sort((a, b) => a.createdAt - b.createdAt);
-  return subjects.map((s) => buildSubjectBook(s, topics, lessons, progressMap, cardCounts));
+  return subjects.map((s) => buildSubjectBook(s, topics, lessons, progressMap, cardCounts, responsesByLesson));
+}
+
+function groupResponses(responses: readonly BlockResponse[]): Map<string, Map<string, BlockResponse>> {
+  const out = new Map<string, Map<string, BlockResponse>>();
+  for (const r of responses) {
+    let m = out.get(r.lessonId);
+    if (!m) out.set(r.lessonId, (m = new Map()));
+    m.set(r.blockKey, r);
+  }
+  return out;
+}
+
+/** Odpovědi bloků lekce podle blockKey. */
+export function useBlockResponses(lessonId: string | undefined): Map<string, BlockResponse> | undefined {
+  return useLiveQuery(async () => {
+    if (!lessonId) return new Map<string, BlockResponse>();
+    const rows = await db.blockResponses.where('lessonId').equals(lessonId).toArray();
+    return new Map(rows.map((r) => [r.blockKey, r]));
+  }, [lessonId]);
 }
 
 /** Cesty učení všech předmětů (i bez lekcí – entries je pak prázdné). */

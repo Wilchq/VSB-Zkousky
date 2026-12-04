@@ -8,6 +8,7 @@ import { buttonClass, inputClass } from '../styles';
 import { useStudyKeys } from './keyboard';
 import { CardQuestionImage } from '../images/CardQuestionImage';
 import { RatingBar } from './RatingBar';
+import { ExplainButton } from '../reader/ExplainButton';
 
 interface ReviewCardProps {
   card: Card;
@@ -201,9 +202,12 @@ function ChoiceCard({ card, preview, onRate, busy }: ReviewCardProps & { card: E
         ) : isCorrect ? (
           <RatingBar ratings={[2, 3, 4]} preview={preview} onRate={onRate} disabled={busy} />
         ) : (
-          <button type="button" className={buttonClass('primary', 'lg', 'w-full')} disabled={busy} onClick={() => onRate(1)} autoFocus>
-            Pokračovat
-          </button>
+          <div className="flex gap-2">
+            <ExplainButton card={card} size="lg" className="shrink-0" />
+            <button type="button" className={buttonClass('primary', 'lg', 'min-w-0 flex-1')} disabled={busy} onClick={() => onRate(1)} autoFocus>
+              Pokračovat
+            </button>
+          </div>
         )}
       </div>
     </div>

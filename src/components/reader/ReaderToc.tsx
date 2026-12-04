@@ -1,10 +1,26 @@
-import { CircleHelp, Flag, Info } from 'lucide-react';
-import type { LessonPage } from '../../lib/model';
-import { isInteractiveBlock } from '../../lib/lesson/estimate';
+import { CircleCheck, CircleDashed, CircleHelp, Flag, Info } from 'lucide-react';
+import type { BlockResponse, LessonPage } from '../../lib/model';
+import { pageProgress, type PageProgress } from '../../lib/lesson/blocks';
 import { pageTitle, readerPageCount } from '../../lib/lesson/pages';
 
-/** Obsah lekce: úvod, stránky obsahu, konec. Aktuální stránka zvýrazněná (zadání v3, sekce 3.5). */
-export function ReaderToc({ pages, current, onGo }: { pages: readonly LessonPage[]; current: number; onGo: (page: number) => void }) {
+const STATUS: Record<Exclude<PageProgress, 'none'>, { icon: typeof CircleHelp; label: string; className: string }> = {
+  todo: { icon: CircleHelp, label: 'otázky na porozumění – nezodpovězeno', className: 'text-muted' },
+  started: { icon: CircleDashed, label: 'otázky na porozumění – zodpovězena část', className: 'text-warning' },
+  done: { icon: CircleCheck, label: 'otázky na porozumění – zodpovězeno', className: 'text-success' },
+};
+
+/** Obsah lekce: úvod, stránky obsahu se stavem otázek, konec. Aktuální stránka zvýrazněná (zadání v3, sekce 3.5). */
+export function ReaderToc({
+  pages,
+  current,
+  onGo,
+  responses,
+}: {
+  pages: readonly LessonPage[];
+  current: number;
+  onGo: (page: number) => void;
+  responses: ReadonlyMap<string, BlockResponse>;
+}) {
   const total = readerPageCount(pages.length);
   const item = (n: number, label: string, icon?: React.ReactNode) => (
     <li key={n}>
@@ -25,15 +41,12 @@ export function ReaderToc({ pages, current, onGo }: { pages: readonly LessonPage
   return (
     <ol className="space-y-0.5">
       {item(1, 'Úvod', <Info size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />)}
-      {pages.map((p, i) =>
-        item(
-          i + 2,
-          pageTitle(p, i),
-          p.blocks.some(isInteractiveBlock) ? (
-            <CircleHelp size={15} className="mt-0.5 shrink-0 text-muted" aria-label="Stránka s otázkami na porozumění" />
-          ) : undefined,
-        ),
-      )}
+      {pages.map((p, i) => {
+        const progress = pageProgress(p, responses);
+        if (progress === 'none') return item(i + 2, pageTitle(p, i));
+        const { icon: Icon, label, className } = STATUS[progress];
+        return item(i + 2, pageTitle(p, i), <Icon size={15} className={`mt-0.5 shrink-0 ${className}`} aria-label={label} role="img" />);
+      })}
       {item(total, 'Konec lekce', <Flag size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />)}
     </ol>
   );

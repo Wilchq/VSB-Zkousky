@@ -12,6 +12,8 @@ import { Markdown } from '../components/Markdown';
 import { DifficultyDots, LessonStatusLabel, StyleBadge } from '../components/book/bits';
 import { LEARNING_STYLE_HINTS, lessonUrl } from '../components/book/links';
 import { ContinueButton } from '../components/book/ContinueButton';
+import { ReleaseCardsButton } from '../components/book/ReleaseCardsButton';
+import { scorePercent } from '../lib/lesson/blocks';
 import { buttonClass, cardClass, inputClass, labelClass } from '../components/styles';
 import { toast } from '../store/toast';
 import type { BookEntry, SubjectBook } from '../lib/lesson/book';
@@ -162,7 +164,12 @@ function LessonRow({ entry, book, selected, onSelect }: { entry: BookEntry; book
             </span>
             <DifficultyDots value={lesson.difficulty} />
             {entry.style !== book.style && <StyleBadge style={entry.style} />}
-            {entry.status === 'done' && entry.cards > 0 && <span className="text-xs text-muted">{plural(entry.cards, WORDS.card)} k lekci</span>}
+            {entry.score !== null && <span className="text-xs text-muted">skóre {scorePercent(entry.score)} %</span>}
+            {entry.cards > 0 && (
+              <span className="text-xs text-muted">
+                {plural(entry.cards, WORDS.card)} k lekci{entry.progress?.cardsReleasedAt !== undefined ? ' · v opakování' : ' · zatím mimo opakování'}
+              </span>
+            )}
           </p>
           {lesson.reason && (
             <div className="mt-1.5 text-sm text-muted">
@@ -223,8 +230,10 @@ function LessonDetail({ entry, book }: { entry: BookEntry; book: SubjectBook }) 
           {plural(lesson.pages.length, WORDS.page)}
         </span>
         <span>{plural(entry.cards, WORDS.card)} k lekci</span>
+        {entry.score !== null && <span>skóre {scorePercent(entry.score)} %</span>}
         {lesson.source && <span>Zdroj: {lesson.source}</span>}
       </p>
+      <ReleaseCardsButton lesson={lesson} cards={entry.cards} released={entry.progress?.cardsReleasedAt !== undefined} className="mt-3 w-full" />
       <Link to={lessonUrl(book.subject.id, lesson.id)} className={buttonClass('primary', 'md', 'mt-4 w-full')}>
         <BookOpen size={18} aria-hidden="true" />
         {entry.status === 'reading' ? 'Pokračovat ve čtení' : entry.status === 'done' ? 'Číst znovu' : 'Číst'}
