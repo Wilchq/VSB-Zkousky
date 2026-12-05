@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, BookOpenText, CalendarClock, ClipboardCheck, GraduationCap, ListChecks, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
@@ -15,6 +15,7 @@ import { StyleBadge } from '../components/book/bits';
 import { countSubjectContent, createTopic, deleteSubject, moveTopic } from '../db/repo/content';
 import { examCountdown, formatDateTime, formatDay } from '../lib/format';
 import { subjectColorStyle } from '../lib/palette';
+import { isCourse } from '../lib/course/kind';
 import { plural, WORDS } from '../lib/plural';
 import { confirmDialog } from '../store/dialog';
 import { useToday } from '../store/settings';
@@ -46,6 +47,8 @@ export default function SubjectDetailPage() {
       </EmptyState>
     );
   }
+  // Kurz má vlastní detail (zpětné odkazy z okruhu vedou sem).
+  if (isCourse(subject)) return <Navigate to={`/courses/${subject.id}`} replace />;
 
   async function onDeleteSubject() {
     if (!subject) return;

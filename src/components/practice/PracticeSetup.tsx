@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/db';
 import { useSubjects, useTopics } from '../../db/hooks';
+import type { SubjectScope } from '../../lib/course/kind';
 import { CARD_TYPE_LABELS, type CardType } from '../../lib/model';
 import { plural, WORDS } from '../../lib/plural';
 import { cardClass, inputClass, labelClass } from '../styles';
@@ -16,9 +17,9 @@ export interface SetupValue {
 }
 
 /** Společný výběr předmětu, okruhů (a typů karet) pro kvíz a zkušební test. */
-export function usePracticeSetup(withTypes: boolean) {
+export function usePracticeSetup(withTypes: boolean, scope: SubjectScope = 'subjects') {
   const [params] = useSearchParams();
-  const subjects = useSubjects();
+  const subjects = useSubjects(scope);
   const [subjectChoice, setSubjectChoice] = useState<string | null>(params.get('subject'));
   const subjectId = subjectChoice && subjects?.some((s) => s.id === subjectChoice) ? subjectChoice : (subjects?.[0]?.id ?? '');
   const topics = useTopics(subjectId || undefined);

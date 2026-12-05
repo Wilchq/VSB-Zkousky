@@ -10,12 +10,14 @@ import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
 import type { SrsRunState } from '../lib/srsSession';
 import { useSettingsStore } from '../store/settings';
+import { inScope, onlySubjects, type SubjectScope } from '../lib/course/kind';
 import { loadDueSummary, loadSrsRun, type DueSummary } from './repo/review';
 
 /** Reaktivní dotazy do databáze (přepočítají se při každé změně dat). */
 
-export function useSubjects(): Subject[] | undefined {
-  return useLiveQuery(() => db.subjects.orderBy('name').toArray());
+/** Předměty podle názvu; výchozí bez kurzů (kurzy: 'courses', obojí: 'all'). */
+export function useSubjects(scope: SubjectScope = 'subjects'): Subject[] | undefined {
+  return useLiveQuery(async () => (await db.subjects.orderBy('name').toArray()).filter((s) => inScope(s, scope)), [scope]);
 }
 
 export function useSubjectOverviews(): SubjectOverview[] | undefined {
@@ -27,7 +29,8 @@ export function useSubjectOverviews(): SubjectOverview[] | undefined {
       db.reviewStates.toArray(),
     ]);
     subjects.sort((a, b) => a.createdAt - b.createdAt);
-    return buildSubjectOverviews(subjects, topics, cards, new Map(states.map((s) => [s.cardId, s])));
+    // Kurzy mají vlastní stránku – v přehledu předmětů (a nejbližších zkouškách) nejsou.
+    return buildSubjectOverviews(onlySubjects(subjects), topics, cards, new Map(states.map((s) => [s.cardId, s])));
   });
 }
 
@@ -156,7 +159,7 @@ export function useDashboardStats(today: string): { reviewedToday: number; weak:
 
 /* ---------- Učebnice ---------- */
 
-async function loadBooks(subjectId?: string): Promise<SubjectBook[]> {
+async function loadBooks(subjectId?: string, scope: SubjectScope = 'all'): Promise<SubjectBook[]> {
   const [subjects, topics, lessons, progress, lessonKeys, responses] = await Promise.all([
     subjectId ? db.subjects.where('id').equals(subjectId).toArray() : db.subjects.toArray(),
     subjectId ? db.topics.where('subjectId').equals(subjectId).toArray() : db.topics.toArray(),
@@ -170,7 +173,7 @@ async function loadBooks(subjectId?: string): Promise<SubjectBook[]> {
   for (const key of lessonKeys) cardCounts.set(String(key), (cardCounts.get(String(key)) ?? 0) + 1);
   const progressMap = new Map(progress.map((p) => [p.lessonId, p]));
   subjects.sort((a, b) => a.createdAt - b.createdAt);
-  return subjects.map((s) => buildSubjectBook(s, topics, lessons, progressMap, cardCounts, responsesByLesson));
+  return subjects.filter((s) => inScope(s, scope)).map((s) => buildSubjectBook(s, topics, lessons, progressMap, cardCounts, responsesByLesson));
 }
 
 function groupResponses(responses: readonly BlockResponse[]): Map<string, Map<string, BlockResponse>> {
@@ -192,9 +195,14 @@ export function useBlockResponses(lessonId: string | undefined): Map<string, Blo
   }, [lessonId]);
 }
 
-/** Cesty učení všech předmětů (i bez lekcí – entries je pak prázdné). */
+/** Cesty učení všech předmětů (bez kurzů; i bez lekcí – entries je pak prázdné). */
 export function useBooks(): SubjectBook[] | undefined {
-  return useLiveQuery(() => loadBooks());
+  return useLiveQuery(() => loadBooks(undefined, 'subjects'));
+}
+
+/** Cesty učení všech kurzů. */
+export function useCourseBooks(): SubjectBook[] | undefined {
+  return useLiveQuery(() => loadBooks(undefined, 'courses'));
 }
 
 /** Cesta učení jednoho předmětu; null = předmět neexistuje. */

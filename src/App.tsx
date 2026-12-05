@@ -19,6 +19,9 @@ const ImportPage = lazy(() => import('./pages/ImportPage'));
 const ImportHelpPage = lazy(() => import('./pages/ImportHelpPage'));
 const StatsPage = lazy(() => import('./pages/StatsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const CoursesPage = lazy(() => import('./pages/CoursesPage'));
+const CourseDetailPage = lazy(() => import('./pages/CourseDetailPage'));
+const NewCoursePage = lazy(() => import('./pages/NewCoursePage'));
 const BookPage = lazy(() => import('./pages/BookPage'));
 const BookSubjectPage = lazy(() => import('./pages/BookSubjectPage'));
 const ScriptPage = lazy(() => import('./pages/ScriptPage'));
@@ -37,6 +40,9 @@ export function App() {
           <Route path="book/:subjectId/skripta" element={<ScriptPage />} />
           <Route path="book/:subjectId/new-lesson" element={<LessonEditorPage />} />
           <Route path="book/:subjectId/lessons/:lessonId/edit" element={<LessonEditorPage />} />
+          <Route path="courses" element={<CoursesPage />} />
+          <Route path="courses/new" element={<NewCoursePage />} />
+          <Route path="courses/:courseId" element={<CourseDetailPage />} />
           <Route path="learn" element={<LearnPage />} />
           <Route path="learn/quiz" element={<QuizSetupPage />} />
           <Route path="learn/exam" element={<ExamSetupPage />} />

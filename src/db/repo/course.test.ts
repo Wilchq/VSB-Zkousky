@@ -6,6 +6,9 @@ import { validateImportValue } from '../../lib/import/parse';
 import { courseL1, v4File } from '../../lib/import/v4.fixture';
 import { applyMergePlan, loadExistingForMerge } from './import';
 import { createSubject } from './content';
+import { loadDailyQueue } from './review';
+import { loadCourseOutline, setCourseInReview } from './course';
+import { DEFAULT_SETTINGS } from '../../lib/model';
 
 let db: AppDB;
 let n = 0;
@@ -71,5 +74,34 @@ describe('import kurzu (verze 4)', () => {
     expect(await db.subjects.count()).toBe(1);
     expect(await db.lessons.count()).toBe(0);
     expect(await db.cards.count()).toBe(0);
+  });
+
+  it('karty kurzu jdou do denního opakování, s vypnutým přepínačem jen při opakování kurzu', async () => {
+    await createSubject(db, { name: 'Biologie', color: 'green' }, NOW);
+    const bio = (await db.subjects.toArray())[0];
+    await applyMergePlan(db, await plan({ verze: 1, predmet: 'Biologie', okruhy: [{ nazev: 'A', karty: [{ typ: 'flashcard', otazka: 'B', odpoved: 'x' }] }] }), NOW);
+    const { kurz } = v4File();
+    await applyMergePlan(db, await plan({ verze: 4, predmet: 'Kurz', kurz, okruhy: [{ nazev: 'M1', karty: [{ typ: 'flashcard', otazka: 'K', odpoved: 'x' }] }] }), NOW);
+    const course = (await db.subjects.where('kind').equals('course').first())!;
+    const day = '2023-11-14';
+    const count = async (subjectId?: string) => (await loadDailyQueue(db, DEFAULT_SETTINGS, day, subjectId)).news.length;
+    expect(await count()).toBe(2);
+    await db.subjects.update(course.id, { course: { ...course.course!, inReview: false } });
+    expect(await count()).toBe(1);
+    expect(await count(course.id)).toBe(1);
+    expect(await count(bio.id)).toBe(1);
+  });
+
+  it('přepínač opakování a osnova pro Doplnit modul', async () => {
+    await applyMergePlan(db, await plan(v4File()), NOW);
+    const course = (await db.subjects.where('kind').equals('course').first())!;
+    await setCourseInReview(db, course.id, false);
+    expect((await db.subjects.get(course.id))?.course).toMatchObject({ inReview: false, variant: 'Praktická' });
+    const outline = (await loadCourseOutline(db, course.id))!;
+    expect(outline.name).toBe('Python od nuly');
+    expect(outline.variant).toBe('Praktická');
+    expect(outline.modules[0].lessons[0].id).toBe(courseL1().id);
+    expect(outline.cardIds.length).toBeGreaterThan(0);
+    expect(await loadCourseOutline(db, 'nic')).toBeNull();
   });
 });

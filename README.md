@@ -75,6 +75,21 @@ Kurz je vlastní téma, které ti Claude postaví z kvalitních webových zdroj�
 uznávaní autoři) – třeba „Python od nuly“ nebo „Základy strojového učení“. Uvnitř funguje stejně jako učebnice:
 moduly s cestou lekcí, čtečka s otázkami na porozumění a karty, které jdou do denního opakování (u každého kurzu
 jde vypnout). Kurzy se nemíchají s předměty: nejsou v Předmětech, Učebnici, nejbližších zkouškách ani v testu.
+Mají vlastní položku **Kurzy** v navigaci a ve Statistikách jde přepínat *Předměty / Kurzy / Vše*.
+
+Jak vznikne kurz:
+
+1. **Kurzy → Nový kurz** – vyplň, co se chceš naučit (povinné), proč, co už umíš, kolik času tomu dáš,
+   zaměření (teorie / praxe / obojí) a jazyk zdrojů. Koncept formuláře se pamatuje.
+2. **Kopírovat prompt** a **Otevřít Claude** – v chatu zapni vyhledávání na webu a prompt odešli. Claude najde
+   zdroje, navrhne 2–3 varianty a po tvém výběru postaví kurz (po nejvýš 5 lekcích na odpověď).
+3. Zkopíruj JSON z odpovědi a stiskni **Ctrl+V** kdekoli na stránce Kurzy (nebo na Importu) – otevře se náhled
+   importu. Každou další část vlož stejně.
+
+Detail kurzu ukazuje popis, cíle, moduly s cestou lekcí, **Zdroje kurzu** (odkazy), přepínač *Karty v denním
+opakování* a tlačítko **Doplnit modul**: napíšeš, o čem má modul být, a aplikace složí prompt pro pokračování
+s názvem a variantou kurzu a se všemi existujícími moduly, lekcemi a id – nový modul se pak sloučí do kurzu bez duplicit.
+
 
 - Kurz se importuje jako JSON **formátu verze 4** = lekce verze 3 + objekt `kurz` (varianta, popis, cíle a zdroje
   s odkazy `https://…`). Další části kurzu („Napiš pokračuj“) se stejným `predmet` a `kurz` se doplní do stejného

@@ -1,12 +1,12 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, ClipboardCheck, Layers, ListChecks, Play, Trash2 } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Compass, Layers, ListChecks, Play, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { PageFallback } from '../components/Layout';
 import { NoSubjects } from '../components/NoSubjects';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
 import { db } from '../db/db';
-import { useActivePracticeRuns, useActiveSrsRun, useBooks, useDueSummary, useSubjects } from '../db/hooks';
+import { useActivePracticeRuns, useActiveSrsRun, useBooks, useCourseBooks, useDueSummary, useSubjects } from '../db/hooks';
 import { discardRun, EXAM_RUN_ID, finishQuiz } from '../db/repo/practice';
 import { formatClock, remainingMs } from '../lib/practice';
 import { finishSrsRun } from '../db/repo/review';
@@ -18,7 +18,7 @@ import { currentTime } from '../components/clock';
 
 export default function LearnPage() {
   const today = useToday();
-  const subjects = useSubjects();
+  const subjects = useSubjects('all');
   const due = useDueSummary(today);
   const activeRun = useActiveSrsRun(today);
   const practice = useActivePracticeRuns();
@@ -146,7 +146,7 @@ export default function LearnPage() {
           <div className={`${cardClass} divide-y divide-border`}>
             <div className="flex items-center justify-between gap-3 p-4">
               <div>
-                <p className="font-semibold">Všechny předměty</p>
+                <p className="font-semibold">Všechno</p>
                 <p className="text-sm text-muted">{plural(due.total, WORDS.card)} na dnešek</p>
               </div>
               <Link to="/learn/review" className={buttonClass('primary')}>
@@ -183,8 +183,9 @@ export default function LearnPage() {
         )}
       </section>
 
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Další režimy">
+      <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Další režimy">
         <BookTile />
+        <CoursesTile />
         <Link to={`/learn/quiz${highlight ? `?subject=${highlight}` : ''}`} className={`${cardClass} block p-5 hover:border-accent`}>
           <h2 className="flex items-center gap-2 font-bold">
             <ListChecks size={20} aria-hidden="true" />
@@ -221,6 +222,27 @@ function BookTile() {
           : reading > 0
             ? `Rozečteno: ${plural(reading, WORDS.lesson)}. Nejdřív pochopit, pak opakovat.`
             : `${plural(lessons, WORDS.lesson)} ke čtení. Nejdřív pochopit, pak opakovat.`}
+      </p>
+    </Link>
+  );
+}
+
+/** Dlaždice Kurzy: rozečtené lekce kurzů nebo pozvánka k prvnímu kurzu. */
+function CoursesTile() {
+  const books = useCourseBooks();
+  const open = books?.filter((b) => b.next).length ?? 0;
+  return (
+    <Link to="/courses" className={`${cardClass} block p-5 hover:border-accent`}>
+      <h2 className="flex items-center gap-2 font-bold">
+        <Compass size={20} aria-hidden="true" />
+        Kurzy
+      </h2>
+      <p className="mt-1 text-sm text-muted">
+        {!books || books.length === 0
+          ? 'Vlastní téma, které se chceš naučit – kurz ti postaví Claude ze zdrojů na webu.'
+          : open > 0
+            ? `Rozpracováno: ${plural(open, WORDS.course)}. Pokračuj další lekcí.`
+            : `${plural(books.length, WORDS.course)}, všechny dokončené.`}
       </p>
     </Link>
   );

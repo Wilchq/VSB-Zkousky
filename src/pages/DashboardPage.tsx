@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, CalendarCheck, CalendarClock, Flame, GraduationCap, ListChecks, TriangleAlert } from 'lucide-react';
+import { BookOpen, CalendarCheck, CalendarClock, Compass, Flame, GraduationCap, ListChecks, TriangleAlert } from 'lucide-react';
 import { BackupBanner } from '../components/BackupBanner';
 import { PageHeader } from '../components/PageHeader';
 import { PageFallback } from '../components/Layout';
@@ -7,7 +7,7 @@ import { NoSubjects } from '../components/NoSubjects';
 import { SubjectCard } from '../components/SubjectCard';
 import { askDeleteSampleData } from '../components/actions';
 import { buttonClass, cardClass } from '../components/styles';
-import { useBooks, useDashboardStats, useDueSummary, useStreak, useSubjectOverviews } from '../db/hooks';
+import { useBooks, useCourseBooks, useDashboardStats, useDueSummary, useStreak, useSubjectOverviews } from '../db/hooks';
 import { ContinueButton } from '../components/book/ContinueButton';
 import { formatMinutes } from '../lib/lesson/estimate';
 import type { StudyDay } from '../lib/model';
@@ -52,7 +52,13 @@ export default function DashboardPage() {
       <PageHeader title="Nástěnka" />
       <BackupBanner />
       {overviews.length === 0 ? (
-        <NoSubjects />
+        <>
+          <NoSubjects />
+          {/* Kurzy nejsou předměty – kdo má jen kurzy, vidí je i tak. */}
+          <div className="mt-6">
+            <CourseSection />
+          </div>
+        </>
       ) : (
         <div className="space-y-6">
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
@@ -89,6 +95,7 @@ export default function DashboardPage() {
           </div>
 
           <BookSection today={today} />
+          <CourseSection />
 
           <div className={`grid gap-4 ${stats && stats.weak.length > 0 ? 'lg:grid-cols-2' : ''}`}>
             <section className={`${cardClass} p-4`} aria-labelledby="exams-title">
@@ -220,6 +227,44 @@ function BookSection({ today }: { today: StudyDay }) {
                 <span className="size-2.5 shrink-0 rounded-full bg-subject" aria-hidden="true" />
                 <span className="min-w-0">
                   <Link to={`/book/${book.subject.id}`} className="block truncate font-medium hover:underline">
+                    {book.subject.name}: {entry.lesson.title}
+                  </Link>
+                  <span className="block text-xs text-muted">
+                    {formatMinutes(entry.remainingMinutes)} · dokončeno {book.done} z {book.entries.length}
+                  </span>
+                </span>
+              </span>
+              <ContinueButton book={book} size="sm" label="short" />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Kurzy na Nástěnce: nejvýš 3 nedokončené kurzy s další lekcí. */
+function CourseSection() {
+  const books = useCourseBooks();
+  const open = books?.filter((b) => b.next).slice(0, BOOKS_SHOWN) ?? [];
+  if (open.length === 0) return null;
+  return (
+    <section className={`${cardClass} p-4`} aria-labelledby="course-dash-title">
+      <h2 id="course-dash-title" className="mb-2 flex items-center gap-2 font-bold">
+        <Compass size={18} aria-hidden="true" />
+        <Link to="/courses" className="hover:underline">
+          Kurzy
+        </Link>
+      </h2>
+      <ul className="divide-y divide-border">
+        {open.map((book) => {
+          const entry = book.next!.lesson;
+          return (
+            <li key={book.subject.id} className="subject-color flex flex-wrap items-center justify-between gap-3 py-2" style={subjectColorStyle(book.subject.color)}>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="size-2.5 shrink-0 rounded-full bg-subject" aria-hidden="true" />
+                <span className="min-w-0">
+                  <Link to={`/courses/${book.subject.id}`} className="block truncate font-medium hover:underline">
                     {book.subject.name}: {entry.lesson.title}
                   </Link>
                   <span className="block text-xs text-muted">

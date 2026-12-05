@@ -1,7 +1,7 @@
 import type { AppDB } from '../db';
 import { newId } from '../db';
 import type { ExistingData, MergePlan, PlanCounts } from '../../lib/import/merge';
-import type { Card, Lesson, Note, Subject, Topic, TopicImage } from '../../lib/model';
+import type { Card, Lesson, Note, Subject, SubjectKind, Topic, TopicImage } from '../../lib/model';
 import { deleteUnusedImages, imageTables, putImage, type PreparedImage } from './images';
 import { PALETTE_KEYS, type PaletteKey } from '../../lib/palette';
 import { buildCard } from './content';
@@ -30,6 +30,7 @@ export async function existingImageIds(db: AppDB, ids: Iterable<string>): Promis
 export interface ApplyResult {
   subjectId: string;
   subjectName: string;
+  subjectKind: SubjectKind;
   totals: PlanCounts;
 }
 
@@ -172,6 +173,6 @@ export async function applyMergePlan(
 
     // Obrázky, které po aktualizaci už nic nepoužívá (např. změněný obrázek pod stejnou cestou).
     await deleteUnusedImages(db, replacedRefs);
-    return { subjectId, subjectName: plan.subject.name, totals: plan.totals };
+    return { subjectId, subjectName: plan.subject.name, subjectKind: plan.subject.kind, totals: plan.totals };
   });
 }

@@ -4,6 +4,7 @@ import type { ActiveRun, Card, Rating, ReviewLog, ReviewState, Settings, StudySe
 import { buildDailyQueue, countNewStartedToday, type DailyQueue } from '../../lib/queue';
 import { schedule } from '../../lib/srs';
 import { advanceRun, isSrsRunState, undoRun, type SrsRunState } from '../../lib/srsSession';
+import { inDailyReview } from '../../lib/course/kind';
 
 export const SRS_RUN_ID = 'srs';
 
@@ -12,6 +13,8 @@ interface QueueContext {
   topicRank: Map<string, number>;
   topicSubject: Map<string, string>;
   cards: Card[];
+  /** Předměty / kurzy mimo společné denní opakování (kurz s vypnutým přepínačem). */
+  outOfReview: Set<string>;
   states: Map<string, ReviewState>;
   newStartedToday: number;
   heldLessons: Set<string>;
@@ -36,6 +39,7 @@ async function loadContext(db: AppDB, today: string): Promise<QueueContext> {
     topicRank,
     topicSubject: new Map(topics.map((t) => [t.id, t.subjectId])),
     cards,
+    outOfReview: new Set(subjects.filter((s) => !inDailyReview(s)).map((s) => s.id)),
     states: new Map(states.map((s) => [s.cardId, s])),
     newStartedToday: countNewStartedToday(todayLogs, today),
     heldLessons: new Set(lessonIds.filter((id) => !releasedSet.has(id))),
@@ -43,7 +47,12 @@ async function loadContext(db: AppDB, today: string): Promise<QueueContext> {
 }
 
 function queueFor(ctx: QueueContext, settings: Settings, today: string, subjectId?: string): DailyQueue {
-  const cards = subjectId ? ctx.cards.filter((c) => ctx.topicSubject.get(c.topicId) === subjectId) : ctx.cards;
+  // Společná fronta vynechá kurzy s vypnutým „Karty v denním opakování“; vybraný kurz jde opakovat vždy.
+  const cards = subjectId
+    ? ctx.cards.filter((c) => ctx.topicSubject.get(c.topicId) === subjectId)
+    : ctx.outOfReview.size
+      ? ctx.cards.filter((c) => !ctx.outOfReview.has(ctx.topicSubject.get(c.topicId) ?? ''))
+      : ctx.cards;
   return buildDailyQueue({
     cards,
     topicRank: ctx.topicRank,
