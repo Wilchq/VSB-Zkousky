@@ -114,7 +114,7 @@ function RestoreDialog({ backup, migratedFrom, images, onClose }: RestoreState &
       </p>
       <ul className="mt-3 space-y-1">
         <li>
-          {plural(s.subjects, WORDS.subject)}, {plural(s.topics, WORDS.topic)}
+          {plural(s.subjects, WORDS.subject)}, {s.courses > 0 && `${plural(s.courses, WORDS.course)}, `}{plural(s.topics, WORDS.topic)}
         </li>
         <li>
           {plural(s.cards, WORDS.card)}, {plural(s.notes, WORDS.note)}

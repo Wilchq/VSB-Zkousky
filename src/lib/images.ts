@@ -81,6 +81,8 @@ export function blockTexts(block: LessonBlock): string[] {
       return block.points;
     case 'terms':
       return block.terms.flatMap((t) => [t.term, t.meaning]);
+    case 'task':
+      return [block.prompt, block.hint ?? '', block.solution];
   }
 }
 

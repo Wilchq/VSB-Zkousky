@@ -15,6 +15,7 @@ import { EmptyState } from '../EmptyState';
 import { buttonClass, cardClass } from '../styles';
 import { captionFromFileName, imageFilesFrom, storeImageFiles } from './imageActions';
 import { StoredImage } from './StoredImage';
+import { SourceText } from '../SourceText';
 
 interface GalleryEntry {
   imageId: string;
@@ -170,7 +171,7 @@ export function TopicGallery({ topicId, subjectId }: { topicId: string; subjectI
                 </div>
                 <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
                   <p className="font-medium">{e.caption || <span className="text-muted">Bez popisu</span>}</p>
-                  {e.source && <p className="text-xs text-muted">Zdroj: {e.source}</p>}
+                  {e.source && <p className="text-xs text-muted">Zdroj: <SourceText source={e.source} /></p>}
                   {e.fromNote && <p className="text-xs text-muted">Z poznámky „{e.fromNote}“ (není v galerii)</p>}
                   {u && u.notes.length + u.cards.length > 0 && (
                     <p className="text-xs text-muted">

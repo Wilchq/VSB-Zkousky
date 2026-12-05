@@ -94,8 +94,8 @@ describe('parseImportText – české chyby s cestou', () => {
   });
 
   it('chyby v kořeni a v okruhu', () => {
-    const r = parseImportText(JSON.stringify({ verze: 4, okruhy: [{ karty: [] }] }));
-    expect(r.errors).toContain('Pole „verze“ musí být číslo 1, 2 nebo 3 (je 4).');
+    const r = parseImportText(JSON.stringify({ verze: 5, okruhy: [{ karty: [] }] }));
+    expect(r.errors).toContain('Pole „verze“ musí být číslo 1, 2, 3 nebo 4 (je 5).');
     expect(r.errors).toContain('Chybí povinné pole „predmet“.');
     expect(r.errors).toContain('Okruh 1: chybí povinné pole „nazev“.');
     expect(parseImportText(JSON.stringify({ verze: 1, predmet: 'X', okruhy: [] })).errors).toContain(

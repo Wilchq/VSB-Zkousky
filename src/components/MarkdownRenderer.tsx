@@ -10,10 +10,30 @@ import { rehypeSections } from '../lib/markdownSections';
 import { markdownImages, parseImageUrl } from '../lib/images';
 import { openImageViewer, type ViewerItem } from '../store/viewer';
 import { StoredImage } from './images/StoredImage';
+import { CodeBlock } from './CodeBlock';
+import { safeLinkUrl } from '../lib/course/url';
+import { languageFromClassName } from '../lib/codeLanguage';
 
-/** Povolí interní odkazy `obrazek:<id>`, ostatní adresy ošetří výchozí funkcí react-markdown. */
-function urlTransform(url: string): string {
+/**
+ * Odkazy jen http(s) (jinak se vykreslí jako text); obrázky: interní `obrazek:<id>`,
+ * ostatní adresy ošetří výchozí funkce react-markdown.
+ */
+function urlTransform(url: string, key: string): string {
+  if (key === 'href') return safeLinkUrl(url);
   return parseImageUrl(url) ? url : defaultUrlTransform(url);
+}
+
+interface HastNode {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+}
+
+function hastText(node: HastNode): string {
+  if (node.type === 'text') return node.value ?? '';
+  return (node.children ?? []).map(hastText).join('');
 }
 
 /** Obrázky z jednoho Markdownu pro procházení šipkami v prohlížeči. */
@@ -55,11 +75,21 @@ const INLINE_COMPONENTS: Components = {
 };
 
 const BLOCK_COMPONENTS: Components = {
-  a: ({ children, href }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ children, href }) =>
+    href ? (
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    ) : (
+      <span>{children}</span>
+    ),
+  pre: ({ node, children }) => {
+    const code = (node as HastNode | undefined)?.children?.find((c) => c.type === 'element' && c.tagName === 'code');
+    if (!code) return <pre>{children}</pre>;
+    const className = code.properties?.className;
+    const language = languageFromClassName(Array.isArray(className) ? className.map(String) : typeof className === 'string' ? className : undefined);
+    return <CodeBlock code={hastText(code).replace(/\n$/, '')} language={language} />;
+  },
   table: ({ children }) => (
     <div className="md-table">
       <table>{children}</table>

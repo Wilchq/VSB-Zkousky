@@ -6,7 +6,7 @@ a nikam se nenahrává.
 
 ```
 biologie-prednaska-02.zip
-├── balicek.json      (formát verze 3; verze 1 a 2 se dál přijímají)
+├── balicek.json      (formát verze 3, u kurzu verze 4; verze 1 a 2 se dál přijímají)
 └── obrazky/
     ├── bunka-stavba.webp
     └── mitoza-metafaze.webp
@@ -134,6 +134,33 @@ se sebehodnocením. Párovací klíč mezery je `id#číslo` – přidaná mezer
 Mezery uvnitř vzorců (`$…$`) nejsou podporované.
 
 Lekce jde napsat i ručně v aplikaci: **Učebnice → předmět → Přidat lekci** (editor s náhledem).
+
+## Formát verze 4 (kurz)
+
+Verze 4 = verze 3 + volitelný objekt `kurz` v kořeni a blok `ukol`. Soubor s objektem `kurz` založí nebo doplní
+**kurz** (sekce Kurzy), ne předmět. Verze 1–3 se přijímají beze změny.
+
+```json
+"kurz": {
+  "varianta": "Praktická",
+  "popis": "2–3 věty, o čem kurz je.",
+  "cil": ["co budu umět"],
+  "zdroje": [{ "nazev": "The Python Tutorial", "url": "https://docs.python.org/3/tutorial/", "popis": "Oficiální úvod." }]
+}
+```
+
+| Pole | Kde | Pravidlo |
+|---|---|---|
+| `varianta`, `popis` | kurz | povinné, neprázdné |
+| `cil` | kurz | 1–10 bodů |
+| `zdroje` | kurz | 1–30 zdrojů, `url` jen celá adresa `https://…`, `popis` volitelný |
+| `typ: "ukol"`, `id`, `zadani`, `reseni` | blok | praktický úkol; `napoveda` volitelná (za tlačítkem) |
+| `zdroj` | lekce, karta, poznámka, galerie | text, `https://…` nebo `Název – https://…` (pak je to odkaz); jiné adresy než http(s) jsou chyba |
+
+- Další část kurzu = samostatný JSON se stejným `predmet` a `kurz`, navazujícími id a jen novými lekcemi.
+  Moduly (okruhy) a lekce se doplní, zdroje se sloučí podle adresy, nic se nezduplikuje ani nesmaže.
+- Kolize názvu kurzu s předmětem (nebo naopak) je chyba v náhledu importu – kurz a předmět se nemíchají.
+- Kód v Markdownu piš do bloků ` ```python … ``` ` – aplikace ho zvýrazní a přidá tlačítko Kopírovat, nikdy ho nespouští.
 
 ## Limity a zpracování
 

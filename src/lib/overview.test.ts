@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildSubjectOverviews } from './overview';
 import type { ReviewState, Subject } from './model';
 
-const subject = (id: string): Subject => ({ id, name: id, color: 'blue', isSample: false, createdAt: 0 });
+const subject = (id: string): Subject => ({ id, name: id, color: 'blue', kind: 'subject', isSample: false, createdAt: 0 });
 const state = (cardId: string, intervalDays: number): ReviewState => ({
   cardId,
   ease: 2.5,

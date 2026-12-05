@@ -1,5 +1,6 @@
 import { importCardText, type ImportCard, type ImportFile } from './format';
 import { normalizeName } from '../normalize';
+import { sourceFieldWarning } from '../course/url';
 import { collectPackageImageRefs, IMAGES_NEED_PACKAGE_ERROR } from './packageRefs';
 import { lessonFileIssues } from './lessonChecks';
 import {
@@ -36,8 +37,13 @@ export interface ParseResult<T> {
  */
 export function cleanInput(text: string, allowArray = false): string {
   let s = text.replace(/^\uFEFF/, '').trim();
-  const fence = s.match(/```(?:json|JSON)?[ \t]*\r?\n([\s\S]*?)```/);
-  if (fence) s = fence[1].trim();
+  // Uzavírací ``` jen na samostatném řádku: v textech JSON (např. kód v lekci) je ``` taky, ale nikdy na začátku řádku.
+  const open = /```(?:json|JSON)?[ \t]*\r?\n/.exec(s);
+  if (open) {
+    const rest = s.slice(open.index + open[0].length);
+    const close = /\r?\n[ \t]*```[ \t]*(?:\r?\n|$)/.exec(rest);
+    s = (close ? rest.slice(0, close.index) : rest).trim();
+  }
   const openers = allowArray ? ['{', '['] : ['{'];
   const starts = openers.map((o) => s.indexOf(o)).filter((i) => i >= 0);
   if (starts.length === 0) return s;
@@ -138,7 +144,9 @@ export function parseJsonText(text: string): { value?: unknown; error?: string }
 /* ---------- Varování ---------- */
 
 const ALLOWED_KEYS = {
-  root: ['verze', 'predmet', 'styl', 'stylZduvodneni', 'okruhy'],
+  root: ['verze', 'predmet', 'styl', 'stylZduvodneni', 'kurz', 'okruhy'],
+  course: ['varianta', 'popis', 'cil', 'zdroje'],
+  courseSource: ['nazev', 'url', 'popis'],
   topic: ['nazev', 'obrazky', 'poznamky', 'karty', 'lekce'],
   image: ['soubor', 'popis', 'zdroj'],
   note: ['id', 'nadpis', 'obsah', 'zdroj'],
@@ -205,6 +213,11 @@ function collectLessonWarnings(root: unknown, lesson: unknown, path: PropertyKey
 function rawWarnings(raw: unknown): string[] {
   const out: string[] = [];
   unknownKeyWarnings(raw, raw, ALLOWED_KEYS.root, [], out);
+  if (isRecord(raw) && isRecord(raw.kurz)) {
+    // Prázdný klíč na konci: místo se popíše jako „Kurz“ (describeLocation).
+    unknownKeyWarnings(raw, raw.kurz, ALLOWED_KEYS.course, ['kurz', ''], out);
+    if (Array.isArray(raw.kurz.zdroje)) raw.kurz.zdroje.forEach((z, i) => unknownKeyWarnings(raw, z, ALLOWED_KEYS.courseSource, ['kurz', 'zdroje', i], out));
+  }
   if (isRecord(raw) && Array.isArray(raw.okruhy)) {
     raw.okruhy.forEach((topic, i) => {
       unknownKeyWarnings(raw, topic, ALLOWED_KEYS.topic, ['okruhy', i], out);
@@ -227,7 +240,15 @@ export function contentWarnings(file: ImportFile): string[] {
   const out: string[] = [];
   const seen = new Map<string, string>();
   const mcqPositions: number[] = [];
+  const sourceWarning = (where: string, source: string | undefined) => {
+    const w = source ? sourceFieldWarning(source) : null;
+    if (w) out.push(`${where}: ${w}.`);
+  };
   file.okruhy.forEach((topic, i) => {
+    const t = `Okruh ${i + 1} („${topic.nazev}“)`;
+    (topic.poznamky ?? []).forEach((n, j) => sourceWarning(`${t}, poznámka ${j + 1}`, n.zdroj));
+    (topic.lekce ?? []).forEach((l, j) => sourceWarning(`${t}, lekce ${j + 1} („${l.nazev}“)`, l.zdroj));
+    (topic.karty ?? []).forEach((c, j) => sourceWarning(`${t}, karta ${j + 1}`, c.zdroj));
     if ((topic.obrazky?.length ?? 0) > MAX_GALLERY_IMAGES) {
       out.push(`Okruh ${i + 1} („${topic.nazev}“): galerie má ${topic.obrazky?.length} obrázků – víc než ${MAX_GALLERY_IMAGES} je nepřehledné, zvaž rozdělení okruhu.`);
     }

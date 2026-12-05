@@ -57,4 +57,11 @@ describe('validate:content', () => {
   it('neplatný JSON', () => {
     expect(validateContentFiles([{ name: 'x.json', text: '{ "verze": 1, ' }])[0].errors[0]).toMatch(/Neplatný JSON/);
   });
+
+  it('kurz (verze 4) a předmět se stejným názvem v různých souborech = chyba', () => {
+    const course = JSON.stringify({ ...JSON.parse(file('Python', [card('py-1')])), verze: 4, kurz: { varianta: 'V', popis: 'P', cil: ['c'], zdroje: [{ nazev: 'D', url: 'https://docs.python.org/3/' }] } });
+    const reports = validateContentFiles([{ name: 'python.json', text: file('python', [card('py-2')]) }, { name: 'kurz.json', text: course }]);
+    expect(reports[1].errors[0]).toMatch(/je v souboru .* předmět, tady kurz – kurz a předmět se nemíchají/);
+  });
 });
+

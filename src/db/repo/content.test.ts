@@ -117,19 +117,26 @@ describe('správa obsahu', () => {
     expect(counts.cards).toBeGreaterThanOrEqual(18);
     const types = new Set((await db.cards.toArray()).map((c) => c.type));
     expect(types).toEqual(new Set(['flashcard', 'mcq', 'truefalse', 'open', 'cloze']));
+    expect(counts.lessons).toBe(3);
 
     // tři vlastní SVG obrázky: v poznámce + galerii, u karty mcq a v lekci + galerii
     expect(await db.images.count()).toBe(3);
     expect(await db.topicImages.count()).toBe(2);
-    expect(counts.lessons).toBe(3);
     const lessons = await db.lessons.toArray();
     expect(lessons.find((l) => l.sourceKey === 'uk-genetika-l1')?.prerequisites).toEqual([lessons.find((l) => l.sourceKey === 'uk-bunka-l1')?.id]);
     expect(lessons.flatMap((l) => l.imageRefs).length).toBe(1);
-    expect((await db.cards.toArray()).filter((c) => c.lessonId).length).toBe(3);
-    expect(await db.lessons.count()).toBe(3);
+    expect((await db.cards.toArray()).filter((c) => c.lessonId).length).toBeGreaterThanOrEqual(3);
     expect((await db.cards.toArray()).filter((c) => c.image).length).toBe(1);
 
-    expect(await deleteSampleData(db)).toBe(1);
+    // Ukázkový kurz: 2 moduly, 3 lekce, karty kurzu navázané na lekce.
+    const course = (await db.subjects.where('kind').equals('course').first())!;
+    expect(course).toMatchObject({ name: 'Ukázka – Python', isSample: true, course: { variant: 'Rychlý start', inReview: true } });
+    const courseCounts = await countSubjectContent(db, course.id);
+    expect(courseCounts).toMatchObject({ topics: 2, lessons: 3 });
+    expect(await db.lessons.count()).toBe(6);
+    expect((await db.lessons.where('subjectId').equals(course.id).toArray()).some((l) => l.pages.some((p) => p.blocks.some((b) => b.type === 'task')))).toBe(true);
+
+    expect(await deleteSampleData(db)).toBe(2);
     expect(await db.images.count()).toBe(0);
     expect(await db.lessons.count()).toBe(0);
     expect(await db.subjects.toArray()).toEqual([s]);

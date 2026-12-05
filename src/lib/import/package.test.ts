@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isSafePath, normalizePackageFiles, packageSizeError, readPackage } from './package';
 import { SAMPLE_IMPORT_JSON } from './sampleJson';
+import { v4File } from './v4.fixture';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -18,6 +19,15 @@ function sample(extra: Record<string, Uint8Array> = {}, prefix = ''): Map<string
 }
 
 describe('studijní balíček', () => {
+  it('balíček s kurzem (verze 4) projde, špatná adresa zdroje je chyba', () => {
+    const ok = readPackage(new Map([['balicek.json', enc(JSON.stringify(v4File()))]]));
+    expect(ok.errors).toEqual([]);
+    expect(ok.file?.kurz?.varianta).toBe('Praktická');
+    const base = v4File();
+    const bad = readPackage(new Map([['balicek.json', enc(JSON.stringify({ ...base, kurz: { ...(base.kurz as object), zdroje: [{ nazev: 'X', url: 'ftp://x.cz' }] } }))]]));
+    expect(bad.errors[0]).toMatch(/musí být celá adresa začínající https/);
+  });
+
   it('platný balíček s balicek.json v kořeni', () => {
     const r = readPackage(sample());
     expect(r.errors).toEqual([]);

@@ -5,10 +5,10 @@ import type { LessonBlock, LessonContent, LessonPage } from '../model';
 export type BlockType = LessonBlock['type'];
 
 /** Pořadí typů v nabídce „Přidat blok“. */
-export const BLOCK_MENU: BlockType[] = ['text', 'estimate', 'why', 'check', 'ownWords', 'steps', 'expand', 'mnemonic', 'hook', 'summary', 'terms'];
+export const BLOCK_MENU: BlockType[] = ['text', 'estimate', 'why', 'check', 'ownWords', 'task', 'steps', 'expand', 'mnemonic', 'hook', 'summary', 'terms'];
 
 /** Typy, kterým editor dává id (podle něj se páruje uložená odpověď – sekce 7.3). */
-const NEEDS_ID: ReadonlySet<BlockType> = new Set(['estimate', 'why', 'check', 'ownWords', 'steps']);
+const NEEDS_ID: ReadonlySet<BlockType> = new Set(['estimate', 'why', 'check', 'ownWords', 'steps', 'task']);
 
 /** Nové unikátní id ve tvaru `<prefix>-<n>`. */
 export function uniqueId(prefix: string, taken: ReadonlySet<string>): string {
@@ -22,7 +22,7 @@ export function lessonBlockIds(lesson: Pick<LessonContent, 'pages'>): Set<string
   return new Set(lesson.pages.flatMap((p) => p.blocks.map((b) => b.id).filter((id): id is string => !!id)));
 }
 
-const BLOCK_ID_PREFIX: Partial<Record<BlockType, string>> = { estimate: 'odhad', why: 'proc', check: 'kontrola', ownWords: 'vlastni', steps: 'kroky' };
+const BLOCK_ID_PREFIX: Partial<Record<BlockType, string>> = { estimate: 'odhad', why: 'proc', check: 'kontrola', ownWords: 'vlastni', steps: 'kroky', task: 'ukol' };
 
 /** Prázdný blok daného typu (interaktivní dostanou id unikátní v lekci). */
 export function newBlock(type: BlockType, takenIds: ReadonlySet<string> = new Set()): LessonBlock {
@@ -38,6 +38,8 @@ export function newBlock(type: BlockType, takenIds: ReadonlySet<string> = new Se
       return { type, ...id, kind: 'mcq', question: '', options: ['', ''], correctIndex: 0, explanation: '', required: false };
     case 'ownWords':
       return { type, ...id, prompt: '', model: '' };
+    case 'task':
+      return { type, ...id, prompt: '', solution: '' };
     case 'steps':
       return { type, ...id, steps: [{ content: '', why: '' }, { content: '', why: '' }] };
     case 'expand':

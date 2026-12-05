@@ -33,6 +33,7 @@ export function LessonEnd({ view, style, cardCount, responses, onGo, mode }: Les
   const results = lessonResults(lesson.pages, responses);
   const score = scorePercent(results.score);
   const ownWordsTotal = results.ownWords.ano + results.ownWords.castecne + results.ownWords.ne;
+  const tasksTotal = results.tasks.ano + results.tasks.castecne + results.tasks.ne;
   const canRelease = cardCount > 0 && !released;
 
   const path = orderPath(view.subjectLessons, new Map(view.subjectTopics.map((t) => [t.id, t.order])));
@@ -126,6 +127,14 @@ export function LessonEnd({ view, style, cardCount, responses, onGo, mode }: Les
             <dt className="text-muted">Vysvětli vlastními slovy</dt>
             <dd>
               rozumím {results.ownWords.ano} · částečně {results.ownWords.castecne} · ještě ne {results.ownWords.ne}
+            </dd>
+          </>
+        )}
+        {tasksTotal > 0 && (
+          <>
+            <dt className="text-muted">Úkoly</dt>
+            <dd>
+              zvládnuto {results.tasks.ano} · částečně {results.tasks.castecne} · ne {results.tasks.ne}
             </dd>
           </>
         )}

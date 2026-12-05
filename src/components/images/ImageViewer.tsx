@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { ChevronLeft, ChevronRight, Maximize, Minus, Plus, X } from 'lucide-react';
 import { useViewerStore } from '../../store/viewer';
 import { useImage } from './imageUrls';
+import { SourceText } from '../SourceText';
 
 const MIN = 1;
 const MAX = 8;
@@ -147,7 +148,7 @@ function ViewerBody({
       {(item.caption || item.source) && (
         <div className="p-4 text-center">
           {item.caption && <p className="text-base">{item.caption}</p>}
-          {item.source && <p className="mt-0.5 text-sm text-white/70">Zdroj: {item.source}</p>}
+          {item.source && <p className="mt-0.5 text-sm text-white/70">Zdroj: <SourceText source={item.source} /></p>}
         </div>
       )}
     </div>

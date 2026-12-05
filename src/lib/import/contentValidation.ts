@@ -29,15 +29,18 @@ export function validateContentFiles(files: readonly ContentFileInput[]): Conten
   });
 
   const idOwners = new Map<string, string>();
-  const subjectOwners = new Map<string, string>();
+  const subjectOwners = new Map<string, { name: string; isCourse: boolean }>();
   for (const report of reports) {
     if (!report.file) continue;
     const subjectKey = normalizeName(report.file.predmet);
-    const otherSubjectFile = subjectOwners.get(subjectKey);
-    if (otherSubjectFile) {
-      report.warnings.push(`Předmět „${report.file.predmet}“ je i v souboru ${otherSubjectFile} – obsah se sloučí do jednoho předmětu.`);
+    const other = subjectOwners.get(subjectKey);
+    const isCourse = !!report.file.kurz;
+    if (other && other.isCourse !== isCourse) {
+      report.errors.push(`„${report.file.predmet}“ je v souboru ${other.name} ${other.isCourse ? 'kurz' : 'předmět'}, tady ${isCourse ? 'kurz' : 'předmět'} – kurz a předmět se nemíchají, použij jiný název.`);
+    } else if (other) {
+      report.warnings.push(`${isCourse ? 'Kurz' : 'Předmět'} „${report.file.predmet}“ je i v souboru ${other.name} – obsah se sloučí do jednoho ${isCourse ? 'kurzu' : 'předmětu'}.`);
     } else {
-      subjectOwners.set(subjectKey, report.name);
+      subjectOwners.set(subjectKey, { name: report.name, isCourse });
     }
     for (const topic of report.file.okruhy) {
       const ids = [...(topic.poznamky ?? []).map((n) => n.id), ...(topic.karty ?? []).map((c) => c.id), ...(topic.lekce ?? []).map((l) => l.id)];

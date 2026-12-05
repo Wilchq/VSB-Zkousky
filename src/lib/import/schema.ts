@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { validateClozeText } from '../cloze';
-import type { ImportBlock, ImportCard, ImportFile, ImportImage, ImportLesson, ImportNote, ImportPage, ImportTopic } from './format';
+import { isHttpsUrl, sourceFieldError } from '../course/url';
+import type { ImportBlock, ImportCard, ImportCourse, ImportFile, ImportImage, ImportLesson, ImportNote, ImportPage, ImportTopic } from './format';
 
 /**
- * Sdílené zod schéma importního formátu (verze 1, 2 a 3).
+ * Sdílené zod schéma importního formátu (verze 1, 2, 3 a 4).
  * Používá ho import v aplikaci, validace `content/` (scripts/validate-content.ts) i převod do modelu.
  */
 
@@ -15,19 +16,24 @@ const IMAGE_PATH_HINT = 'musí mít tvar obrazky/<název>.<webp|png|jpg|jpeg|svg
 
 const idSchema = z.string().regex(ID_PATTERN);
 const text = z.string().refine((s) => s.trim().length > 0, { message: 'EMPTY' });
+/** Pole „zdroj“: text, adresa https://… nebo „Název – https://…“; jiné adresy než http(s) jsou chyba. */
+const sourceSchema = z.string().superRefine((s, ctx) => {
+  const error = sourceFieldError(s);
+  if (error) ctx.addIssue({ code: 'custom', message: error });
+});
 
 const noteSchema = z.object({
   id: idSchema.optional(),
   nadpis: text,
   obsah: z.string(),
-  zdroj: z.string().optional(),
+  zdroj: sourceSchema.optional(),
 });
 
 const imageSchema = z
   .object({
     soubor: z.string(),
     popis: text,
-    zdroj: z.string().optional(),
+    zdroj: sourceSchema.optional(),
   })
   .superRefine((img, ctx) => {
     if (!IMAGE_PATH_PATTERN.test(img.soubor)) {
@@ -76,7 +82,7 @@ const cardSchema = z
     spravna: z.unknown().optional(),
     vysvetleni: z.string().optional(),
     stitky: z.array(z.string()).optional(),
-    zdroj: z.string().optional(),
+    zdroj: sourceSchema.optional(),
     obrazek: z.string().optional(),
     obrazekPopis: z.string().optional(),
     lekce: idSchema.optional(),
@@ -118,7 +124,7 @@ const cardSchema = z
 /* ---------- Verze 3: lekce ---------- */
 
 export const LEARNING_STYLES = ['porozumeni', 'pamet', 'mix'] as const;
-export const BLOCK_TYPES = ['text', 'odhadni', 'proc', 'kontrola', 'vlastnimi-slovy', 'kroky', 'rozbal', 'pomucka', 'hacek', 'shrnuti', 'pojmy'] as const;
+export const BLOCK_TYPES = ['text', 'odhadni', 'proc', 'kontrola', 'vlastnimi-slovy', 'kroky', 'rozbal', 'pomucka', 'hacek', 'shrnuti', 'pojmy', 'ukol'] as const;
 export const CHECK_KINDS = ['mcq', 'truefalse', 'open'] as const;
 export const LESSON_LIMITS = { lessonsPerFile: 100, pagesPerLesson: 30, blocksPerPage: 20, goals: 6, steps: [2, 15], points: 10, terms: 30 } as const;
 
@@ -135,6 +141,7 @@ export const BLOCK_FIELDS: Record<(typeof BLOCK_TYPES)[number], string[]> = {
   hacek: ['obsah'],
   shrnuti: ['body'],
   pojmy: ['pojmy'],
+  ukol: ['zadani', 'napoveda', 'reseni'],
 };
 
 const blockSchema = z
@@ -152,6 +159,8 @@ const blockSchema = z
     povinna: z.boolean().optional(),
     zadani: z.string().optional(),
     vzor: z.string().optional(),
+    napoveda: z.string().optional(),
+    reseni: z.string().optional(),
     nadpis: z.string().optional(),
     kroky: z.array(z.object({ obsah: text, proc: text })).optional(),
     body: z.array(text).optional(),
@@ -160,7 +169,7 @@ const blockSchema = z
   .superRefine((b, ctx) => {
     const issue: IssueFn = (message, path) => ctx.addIssue({ code: 'custom', message, path: [path] });
     const label = `blok „${b.typ}“`;
-    const need = (field: 'obsah' | 'otazka' | 'odhaleni' | 'odpoved' | 'vysvetleni' | 'zadani' | 'vzor' | 'nadpis') => requireText(b[field], field, label, issue);
+    const need = (field: 'obsah' | 'otazka' | 'odhaleni' | 'odpoved' | 'vysvetleni' | 'zadani' | 'vzor' | 'nadpis' | 'reseni') => requireText(b[field], field, label, issue);
     const count = (field: string, n: number | undefined, min: number, max: number) => {
       if (n === undefined) issue(`${label} vyžaduje pole „${field}“`, field);
       else if (n < min || n > max) issue(`pole „${field}“ musí mít ${min}–${max} položek (má ${n})`, field);
@@ -210,6 +219,11 @@ const blockSchema = z
       case 'pojmy':
         count('pojmy', b.pojmy?.length, 1, LESSON_LIMITS.terms);
         break;
+      case 'ukol':
+        need('zadani');
+        need('reseni');
+        if (b.napoveda !== undefined && !b.napoveda.trim()) issue('pole „napoveda“ nesmí být prázdné (nebo ho vynech)', 'napoveda');
+        break;
       default:
         issue(`neznámý typ bloku ${JSON.stringify(b.typ)} – povolené jsou ${BLOCK_TYPES.join(', ')}`, 'typ');
     }
@@ -246,7 +260,7 @@ const lessonSchema = z
     minuty: z.unknown().optional(),
     obtiznost: z.unknown().optional(),
     styl: z.enum(LEARNING_STYLES).optional(),
-    zdroj: z.string().optional(),
+    zdroj: sourceSchema.optional(),
     stranky: z.array(pageSchema).min(1),
   })
   .superRefine((l, ctx) => {
@@ -300,12 +314,41 @@ const topicSchema = z
     });
   });
 
+/* ---------- Verze 4: kurz ---------- */
+
+export const COURSE_LIMITS = { goals: 10, sources: 30 } as const;
+
+const courseSourceSchema = z
+  .object({
+    nazev: text,
+    url: z.string(),
+    popis: z.string().optional(),
+  })
+  .superRefine((src, ctx) => {
+    if (!isHttpsUrl(src.url)) {
+      ctx.addIssue({ code: 'custom', message: `„url“ ${JSON.stringify(src.url)} musí být celá adresa začínající https://`, path: ['url'] });
+    }
+  });
+
+const courseSchema = z
+  .object({
+    varianta: text,
+    popis: text,
+    cil: z.array(text).min(1),
+    zdroje: z.array(courseSourceSchema).min(1),
+  })
+  .superRefine((c, ctx) => {
+    if (c.cil.length > COURSE_LIMITS.goals) ctx.addIssue({ code: 'custom', message: `pole „cil“ může mít nejvýš ${COURSE_LIMITS.goals} položek (má ${c.cil.length})`, path: ['cil'] });
+    if (c.zdroje.length > COURSE_LIMITS.sources) ctx.addIssue({ code: 'custom', message: `pole „zdroje“ může mít nejvýš ${COURSE_LIMITS.sources} položek (má ${c.zdroje.length})`, path: ['zdroje'] });
+  });
+
 export const importFileSchema = z
   .object({
-    verze: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    verze: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
     predmet: text,
     styl: z.enum(LEARNING_STYLES).optional(),
     stylZduvodneni: z.string().optional(),
+    kurz: courseSchema.optional(),
     okruhy: z.array(topicSchema).min(1),
   })
   .superRefine((file, ctx) => {
@@ -313,9 +356,23 @@ export const importFileSchema = z
     if (lessonCount > LESSON_LIMITS.lessonsPerFile) {
       ctx.addIssue({ code: 'custom', message: `soubor má ${lessonCount} lekcí – nejvýš ${LESSON_LIMITS.lessonsPerFile}, rozděl ho na víc balíčků`, path: [] });
     }
-    if (file.verze === 3) return;
+    if (file.verze === 4) return;
     const onlyIn = (version: number) => (path: PropertyKey[], field: string) =>
       ctx.addIssue({ code: 'custom', message: `pole „${field}“ je jen ve formátu verze ${version} – nastav "verze": ${version}`, path });
+    // Kurz a blok „ukol“ jsou jen ve verzi 4.
+    if (file.kurz !== undefined) onlyIn(4)(['kurz'], 'kurz');
+    file.okruhy.forEach((t, i) =>
+      (t.lekce ?? []).forEach((l, j) =>
+        l.stranky.forEach((p, k) =>
+          p.bloky.forEach((b, m) => {
+            if (b.typ === 'ukol') {
+              ctx.addIssue({ code: 'custom', message: 'blok „ukol“ je jen ve formátu verze 4 – nastav "verze": 4', path: ['okruhy', i, 'lekce', j, 'stranky', k, 'bloky', m, 'typ'] });
+            }
+          }),
+        ),
+      ),
+    );
+    if (file.verze === 3) return;
     // Styl, lekce a vazby karet na lekci jsou jen ve verzi 3.
     const v3 = onlyIn(3);
     for (const f of ['styl', 'stylZduvodneni'] as const) if (file[f] !== undefined) v3([f], f);
@@ -413,6 +470,8 @@ export function toImportBlock(b: ParsedBlock): ImportBlock {
       return { typ: 'shrnuti', ...id, body: b.body ?? [] };
     case 'pojmy':
       return { typ: 'pojmy', ...id, pojmy: (b.pojmy ?? []).map((t) => ({ pojem: t.pojem, vyznam: t.vyznam, ...(t.stranka !== undefined && { stranka: t.stranka }) })) };
+    case 'ukol':
+      return { typ: 'ukol', ...id, zadani: s(b.zadani), ...(b.napoveda !== undefined && { napoveda: b.napoveda }), reseni: s(b.reseni) };
     default:
       return { typ: 'text', ...id, obsah: s(b.obsah) };
   }
@@ -436,12 +495,22 @@ function toImportLesson(l: ParsedLesson): ImportLesson {
   };
 }
 
+function toImportCourse(c: z.infer<typeof courseSchema>): ImportCourse {
+  return {
+    varianta: c.varianta,
+    popis: c.popis,
+    cil: c.cil,
+    zdroje: c.zdroje.map((src) => ({ nazev: src.nazev, url: src.url.trim(), ...(src.popis !== undefined && { popis: src.popis }) })),
+  };
+}
+
 export function toImportFile(f: z.infer<typeof importFileSchema>): ImportFile {
   return {
     verze: f.verze,
     predmet: f.predmet,
     ...(f.styl !== undefined && { styl: f.styl }),
     ...(f.stylZduvodneni !== undefined && { stylZduvodneni: f.stylZduvodneni }),
+    ...(f.kurz !== undefined && { kurz: toImportCourse(f.kurz) }),
     okruhy: f.okruhy.map(
       (t): ImportTopic => ({
         nazev: t.nazev,
@@ -491,6 +560,7 @@ const LOCATION_WORDS: Record<string, (n: number) => string> = {
   bloky: (n) => `blok ${n}`,
   kroky: (n) => `krok ${n}`,
   pojmy: (n) => `pojem ${n}`,
+  zdroje: (n) => `zdroj ${n}`,
 };
 
 /** Popis místa podle cesty: ['okruhy', 1, 'karty', 4] → „Okruh 2 („Buňka“), karta 5“. */
@@ -509,6 +579,8 @@ export function describeLocation(root: unknown, path: readonly PathKey[]): { loc
         parts.push(LOCATION_WORDS[key](next + 1));
       }
       i++;
+    } else if (key === 'kurz' && i < path.length - 1) {
+      parts.push('kurz');
     } else if (typeof key === 'number') {
       // index v poli hodnot (např. moznosti[2], stitky[0])
       field = `${field ?? ''}[${key}]`;
@@ -542,7 +614,7 @@ export function issueToMessage(root: unknown, issue: z.core.$ZodIssue): Validati
       else message = `pole ${f} musí být ${TYPE_NAMES[issue.expected] ?? issue.expected}`;
       break;
     case 'invalid_value':
-      if (field === 'verze') message = `pole „verze“ musí být číslo 1, 2 nebo 3 (je ${JSON.stringify(issue.input)})`;
+      if (field === 'verze') message = `pole „verze“ musí být číslo 1, 2, 3 nebo 4 (je ${JSON.stringify(issue.input)})`;
       else if (field === 'styl') message = `neznámý styl ${JSON.stringify(issue.input)} – povolené jsou porozumeni, pamet, mix`;
       else if (field === 'typ') message = `neznámý typ ${JSON.stringify(issue.input)} – povolené jsou flashcard, mcq, truefalse, open`;
       else message = `pole ${f} má nepovolenou hodnotu`;
@@ -556,7 +628,7 @@ export function issueToMessage(root: unknown, issue: z.core.$ZodIssue): Validati
     case 'invalid_union':
       message =
         field === 'verze'
-          ? `pole „verze“ musí být číslo 1, 2 nebo 3 (je ${JSON.stringify(issue.input)})`
+          ? `pole „verze“ musí být číslo 1, 2, 3 nebo 4 (je ${JSON.stringify(issue.input)})`
           : `pole ${f} má špatný typ hodnoty`;
       break;
     case 'custom':

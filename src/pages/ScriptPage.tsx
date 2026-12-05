@@ -35,6 +35,7 @@ import {
   type ScriptTocEntry,
 } from '../lib/script';
 import NotFoundPage from './NotFoundPage';
+import { SourceText } from '../components/SourceText';
 
 /** Jak dlouho po zastavení na sekci se uloží pozice čtení. */
 const SAVE_DELAY_MS = 1200;
@@ -628,7 +629,7 @@ const NoteSection = memo(
             )}
           </div>
         )}
-        {note.source && !collapsed && <p className="mt-3 text-sm text-muted">Zdroj: {note.source}</p>}
+        {note.source && !collapsed && <p className="mt-3 text-sm text-muted">Zdroj: <SourceText source={note.source} /></p>}
       </section>
     );
   },

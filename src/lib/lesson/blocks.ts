@@ -12,12 +12,12 @@ export type ResponseBlock = Extract<LessonBlock, { type: ResponseBlockKind }>;
 export type BlockOutcome = 'correct' | 'partial' | 'wrong' | 'done';
 
 export function isResponseBlock(block: LessonBlock): block is ResponseBlock {
-  return block.type === 'estimate' || block.type === 'why' || block.type === 'check' || block.type === 'ownWords' || block.type === 'steps';
+  return block.type === 'estimate' || block.type === 'why' || block.type === 'check' || block.type === 'ownWords' || block.type === 'steps' || block.type === 'task';
 }
 
-/** Známkované bloky: Zkontroluj se a Vysvětli vlastními slovy. */
+/** Známkované bloky: Zkontroluj se, Vysvětli vlastními slovy a Úkol (sebehodnocení po řešení). */
 export function isGradedBlock(block: LessonBlock): boolean {
-  return block.type === 'check' || block.type === 'ownWords';
+  return block.type === 'check' || block.type === 'ownWords' || block.type === 'task';
 }
 
 export function selfRatingOutcome(rating: SelfRating): BlockOutcome {
@@ -36,6 +36,7 @@ export function responseOutcome(block: LessonBlock, response: BlockResponse | un
       if (block.kind === 'truefalse') return response.answerBool === undefined ? null : response.answerBool === block.correctBool ? 'correct' : 'wrong';
       return response.selfRating ? selfRatingOutcome(response.selfRating) : null;
     case 'ownWords':
+    case 'task':
       return response.selfRating ? selfRatingOutcome(response.selfRating) : null;
     default:
       return response.revealed ? 'done' : null;
@@ -48,7 +49,7 @@ export function responseOutcome(block: LessonBlock, response: BlockResponse | un
  */
 export function isAnswered(block: LessonBlock, response: BlockResponse | undefined): boolean {
   if (responseOutcome(block, response) !== null) return true;
-  return block.type === 'check' && block.kind === 'open' && response?.revealed === true;
+  return ((block.type === 'check' && block.kind === 'open') || block.type === 'task') && response?.revealed === true;
 }
 
 export function isRequiredBlock(block: LessonBlock): boolean {
@@ -91,6 +92,8 @@ export interface LessonResults {
   checks: { answered: number; correct: number; total: number };
   /** Vysvětli vlastními slovy: rozložení sebehodnocení. */
   ownWords: Record<SelfRating, number>;
+  /** Úkoly: rozložení sebehodnocení po ukázání řešení. */
+  tasks: Record<SelfRating, number>;
   /** (správně + ½ × částečně) / zodpovězené známkované bloky; null = nic zodpovězeno. */
   score: number | null;
   /** Bloky, kde to nevyšlo – „Projdi si znovu“. */
@@ -100,6 +103,7 @@ export interface LessonResults {
 function blockQuestion(block: ResponseBlock): string {
   switch (block.type) {
     case 'ownWords':
+    case 'task':
       return block.prompt;
     case 'steps':
       return block.title ?? 'Krok za krokem';
@@ -112,6 +116,7 @@ function blockQuestion(block: ResponseBlock): string {
 export function lessonResults(pages: readonly LessonPage[], responses: ReadonlyMap<string, BlockResponse>): LessonResults {
   const checks = { answered: 0, correct: 0, total: 0 };
   const ownWords: Record<SelfRating, number> = { ano: 0, castecne: 0, ne: 0 };
+  const tasks: Record<SelfRating, number> = { ano: 0, castecne: 0, ne: 0 };
   let graded = 0;
   let points = 0;
   const revisit: RevisitItem[] = [];
@@ -127,6 +132,7 @@ export function lessonResults(pages: readonly LessonPage[], responses: ReadonlyM
         if (outcome === 'correct') checks.correct++;
       }
       if (block.type === 'ownWords' && response?.selfRating) ownWords[response.selfRating]++;
+      if (block.type === 'task' && response?.selfRating) tasks[response.selfRating]++;
       if (outcome === null || outcome === 'done') return;
       graded++;
       points += outcome === 'correct' ? 1 : outcome === 'partial' ? 0.5 : 0;
@@ -135,7 +141,7 @@ export function lessonResults(pages: readonly LessonPage[], responses: ReadonlyM
       }
     });
   });
-  return { checks, ownWords, score: graded === 0 ? null : points / graded, revisit };
+  return { checks, ownWords, tasks, score: graded === 0 ? null : points / graded, revisit };
 }
 
 export interface ResponseInput {

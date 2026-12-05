@@ -41,7 +41,7 @@ describe('formát verze 3 – chyby s místem', () => {
     (l.stranky[0].bloky as Json[]).push({ typ: 'video', obsah: 'x' }, { typ: 'proc', otazka: 'Proč?' });
     const r = parse(withLessons([l]));
     expect(r.errors).toContain(
-      'Okruh 1 („Buňka“), lekce 1 („Proč buňka potřebuje energii“), stránka 1, blok 6: neznámý typ bloku "video" – povolené jsou text, odhadni, proc, kontrola, vlastnimi-slovy, kroky, rozbal, pomucka, hacek, shrnuti, pojmy.',
+      'Okruh 1 („Buňka“), lekce 1 („Proč buňka potřebuje energii“), stránka 1, blok 6: neznámý typ bloku "video" – povolené jsou text, odhadni, proc, kontrola, vlastnimi-slovy, kroky, rozbal, pomucka, hacek, shrnuti, pojmy, ukol.',
     );
     expect(r.errors).toContain('Okruh 1 („Buňka“), lekce 1 („Proč buňka potřebuje energii“), stránka 1, blok 7: blok „proc“ vyžaduje pole „odpoved“.');
   });

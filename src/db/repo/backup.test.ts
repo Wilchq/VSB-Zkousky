@@ -31,7 +31,7 @@ describe('záloha v databázi', () => {
       expect(exported[key]).toEqual(expect.arrayContaining(SAMPLE_BACKUP_DATA[key] as unknown[]));
       expect(exported[key]).toHaveLength(SAMPLE_BACKUP_DATA[key].length);
     }
-    expect((await db.subjects.toArray()).map((s) => s.name)).toEqual(['Bio']);
+    expect((await db.subjects.toArray()).map((s) => s.name)).toEqual(['Bio', 'Python od nuly']);
     expect([...(await loadImageBytes(db, IMG))]).toEqual([1, 2, 3]);
     expect(await db.imageThumbs.count()).toBe(1);
   });
@@ -152,12 +152,57 @@ describe('upgrade databáze 3 → 4', () => {
     old.close();
 
     const upgraded = createDb(name);
-    expect(upgraded.verno).toBe(4);
+    expect(upgraded.verno).toBe(SCHEMA_VERSION);
     expect(await upgraded.notes.get('n1')).toEqual(note);
     expect(await upgraded.subjects.get('s1')).toMatchObject({ bookView: 'script', scriptPosition: 'note-n1' });
     expect(await upgraded.lessonProgress.get('l1')).toMatchObject({ readingMs: 5 });
     expect(await upgraded.highlights.count()).toBe(0);
     expect(await upgraded.sectionMarks.where('noteId').equals('n1').count()).toBe(0);
+    upgraded.close();
+    await upgraded.delete();
+  });
+});
+
+describe('upgrade databáze 4 → 5', () => {
+  it('existující předměty dostanou kind „subject“, ostatní data zůstanou', async () => {
+    const name = `upgrade-${n++}`;
+    const old = new Dexie(name);
+    old.version(4).stores({
+      subjects: 'id, name, isSample',
+      topics: 'id, subjectId, [subjectId+order]',
+      notes: 'id, topicId, sourceKey, *imageRefs',
+      cards: 'id, topicId, type, sourceKey, starred, *imageRefs, lessonId',
+      reviewStates: 'cardId, dueDay, state',
+      reviewLogs: 'id, cardId, topicId, subjectId, studyDay, timestamp, mode',
+      studySessions: 'id, startedAt, subjectId',
+      examAttempts: 'id, subjectId, finishedAt',
+      activeRuns: 'id, kind',
+      contentSync: 'fileKey',
+      settings: 'id',
+      images: 'id, createdAt',
+      imageBlobs: 'id',
+      imageThumbs: 'id',
+      topicImages: 'id, topicId, imageId, [topicId+order], sourceKey',
+      lessons: 'id, subjectId, topicId, [topicId+order], sourceKey, *imageRefs',
+      lessonProgress: 'lessonId, subjectId, lastOpenedAt',
+      blockResponses: 'id, lessonId',
+      lessonActivity: 'id, lessonId, subjectId, studyDay',
+      highlights: 'id, noteId',
+      sectionMarks: 'id, noteId',
+    });
+    await old.table('subjects').bulkAdd([
+      { id: 's1', name: 'Bio', color: 'green', isSample: false, createdAt: 1, examDate: '2026-06-01', bookView: 'script' },
+      { id: 's2', name: 'Ukázka', color: 'teal', isSample: true, createdAt: 2 },
+    ]);
+    await old.table('highlights').add({ id: 'h1', noteId: 'n1', color: 'yellow', exact: 'x', prefix: '', suffix: '', start: 0, createdAt: 1, updatedAt: 1 });
+    old.close();
+
+    const upgraded = createDb(name);
+    expect(upgraded.verno).toBe(SCHEMA_VERSION);
+    expect(await upgraded.subjects.get('s1')).toEqual({ id: 's1', name: 'Bio', color: 'green', isSample: false, createdAt: 1, examDate: '2026-06-01', bookView: 'script', kind: 'subject' });
+    expect(await upgraded.subjects.where('kind').equals('subject').count()).toBe(2);
+    expect(await upgraded.subjects.where('kind').equals('course').count()).toBe(0);
+    expect(await upgraded.highlights.count()).toBe(1);
     upgraded.close();
     await upgraded.delete();
   });

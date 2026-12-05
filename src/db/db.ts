@@ -114,7 +114,20 @@ export function createDb(name = DB_NAME): AppDB {
     sectionMarks: 'id, noteId',
   });
 
-  // Další verze přidávej sem: db.version(5).stores({ ... }).upgrade(...)
+  // Verze 5 – Kurzy: předmět má druh (`kind`: subject | course), index kvůli oddělení kurzů od předmětů.
+  // Údaje kurzu (`course`) jsou neindexované pole předmětu. Existující předměty dostanou kind 'subject'.
+  db.version(5)
+    .stores({ subjects: 'id, name, isSample, kind' })
+    .upgrade(async (tx) => {
+      await tx
+        .table('subjects')
+        .toCollection()
+        .modify((s: { kind?: string }) => {
+          if (s.kind !== 'course') s.kind = 'subject';
+        });
+    });
+
+  // Další verze přidávej sem: db.version(6).stores({ ... }).upgrade(...)
 
   return db;
 }

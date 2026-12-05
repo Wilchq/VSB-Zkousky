@@ -13,6 +13,7 @@ import type { Highlight } from '../lib/model';
 import { extractHeadings, headingId } from '../lib/toc';
 import { compareScriptNotes } from '../lib/script';
 import { useActiveSection } from '../components/useActiveSection';
+import { SourceText } from '../components/SourceText';
 
 interface TocEntry {
   id: string;
@@ -103,7 +104,7 @@ export default function NoteReaderPage() {
                 {note.content}
               </Markdown>
             </HighlightLayer>
-            {note.source && <p className="mt-3 text-sm text-muted">Zdroj: {note.source}</p>}
+            {note.source && <p className="mt-3 text-sm text-muted">Zdroj: <SourceText source={note.source} /></p>}
           </section>
         ))}
       </article>

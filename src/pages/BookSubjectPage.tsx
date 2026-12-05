@@ -25,6 +25,7 @@ import { subjectColorStyle } from '../lib/palette';
 import { plural, WORDS } from '../lib/plural';
 import { percent } from '../lib/duration';
 import NotFoundPage from './NotFoundPage';
+import { SourceText } from '../components/SourceText';
 
 const STYLES: LearningStyle[] = ['porozumeni', 'pamet', 'mix'];
 
@@ -281,7 +282,7 @@ function LessonDetail({ entry, book }: { entry: BookEntry; book: SubjectBook }) 
         </span>
         <span>{plural(entry.cards, WORDS.card)} k lekci</span>
         {entry.score !== null && <span>skóre {scorePercent(entry.score)} %</span>}
-        {lesson.source && <span>Zdroj: {lesson.source}</span>}
+        {lesson.source && <span>Zdroj: <SourceText source={lesson.source} /></span>}
       </p>
       <ReleaseCardsButton lesson={lesson} cards={entry.cards} released={entry.progress?.cardsReleasedAt !== undefined} className="mt-3 w-full" />
       <Link to={lessonUrl(book.subject.id, lesson.id)} className={buttonClass('primary', 'md', 'mt-4 w-full')}>

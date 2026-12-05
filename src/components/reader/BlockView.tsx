@@ -3,7 +3,7 @@ import type { BlockResponse, LessonBlock, LessonPage } from '../../lib/model';
 import { Markdown } from '../Markdown';
 import { BLOCK_LABELS } from './blockLabels';
 import { BlockFrame } from './BlockFrame';
-import { CheckBlockView, EstimateBlock, OwnWordsBlock, StepsBlock, WhyBlock, type SaveResponse } from './InteractiveBlocks';
+import { CheckBlockView, EstimateBlock, OwnWordsBlock, StepsBlock, TaskBlock, WhyBlock, type SaveResponse } from './InteractiveBlocks';
 
 /** Vykreslení bloku lekce: statické bloky přímo, interaktivní přes InteractiveBlocks. */
 
@@ -93,5 +93,7 @@ export function BlockView({ block, pages, onGoToPage, response, onSave }: BlockV
       return <OwnWordsBlock block={block} response={response} onSave={onSave} />;
     case 'steps':
       return <StepsBlock block={block} response={response} onSave={onSave} />;
+    case 'task':
+      return <TaskBlock block={block} response={response} onSave={onSave} />;
   }
 }

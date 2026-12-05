@@ -1,6 +1,9 @@
 import { SAMPLE_DATA } from '../../data/sample';
 import { SAMPLE_CELL_SVG, SAMPLE_METAPHASE_SVG, SAMPLE_MITOCHONDRION_SVG } from '../../data/sampleImages';
 import { SAMPLE_LESSONS } from '../../data/sampleLessons';
+import { SAMPLE_COURSE } from '../../data/sampleCourse';
+import { buildMergePlan } from '../../lib/import/merge';
+import { applyMergePlan, loadExistingForMerge } from './import';
 import { importCardToContents, importLessonToContent } from '../../lib/import/convert';
 import { collectImageRefs, collectLessonImageRefs, imageUrl, rewriteImageTargets, svgSize } from '../../lib/images';
 import { addDays } from '../../lib/studyDay';
@@ -16,7 +19,10 @@ async function svgImage(svg: string): Promise<PreparedImage> {
   return prepareImage({ data, mime: 'image/svg+xml', width, height, thumb: data.slice(0) });
 }
 
-/** Načte ukázkový předmět (zkouška = dnes + 14 dní) včetně ukázkových lekcí a tří vlastních SVG obrázků. Vrací id předmětu. */
+/**
+ * Načte ukázkový předmět (zkouška = dnes + 14 dní) včetně ukázkových lekcí a tří vlastních SVG obrázků
+ * a ukázkový kurz (import verze 4). Vrací id předmětu.
+ */
 export async function loadSampleData(db: AppDB, now: number, today: string): Promise<string> {
   const cell = await svgImage(SAMPLE_CELL_SVG);
   const metaphase = await svgImage(SAMPLE_METAPHASE_SVG);
@@ -30,6 +36,7 @@ export async function loadSampleData(db: AppDB, now: number, today: string): Pro
   const subject: Subject = {
     id: newId(),
     name: SAMPLE_DATA.predmet,
+    kind: 'subject',
     color: 'green',
     examDate: addDays(today, 14),
     examNote: 'Ukázková zkouška – písemný test.',
@@ -123,5 +130,13 @@ export async function loadSampleData(db: AppDB, now: number, today: string): Pro
     await db.topicImages.bulkAdd(gallery);
     await db.lessons.bulkAdd(lessons);
   });
+  await loadSampleCourse(db, now);
   return subject.id;
+}
+
+/** Ukázkový kurz přes stejný plán sloučení jako import (kurz už existuje = jen se doplní). */
+export async function loadSampleCourse(db: AppDB, now: number): Promise<string> {
+  const plan = buildMergePlan(SAMPLE_COURSE, await loadExistingForMerge(db));
+  const result = await applyMergePlan(db, plan, now, { color: 'blue', isSample: true });
+  return result.subjectId;
 }

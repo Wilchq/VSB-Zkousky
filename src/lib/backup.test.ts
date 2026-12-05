@@ -16,7 +16,7 @@ describe('záloha', () => {
     const parsed = parseBackupText(JSON.stringify(backup));
     expect(parsed.errors).toEqual([]);
     expect(parsed.backup?.data).toEqual(SAMPLE_BACKUP_DATA);
-    expect(backupSummary(parsed.backup!.data)).toMatchObject({ subjects: 1, cards: 4, reviewLogs: 1 });
+    expect(backupSummary(parsed.backup!.data)).toMatchObject({ subjects: 1, courses: 1, cards: 4, reviewLogs: 1 });
   });
 
   it('migrace starší verze zálohy', () => {
@@ -92,16 +92,37 @@ describe('záloha', () => {
     expect(parsed.backup?.data.images).toEqual(SAMPLE_BACKUP_DATA.images);
   });
 
-  it('záloha verze 3 (bez zvýraznění) se převede na verzi 4 s prázdnými tabulkami', () => {
+  it('záloha verze 3 (bez zvýraznění) se převede na aktuální verzi s prázdnými tabulkami', () => {
     const { highlights: _h, sectionMarks: _m, ...rest } = SAMPLE_BACKUP_DATA;
     const v3 = { format: 'studijni-zaloha', verzeSchematu: 3, exportovano: '2026-01-01T00:00:00.000Z', data: rest };
     const parsed = parseBackupText(JSON.stringify(v3));
     expect(parsed.errors).toEqual([]);
     expect(parsed.migratedFrom).toBe(3);
-    expect(parsed.backup?.verzeSchematu).toBe(4);
+    expect(parsed.backup?.verzeSchematu).toBe(SCHEMA_VERSION);
     expect(parsed.backup?.data.highlights).toEqual([]);
     expect(parsed.backup?.data.sectionMarks).toEqual([]);
     expect(parsed.backup?.data.notes).toEqual(SAMPLE_BACKUP_DATA.notes);
+  });
+
+  it('záloha verze 4 (bez kurzů) se převede na verzi 5 – předměty dostanou kind „subject“', () => {
+    const subjects = SAMPLE_BACKUP_DATA.subjects.filter((x) => x.kind === 'subject').map(({ kind: _k, course: _c, ...x }) => x);
+    const v4 = { format: 'studijni-zaloha', verzeSchematu: 4, exportovano: '2026-01-01T00:00:00.000Z', data: { ...SAMPLE_BACKUP_DATA, subjects } };
+    const parsed = parseBackupText(JSON.stringify(v4));
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.migratedFrom).toBe(4);
+    expect(parsed.backup?.data.subjects).toEqual([{ ...subjects[0], kind: 'subject' }]);
+    expect(parsed.backup?.data.cards).toEqual(SAMPLE_BACKUP_DATA.cards);
+  });
+
+  it('kurzy (kind, údaje kurzu) projdou zálohou beze změny', () => {
+    const parsed = parseBackupText(JSON.stringify(createBackup(SAMPLE_BACKUP_DATA, NOW)));
+    expect(parsed.backup?.data.subjects).toEqual(SAMPLE_BACKUP_DATA.subjects);
+    expect(parsed.backup?.data.subjects.find((x) => x.kind === 'course')?.course?.sources[0].url).toBe('https://docs.python.org/3/');
+  });
+
+  it('předmět bez kind v aktuální verzi zálohy = chyba', () => {
+    const broken = createBackup({ ...SAMPLE_BACKUP_DATA, subjects: SAMPLE_BACKUP_DATA.subjects.map(({ kind: _k, ...x }) => x) as typeof SAMPLE_BACKUP_DATA.subjects }, NOW);
+    expect(parseBackupText(JSON.stringify(broken)).errors[0]).toMatch(/subjects/);
   });
 
   it('zvýraznění a priority projdou zálohou beze změny', () => {
