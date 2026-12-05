@@ -28,7 +28,7 @@ function cleanSubject(input: SubjectInput): SubjectInput {
 }
 
 export async function createSubject(db: AppDB, input: SubjectInput, now: number, isSample = false): Promise<Subject> {
-  const subject: Subject = { id: newId(), ...cleanSubject(input), isSample, createdAt: now };
+  const subject: Subject = { id: newId(), kind: 'subject', ...cleanSubject(input), isSample, createdAt: now };
   await db.subjects.add(subject);
   return subject;
 }

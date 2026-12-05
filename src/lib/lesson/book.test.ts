@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Lesson, LessonProgress, Subject, Topic } from '../model';
 import { buildSubjectBook } from './book';
 
-const subject: Subject = { id: 's', name: 'Bio', color: 'green', isSample: false, createdAt: 0, style: 'pamet' };
+const subject: Subject = { id: 's', name: 'Bio', color: 'green', kind: 'subject', isSample: false, createdAt: 0, style: 'pamet' };
 const topics: Topic[] = [
   { id: 't2', subjectId: 's', name: 'Druhý', order: 1 },
   { id: 't1', subjectId: 's', name: 'První', order: 0 },

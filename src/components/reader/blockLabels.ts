@@ -13,4 +13,5 @@ export const BLOCK_LABELS: Record<LessonBlock['type'], string> = {
   hook: 'Logický háček',
   summary: 'Shrnutí',
   terms: 'Klíčové pojmy',
+  task: 'Úkol',
 };

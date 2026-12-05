@@ -9,7 +9,7 @@ export const STYLE_PACE: Record<LearningStyle, { wordsPerMinute: number; block: 
   mix: { wordsPerMinute: 175, block: 1, step: 0.4 },
 };
 
-const INTERACTIVE: ReadonlySet<LessonBlock['type']> = new Set(['estimate', 'why', 'check', 'ownWords', 'steps']);
+const INTERACTIVE: ReadonlySet<LessonBlock['type']> = new Set(['estimate', 'why', 'check', 'ownWords', 'steps', 'task']);
 
 export function isInteractiveBlock(block: LessonBlock): boolean {
   return INTERACTIVE.has(block.type);

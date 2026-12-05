@@ -59,6 +59,10 @@ function blockIssues(block: LessonBlock, pageIds: ReadonlySet<string>, add: (fie
       need('prompt', block.prompt, 'zadání');
       need('model', block.model, 'vzor');
       break;
+    case 'task':
+      need('prompt', block.prompt, 'zadání');
+      need('solution', block.solution, 'řešení');
+      break;
     case 'steps': {
       const [min, max] = LESSON_EDIT_LIMITS.steps;
       if (block.steps.length < min || block.steps.length > max) add('steps', `Kroků musí být ${min}–${max} (je ${block.steps.length}).`);

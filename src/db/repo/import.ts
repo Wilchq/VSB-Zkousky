@@ -56,6 +56,8 @@ export async function applyMergePlan(
       const subject: Subject = {
         id: newId(),
         name: plan.subject.name,
+        kind: plan.subject.kind,
+        ...(plan.course && { course: plan.course.info }),
         color: options.color ?? PALETTE_KEYS[count % PALETTE_KEYS.length],
         isSample: options.isSample ?? false,
         createdAt: now,
@@ -63,9 +65,12 @@ export async function applyMergePlan(
       };
       await db.subjects.add(subject);
       subjectId = subject.id;
-    } else if (plan.style?.apply) {
+    } else {
       const current = await db.subjects.get(subjectId);
-      if (current && !current.style) await db.subjects.update(subjectId, { style: plan.style.value });
+      // Kurz a předmět se nemíchají (plán s kolizí má chybu, tohle je pojistka).
+      if (current && current.kind !== plan.subject.kind) throw new Error(`„${current.name}“ je jiného druhu než importovaný soubor.`);
+      if (current && plan.style?.apply && !current.style) await db.subjects.update(subjectId, { style: plan.style.value });
+      if (current && plan.course?.changed) await db.subjects.update(subjectId, { course: plan.course.info });
     }
 
     // Id lekcí: uložené lekce předmětu podle id ze souboru + nové lekce z plánu.

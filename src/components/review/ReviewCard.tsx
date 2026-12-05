@@ -10,6 +10,7 @@ import { useStudyKeys } from './keyboard';
 import { CardQuestionImage } from '../images/CardQuestionImage';
 import { RatingBar } from './RatingBar';
 import { ExplainButton } from '../reader/ExplainButton';
+import { SourceText } from '../SourceText';
 
 interface ReviewCardProps {
   card: Card;
@@ -34,12 +35,18 @@ function Question({ card, withImage = true }: { card: Card; withImage?: boolean 
   );
 }
 
-function Explanation({ text }: { text?: string }) {
-  if (!text) return null;
+function Explanation({ text, source }: { text?: string; source?: string }) {
+  if (!text && !source) return null;
+  if (!text) return <p className="mt-4 text-sm text-muted">Zdroj: {source && <SourceText source={source} />}</p>;
   return (
     <div className="mt-4 rounded-xl bg-surface-2 p-3 text-[15px]">
       <p className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Vysvětlení</p>
       <Markdown>{text}</Markdown>
+      {source && (
+        <p className="mt-2 text-sm text-muted">
+          Zdroj: <SourceText source={source} />
+        </p>
+      )}
     </div>
   );
 }
@@ -108,7 +115,7 @@ function FlipCard({ card, preview, onRate, busy }: ReviewCardProps & { card: Ext
             ) : (
               <Markdown className="text-xl">{card.answer}</Markdown>
             )}
-            <Explanation text={card.explanation} />
+            <Explanation text={card.explanation} source={card.source} />
           </div>
         </div>
       </div>
@@ -203,7 +210,7 @@ function ChoiceCard({ card, preview, onRate, busy }: ReviewCardProps & { card: E
             </p>
           )}
         </div>
-        {answered && <Explanation text={card.explanation} />}
+        {answered && <Explanation text={card.explanation} source={card.source} />}
       </div>
 
       <div className="sticky bottom-0 mt-auto bg-bg/95 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:mt-6 lg:bg-transparent lg:backdrop-blur-none">

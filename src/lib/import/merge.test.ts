@@ -3,7 +3,7 @@ import type { Card, Subject, Topic } from '../model';
 import type { ImportFile } from './format';
 import { buildMergePlan, planHasChanges, type ExistingData } from './merge';
 
-const subject = (id: string, name: string): Subject => ({ id, name, color: 'blue', isSample: false, createdAt: 0 });
+const subject = (id: string, name: string): Subject => ({ id, name, color: 'blue', kind: 'subject', isSample: false, createdAt: 0 });
 const topic = (id: string, subjectId: string, name: string, order = 0): Topic => ({ id, subjectId, name, order });
 const flash = (id: string, topicId: string, question: string, answer: string, sourceKey?: string): Card => ({
   id,

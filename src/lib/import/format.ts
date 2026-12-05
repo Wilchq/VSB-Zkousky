@@ -1,7 +1,8 @@
 /**
  * Typy importního formátu (klíče česky – formát generuje AI).
  * Verze 1 = texty; verze 2 = verze 1 + obrázky (galerie okruhu, obrázek u karty) a zdroje;
- * verze 3 = verze 2 + styl předmětu, lekce v okruhu a vazby karet na lekci (zadání v3).
+ * verze 3 = verze 2 + styl předmětu, lekce v okruhu a vazby karet na lekci (zadání v3);
+ * verze 4 = verze 3 + objekt „kurz“ (import založí / doplní kurz) a blok „ukol“.
  * Zod schéma s validací je v lib/import/schema.ts a musí odpovídat těmto typům.
  */
 export interface ImportImage {
@@ -53,11 +54,27 @@ export interface ImportTopic {
   lekce?: ImportLesson[];
 }
 
+export interface ImportCourseSource {
+  nazev: string;
+  /** Jen https://… */
+  url: string;
+  popis?: string;
+}
+
+/** Údaje kurzu (jen verze 4): když je v souboru, import založí nebo doplní kurz, ne předmět. */
+export interface ImportCourse {
+  varianta: string;
+  popis: string;
+  cil: string[];
+  zdroje: ImportCourseSource[];
+}
+
 export interface ImportFile {
-  verze: 1 | 2 | 3;
+  verze: 1 | 2 | 3 | 4;
   predmet: string;
   styl?: ImportStyle;
   stylZduvodneni?: string;
+  kurz?: ImportCourse;
   okruhy: ImportTopic[];
 }
 
@@ -78,7 +95,9 @@ export type ImportBlock =
   | { typ: 'pomucka'; id?: string; obsah: string }
   | { typ: 'hacek'; id?: string; obsah: string }
   | { typ: 'shrnuti'; id?: string; body: string[] }
-  | { typ: 'pojmy'; id?: string; pojmy: { pojem: string; vyznam: string; stranka?: string }[] };
+  | { typ: 'pojmy'; id?: string; pojmy: { pojem: string; vyznam: string; stranka?: string }[] }
+  /** Praktický úkol (jen verze 4). */
+  | { typ: 'ukol'; id?: string; zadani: string; napoveda?: string; reseni: string };
 
 export interface ImportPage {
   id?: string;

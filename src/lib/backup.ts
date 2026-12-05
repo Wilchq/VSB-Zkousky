@@ -107,6 +107,16 @@ const subjectSchema = z.object({
   style: z.enum(['porozumeni', 'pamet', 'mix']).optional(),
   bookView: z.enum(['lessons', 'script']).optional().catch(undefined),
   scriptPosition: optStr,
+  kind: z.enum(['subject', 'course']),
+  course: z
+    .object({
+      variant: z.string(),
+      description: z.string(),
+      goals: z.array(z.string()),
+      sources: z.array(z.object({ name: z.string(), url: z.string(), description: optStr })),
+      inReview: z.boolean(),
+    })
+    .optional(),
 });
 
 const topicSchema = z.object({ id: z.string(), subjectId: z.string(), name: z.string(), order: z.number() });
@@ -263,6 +273,7 @@ const lessonBlockSchema = z.union([
   z.object({ type: z.literal('hook'), id: optStr, content: z.string() }),
   z.object({ type: z.literal('summary'), id: optStr, points: strArr }),
   z.object({ type: z.literal('terms'), id: optStr, terms: z.array(z.object({ term: z.string(), meaning: z.string(), pageId: optStr })) }),
+  z.object({ type: z.literal('task'), id: optStr, prompt: z.string(), hint: optStr, solution: z.string() }),
 ]);
 
 const lessonSchema = z.object({
@@ -302,7 +313,7 @@ const blockResponseSchema = z.object({
   id: z.string(),
   lessonId: z.string(),
   blockKey: z.string(),
-  kind: z.enum(['estimate', 'why', 'check', 'ownWords', 'steps']),
+  kind: z.enum(['estimate', 'why', 'check', 'ownWords', 'steps', 'task']),
   answerText: optStr,
   answerIndex: z.number().int().optional(),
   answerBool: z.boolean().optional(),
@@ -403,6 +414,13 @@ export const BACKUP_MIGRATIONS: Record<number, BackupMigration> = {
     highlights: [],
     sectionMarks: [],
   }),
+  // 4 → 5: Kurzy – všechny dosavadní předměty jsou předměty (kind 'subject'), kurzy ve starší záloze nejsou.
+  4: (data) => ({
+    ...data,
+    subjects: Array.isArray(data.subjects)
+      ? data.subjects.map((s) => (typeof s === 'object' && s !== null ? { ...s, kind: 'subject' } : s))
+      : data.subjects,
+  }),
 };
 
 export function migrateBackupData(
@@ -469,7 +487,9 @@ export function parseBackupText(
 }
 
 export interface BackupSummary {
+  /** Předměty bez kurzů. */
   subjects: number;
+  courses: number;
   topics: number;
   notes: number;
   cards: number;
@@ -479,7 +499,8 @@ export interface BackupSummary {
 
 export function backupSummary(data: BackupData): BackupSummary {
   return {
-    subjects: data.subjects.length,
+    subjects: data.subjects.filter((s) => s.kind !== 'course').length,
+    courses: data.subjects.filter((s) => s.kind === 'course').length,
     topics: data.topics.length,
     notes: data.notes.length,
     cards: data.cards.length,

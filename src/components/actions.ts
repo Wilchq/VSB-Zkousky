@@ -12,7 +12,7 @@ export async function askDeleteSampleData(): Promise<boolean> {
   const ok = await confirmDialog({
     title: 'Smazat ukázková data?',
     message:
-      'Smaže se předmět „Ukázka – Biologie“ se všemi okruhy, poznámkami, kartami a postupem učení. Tvoje vlastní data zůstanou.',
+      'Smaže se předmět „Ukázka – Biologie“ a kurz „Ukázka – Python“ se všemi okruhy, poznámkami, kartami a postupem učení. Tvoje vlastní data zůstanou.',
     confirmLabel: 'Smazat ukázku',
     danger: true,
   });
@@ -27,7 +27,7 @@ export async function loadSample(): Promise<string> {
   const today = toStudyDay(now, useSettingsStore.getState().settings.dayStartHour);
   const { loadSampleData } = await import('../db/repo/sample');
   const id = await loadSampleData(db, now, today);
-  toast('Ukázkový předmět byl načten.', 'success');
+  toast('Ukázkový předmět a kurz byly načteny.', 'success');
   return id;
 }
 

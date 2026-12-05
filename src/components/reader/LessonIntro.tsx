@@ -9,6 +9,7 @@ import { Markdown } from '../Markdown';
 import { buttonClass } from '../styles';
 import { DifficultyDots, LessonStatusLabel, StyleBadge } from '../book/bits';
 import { lessonUrl } from '../book/links';
+import { SourceText } from '../SourceText';
 
 /** Úvodní stránka lekce: cíl, předpoklady se stavem, návaznosti, čas, obtížnost, zdroj. */
 export function LessonIntro({ view, style, onStart }: { view: LessonView; style: LearningStyle; onStart: () => void }) {
@@ -87,7 +88,7 @@ export function LessonIntro({ view, style, onStart }: { view: LessonView; style:
         </section>
       )}
 
-      {lesson.source && <p className="font-sans text-sm text-muted">Zdroj: {lesson.source}</p>}
+      {lesson.source && <p className="font-sans text-sm text-muted">Zdroj: <SourceText source={lesson.source} /></p>}
 
       <button type="button" className={buttonClass('primary', 'lg', 'font-sans')} onClick={onStart}>
         <Play size={20} aria-hidden="true" />

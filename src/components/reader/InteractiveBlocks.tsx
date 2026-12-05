@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { CheckCircle2, CircleHelp, Eye, Footprints, Lightbulb, MessageSquareText, RotateCcw, Telescope, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleHelp, Eye, Footprints, Lightbulb, MessageSquareText, RotateCcw, SquareTerminal, Telescope, XCircle } from 'lucide-react';
 import type { BlockResponse, CheckBlock, LessonBlock, SelfRating } from '../../lib/model';
 import { responseOutcome, type ResponsePatch } from '../../lib/lesson/blocks';
 import { Markdown } from '../Markdown';
@@ -48,6 +48,7 @@ function OwnText({ text }: { text: string | undefined }) {
 
 const SELF_LABELS: Record<SelfRating, string> = { ano: 'Rozumím tomu', castecne: 'Částečně', ne: 'Ještě ne' };
 const SELF_CHECK_LABELS: Record<SelfRating, string> = { ano: 'Měl/a jsem to správně', castecne: 'Částečně', ne: 'Špatně' };
+const SELF_TASK_LABELS: Record<SelfRating, string> = { ano: 'Zvládl/a jsem', castecne: 'Částečně', ne: 'Ne' };
 
 function SelfRatingButtons({ labels, value, onRate, question }: { labels: Record<SelfRating, string>; value: SelfRating | undefined; onRate: (r: SelfRating) => void; question: string }) {
   const id = useId();
@@ -346,6 +347,60 @@ export function OwnWordsBlock({ block, response, onSave }: InteractiveProps<Extr
             onClick={() => {
               setRetry(true);
               setText('');
+            }}
+          />
+        </div>
+      )}
+    </BlockFrame>
+  );
+}
+
+/** Úkol: zadání → volitelná nápověda → Ukázat řešení → sebehodnocení. Kód se nespouští. */
+export function TaskBlock({ block, response, onSave }: InteractiveProps<Extract<LessonBlock, { type: 'task' }>>) {
+  const [hint, setHint] = useState(false);
+  const [retry, setRetry] = useState(false);
+  const solved = response?.revealed && !retry;
+  return (
+    <BlockFrame icon={SquareTerminal} label={BLOCK_LABELS.task} tone="accent">
+      <Markdown>{block.prompt}</Markdown>
+      {block.hint && !solved && (
+        <div className="mt-3 font-sans">
+          {hint ? (
+            <Answer label="Nápověda">
+              <Markdown>{block.hint}</Markdown>
+            </Answer>
+          ) : (
+            <button type="button" className={buttonClass('ghost', 'sm', 'gap-1.5')} onClick={() => setHint(true)}>
+              <Lightbulb size={16} aria-hidden="true" />
+              Nápověda
+            </button>
+          )}
+        </div>
+      )}
+      {!solved ? (
+        <div className="mt-3 font-sans">
+          <button
+            type="button"
+            className={buttonClass('primary', 'md', 'gap-2')}
+            onClick={() => {
+              onSave({ revealed: true }, true);
+              setRetry(false);
+            }}
+          >
+            <Eye size={18} aria-hidden="true" />
+            Ukázat řešení
+          </button>
+        </div>
+      ) : (
+        <div className="mt-3 space-y-3" aria-live="polite">
+          <Answer label="Řešení" tone="model">
+            <Markdown>{block.solution}</Markdown>
+          </Answer>
+          <SelfRatingButtons labels={SELF_TASK_LABELS} value={response?.selfRating} question="Jak se ti úkol povedl?" onRate={(r) => onSave({ selfRating: r }, false)} />
+          <RetryButton
+            onClick={() => {
+              setRetry(true);
+              setHint(false);
             }}
           />
         </div>

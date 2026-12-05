@@ -9,7 +9,8 @@ import { LESSON_SAMPLE_JSON, SAMPLE_IMPORT_JSON } from '../lib/import/sampleJson
 import { toast } from '../store/toast';
 
 const RULES: [string, string, string][] = [
-  ['verze', 'kořen', 'povinné, 1, 2 nebo 3; pole pro obrázky a „zdroj“ od verze 2, styl a lekce jen ve verzi 3'],
+  ['verze', 'kořen', 'povinné, 1, 2, 3 nebo 4; pole pro obrázky a „zdroj“ od verze 2, styl a lekce od verze 3, kurz a blok ukol jen ve verzi 4'],
+  ['kurz', 'kořen', 'volitelné (verze 4); { varianta, popis, cil: [1–10], zdroje: [{ nazev, url: https://…, popis? }] } – soubor pak založí nebo doplní kurz, ne předmět'],
   ['styl, stylZduvodneni', 'kořen, lekce', 'volitelné (verze 3); styl = porozumeni | pamet | mix, zdůvodnění 1–2 věty'],
   ['predmet', 'kořen', 'povinné, neprázdný text'],
   ['okruhy', 'kořen', 'povinné, aspoň 1 okruh'],
@@ -19,7 +20,7 @@ const RULES: [string, string, string][] = [
   ['popis', 'položka galerie', 'povinné, neprázdné – co je na obrázku (popisek i alternativní text)'],
   ['poznamky, karty', 'okruh', 'volitelné (výchozí prázdné)'],
   ['nadpis, obsah', 'poznámka', 'povinné; obsah je Markdown'],
-  ['zdroj', 'galerie, poznámka, karta', 'volitelné; odkud informace je, např. „Přednáška 3, str. 12“'],
+  ['zdroj', 'galerie, poznámka, karta, lekce', 'volitelné; odkud informace je, např. „Přednáška 3, str. 12“; „https://…“ nebo „Název – https://…“ se zobrazí jako odkaz (jen http(s))'],
   ['id', 'poznámka, karta', 'v importu volitelné, v content/ povinné; [a-z0-9-]+, unikátní'],
   ['typ', 'karta', 'flashcard | mcq | truefalse | open | doplnovacka (jen verze 3)'],
   ['otazka', 'karta', 'povinné u všech typů kromě doplnovacka'],
@@ -35,7 +36,7 @@ const RULES: [string, string, string][] = [
   ['id, nazev, cil, stranky', 'lekce', 'povinné; cíl 1–6 bodů, stránky 1–30, každá s id a bloky'],
   ['predpoklady, navaznosti', 'lekce', 'volitelné; id jiných lekcí, předpoklady nesmí tvořit kruh'],
   ['proc, minuty, obtiznost, zdroj', 'lekce', 'volitelné; obtížnost 1–3, minuty 3–60'],
-  ['bloky', 'stránka', 'text, odhadni, proc, kontrola, vlastnimi-slovy, kroky, rozbal, pomucka, hacek, shrnuti, pojmy'],
+  ['bloky', 'stránka', 'text, odhadni, proc, kontrola, vlastnimi-slovy, kroky, rozbal, pomucka, hacek, shrnuti, pojmy, ukol (verze 4: zadani, napoveda?, reseni)'],
 ];
 
 type PromptTab = 'package' | 'book' | 'script' | 'text';
@@ -171,7 +172,7 @@ export default function ImportHelpPage() {
         </section>
 
         <section className={`${cardClass} p-5`}>
-          <h2 className="text-lg font-bold">Formát (verze 1, 2 a 3)</h2>
+          <h2 className="text-lg font-bold">Formát (verze 1–4)</h2>
           <p className="mt-1 text-sm text-muted">
             Balíček = ZIP s <code>balicek.json</code> v kořeni a složkou <code>obrazky/</code>. Verze 1 (jen texty) a 2 se dál přijímají beze změny.
           </p>

@@ -1,7 +1,7 @@
 # CLAUDE.md – konvence projektu VSB-Zkoušky
 
 Webová aplikace na učení ke zkouškám (učebnice s lekcemi, spaced repetition, kvízy, zkušební testy,
-studijní balíčky s obrázky).
+studijní balíčky s obrázky) a kurzy vlastních témat postavené z webových zdrojů.
 
 - **Zadání:** `docs/zadani.md` (v1), `docs/zadani-v2.md` (v2 – verze pro počítač, studijní balíčky,
   obrázky, záloha ZIP, dokončení MVP) a `docs/zadani-v3.md` (v3 – Učebnice: lekce, cesta učení, čtečka,
@@ -25,7 +25,8 @@ na `<html>`), React Router (`HashRouter`), Zustand, Dexie, zod, react-markdown +
 remark-math + rehype-katex (KaTeX načítat dynamicky), papaparse, `fflate` (ZIP – jen líně na importu
 a při záloze), vite-plugin-pwa,
 `@fontsource-variable/inter` (do `src/assets/fonts/` zkopírované jen latinské subsety kvůli
-velikosti offline cache), lucide-react (ikony), Vitest, ESLint.
+velikosti offline cache), lucide-react (ikony), highlight.js (jen `lib/core` + líně jednotlivé gramatiky),
+Vitest, ESLint.
 
 ## Příkazy
 
@@ -49,7 +50,8 @@ Před každým pushem: `typecheck`, `lint`, `test`, `validate:content`, `build`.
 src/
   lib/          čistá logika bez Reactu a Dexie (srs, queue, import/{schema,parse,merge}, csv,
                 backup, stats, studyDay, grading, plural, normalize, shuffle, format, cloze,
-                toc, script = skripta: obsah přes okruhy a pozice čtení);
+                toc, script = skripta: obsah přes okruhy a pozice čtení, codeLanguage = jazyk bloku kódu);
+                lib/course/ = kurzy (url = odkazy jen http(s), zdroj „Název – URL“);
                 lib/lesson/ = cesta učení, stránky čtečky, bloky a odpovědi, odhad času,
                 graf předpokladů, kontrola a úpravy v editoru (path, pages, blocks, estimate,
                 graph, book, validate, edit)
@@ -100,6 +102,17 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   se načtou předem (`primeImageMeta`). `MarkdownRenderer` výstup memoizuje – nikdy v něm nevytvářet komponenty
   při každém renderu (obrázky by se odpojily a ztratily výšku). Prvky, které se nemají tisknout, mají `print:hidden`.
   Prompt „Skripta z prezentace“ (`SCRIPT_PROMPT`) je text od uživatele – neměnit bez jeho přání.
+- **Kurzy**: kurz = `Subject` s `kind: 'course'` (předmět `kind: 'subject'`, index od DB v5) a údaji v `Subject.course`
+  (`variant`, `description`, `goals`, `sources`, `inReview`) – neindexované pole předmětu, maže se a zálohuje s ním.
+  Import verze 4: objekt `kurz` v kořeni = soubor je kurz (`buildMergePlan` → `plan.subject.kind`, `plan.course`
+  přes `mergeCourseInfo`: varianta/popis/cíle podle souboru, zdroje sjednocené podle URL, `inReview` zůstane).
+  Shoda názvu kurzu s předmětem (i se zvoleným cílem jiného druhu) = chyba v plánu, `applyMergePlan` ji odmítne.
+  Blok `ukol` = model `task` (`prompt`, `hint?`, `solution`), odpověď `kind: 'task'` se sebehodnocením, je známkovaný.
+  Odkazy: v Markdownu jen http(s) (`urlTransform` → `safeLinkUrl`, jinak text), vždy `target="_blank" rel="noopener noreferrer"`;
+  pole „zdroj“ vykresluj přes `<SourceText>` (`parseSourceLink`). Zdroj s jinou adresou než http(s) je chyba importu.
+  Bloky kódu: `pre` v rendereru → `CodeBlock` (popisek jazyka, Kopírovat s `data-hl-ignore`, zvýraznění přes
+  `components/codeHighlight.ts` – každý jazyk z `CODE_LANGUAGES` je vlastní chunk; nový jazyk = položka v `LOADERS`).
+  Kód se nikdy nespouští. Ukázkový kurz `data/sampleCourse.ts` se načítá přes plán sloučení (`loadSampleCourse`).
 - **Zvýrazňování** (skripta i čtení okruhu): data zvlášť od Markdownu v tabulce `highlights` (DB v4), poznámka se nikdy
   nemění. Ukotvení jako W3C TextQuoteSelector: `noteId` + `exact` + `prefix`/`suffix` (32 znaků) + `start` jako nápověda,
   hledání je čistá funkce `anchorSelector` (`lib/anchor.ts`: přesná shoda podle kontextu a vzdálenosti → shoda bez
@@ -149,7 +162,7 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
 - Velikost balíčků řešit lazy loadingem, **nezvyšovat** `chunkSizeWarningLimit`.
 - Commity česky, konvenční prefix: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`.
 
-## Formát importu (verze 1, 2 a 3)
+## Formát importu (verze 1, 2, 3 a 4)
 
 Verze 2 = verze 1 + volitelná pole pro obrázky a zdroje (`zadani-v2.md`, sekce 4.3–4.4). Verze 1 se dál
 přijímá beze změny. Ukázka verze 1:
@@ -206,6 +219,15 @@ Verze 3 (`"verze": 3`, `zadani-v3.md` sekce 4) = verze 2 + styl a lekce:
 | `typ: "doplnovacka"`, `text` | karta | doplňovačka: `{{odpověď}}` / `{{odpověď::nápověda}}`, každá mezera = karta |
 
 Ukázka se všemi bloky: `LESSON_SAMPLE_JSON` (`lib/import/sampleJson.ts`), prompt „Učebnice (lekce)“.
+
+Verze 4 (`"verze": 4`) = verze 3 + kurz (`docs/balicek.md`, sekce Formát verze 4):
+
+| Pole | Kde | Pravidlo |
+|---|---|---|
+| `kurz` | kořen | `{ varianta, popis, cil: [1–10], zdroje: [{ nazev, url, popis? }] (1–30) }` – soubor založí / doplní kurz |
+| `url` | zdroj kurzu | jen celá adresa `https://…` |
+| `typ: "ukol"` | blok | `id`, `zadani`, `reseni` (Markdown), `napoveda?` |
+| `zdroj` | lekce, karta, poznámka, galerie | text, `https://…` nebo `Název – https://…` (odkaz); jiné schéma = chyba |
 
 ## Studijní balíček (ZIP)
 

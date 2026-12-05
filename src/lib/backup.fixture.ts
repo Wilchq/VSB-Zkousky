@@ -2,7 +2,17 @@ import type { BackupData } from './backup';
 
 /** Testovací data zálohy (všechny tabulky). */
 export const SAMPLE_BACKUP_DATA: BackupData = {
-  subjects: [{ id: 's1', name: 'Bio', color: 'green', examDate: '2026-06-01', isSample: false, createdAt: 1, style: 'porozumeni', bookView: 'script', scriptPosition: 'note-n1' }],
+  subjects: [{ id: 's1', name: 'Bio', color: 'green', examDate: '2026-06-01', kind: 'subject', isSample: false, createdAt: 1, style: 'porozumeni', bookView: 'script', scriptPosition: 'note-n1' },
+    {
+      id: 's2',
+      name: 'Python od nuly',
+      color: 'blue',
+      kind: 'course',
+      course: { variant: 'Praktická', description: 'Základy Pythonu.', goals: ['psát skripty'], sources: [{ name: 'Docs', url: 'https://docs.python.org/3/', description: 'Referenční' }], inReview: false },
+      isSample: false,
+      createdAt: 2,
+    },
+  ],
   topics: [{ id: 't1', subjectId: 's1', name: 'Buňka', order: 0 }],
   notes: [{ id: 'n1', topicId: 't1', title: 'N', content: `![Schéma](obrazek:${'a'.repeat(64)})`, imageRefs: ['a'.repeat(64)], updatedAt: 2 }],
   cards: [

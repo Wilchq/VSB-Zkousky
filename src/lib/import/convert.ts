@@ -92,6 +92,8 @@ export function importBlockToModel(block: ImportBlock, rw: (s: string) => string
       return { type: 'summary', ...id, points: block.body.map(rw) };
     case 'pojmy':
       return { type: 'terms', ...id, terms: block.pojmy.map((t) => ({ term: rw(t.pojem.trim()), meaning: rw(t.vyznam), ...(t.stranka && { pageId: t.stranka }) })) };
+    case 'ukol':
+      return { type: 'task', ...id, prompt: rw(block.zadani), ...(block.napoveda?.trim() && { hint: rw(block.napoveda) }), solution: rw(block.reseni) };
   }
 }
 

@@ -19,7 +19,7 @@ const ID_HINT = '(nepovinné; podle něj se páruje uložená odpověď)';
 
 export function BlockEditor({ block, onChange, errorsFor, pages }: BlockEditorProps) {
   const idField =
-    block.type === 'estimate' || block.type === 'why' || block.type === 'check' || block.type === 'ownWords' || block.type === 'steps' ? (
+    block.type === 'estimate' || block.type === 'why' || block.type === 'check' || block.type === 'ownWords' || block.type === 'steps' || block.type === 'task' ? (
       <TextField
         label="Id bloku"
         hint={ID_HINT}
@@ -84,6 +84,26 @@ export function BlockEditor({ block, onChange, errorsFor, pages }: BlockEditorPr
         <div className="space-y-3">
           <MdField label="Zadání" value={block.prompt} errors={errorsFor('prompt')} onChange={(prompt) => onChange({ ...block, prompt })} />
           <MdField label="Vzor" rows={4} value={block.model} errors={errorsFor('model')} onChange={(model) => onChange({ ...block, model })} />
+          {idField}
+        </div>
+      );
+    case 'task':
+      return (
+        <div className="space-y-3">
+          <MdField label="Zadání" hint="(Markdown, kód v ```jazyk … ```)" rows={4} value={block.prompt} errors={errorsFor('prompt')} onChange={(prompt) => onChange({ ...block, prompt })} />
+          <MdField
+            label="Nápověda"
+            hint="(nepovinné, zobrazí se po kliknutí)"
+            value={block.hint ?? ''}
+            errors={errorsFor('hint')}
+            onChange={(hint) => {
+              const next = { ...block };
+              if (hint.trim()) next.hint = hint;
+              else delete next.hint;
+              onChange(next);
+            }}
+          />
+          <MdField label="Řešení" rows={6} value={block.solution} errors={errorsFor('solution')} onChange={(solution) => onChange({ ...block, solution })} />
           {idField}
         </div>
       );

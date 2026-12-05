@@ -69,6 +69,23 @@ pod názvem předmětu je souhrn („Na zkoušku: 14 z 40 sekcí · 63 zvýrazn�
 zachová zvýraznění (podbarvení i podtržení rozlišitelné černobíle) a respektuje zvolený filtr. Priority se ukládají
 zvlášť podle nadpisu, takže vydrží i úpravu poznámky nebo přejmenování nadpisu.
 
+## Kurzy
+
+Kurz je vlastní téma, které ti Claude postaví z kvalitních webových zdrojů (dokumentace, univerzitní kurzy,
+uznávaní autoři) – třeba „Python od nuly“ nebo „Základy strojového učení“. Uvnitř funguje stejně jako učebnice:
+moduly s cestou lekcí, čtečka s otázkami na porozumění a karty, které jdou do denního opakování (u každého kurzu
+jde vypnout). Kurzy se nemíchají s předměty: nejsou v Předmětech, Učebnici, nejbližších zkouškách ani v testu.
+
+- Kurz se importuje jako JSON **formátu verze 4** = lekce verze 3 + objekt `kurz` (varianta, popis, cíle a zdroje
+  s odkazy `https://…`). Další části kurzu („Napiš pokračuj“) se stejným `predmet` a `kurz` se doplní do stejného
+  kurzu, nic se nezduplikuje. Když se název kurzu shoduje s předmětem (nebo naopak), náhled importu to ukáže jako chybu.
+- Blok **Úkol** (`ukol`): zadání, nápověda za tlačítkem a řešení za tlačítkem *Ukázat řešení*; potom se ohodnotíš
+  (*Zvládl/a jsem / Částečně / Ne*). Kód se nikdy nespouští.
+- Bloky kódu v Markdownu (` ```python … ``` `) mají zvýraznění syntaxe (načítá se jen použitý jazyk) a tlačítko
+  *Kopírovat*. Zdroj lekce, poznámky nebo karty zapsaný jako `https://…` nebo `Název – https://…` je odkaz.
+  Odkazy se otevírají v nové kartě a povolené jsou jen adresy http(s).
+- Ukázková data obsahují i malý kurz **Ukázka – Python** (2 moduly, 3 lekce, úkoly s kódem).
+
 ## Instalace na počítač
 
 V Chrome nebo Edge otevři adresu aplikace a klikni na ikonu instalace vpravo v adresním řádku
@@ -77,7 +94,7 @@ Nainstalovaná aplikace se otevírá ve vlastním okně, má ikonu na ploše a f
 
 ## Kde jsou data a proč zálohovat
 
-- Všechno (předměty, karty, postup učení, obrázky, nastavení) je uložené v IndexedDB **jen v tomto prohlížeči
+- Všechno (předměty, kurzy, karty, postup učení, obrázky, nastavení) je uložené v IndexedDB **jen v tomto prohlížeči
   a jeho profilu**. Nic se nikam neodesílá.
 - Vymazání dat prohlížeče (*soubory cookie a data webů*) smaže i data aplikace. V jiném prohlížeči nebo profilu
   jsou jiná data.

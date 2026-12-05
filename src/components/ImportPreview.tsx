@@ -66,11 +66,23 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
     <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div className="space-y-3">
         <div className={`${cardClass} p-4`}>
-          <p className="text-sm text-muted">Předmět</p>
+          <p className="text-sm text-muted">{plan.subject.kind === 'course' ? 'Kurz' : 'Předmět'}</p>
           <p className="flex flex-wrap items-center gap-2 text-lg font-bold">
             {plan.subject.name}
-            <StatusBadge isNew={!plan.subject.existingId} newLabel="nový" oldLabel="existující" />
+            <StatusBadge isNew={!plan.subject.existingId} newLabel="nový" oldLabel={plan.subject.kind === 'course' ? 'doplnění' : 'existující'} />
           </p>
+          {plan.course && (
+            <div className="mt-2 text-sm">
+              <p>
+                Varianta: <span className="font-semibold">{plan.course.info.variant}</span>
+              </p>
+              <p className="mt-0.5 text-muted">{plan.course.info.description}</p>
+              <p className="mt-0.5">
+                Zdroje: {plural(plan.course.info.sources.length, WORDS.source)}
+                {plan.subject.existingId && plan.course.newSources > 0 && <span className="text-muted"> (nové {plan.course.newSources})</span>}
+              </p>
+            </div>
+          )}
           {plan.style && (
             <div className="mt-2 text-sm">
               <p>

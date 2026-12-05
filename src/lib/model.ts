@@ -5,9 +5,35 @@ import type { PaletteKey } from './palette';
 /** Studijní den ve tvaru YYYY-MM-DD. */
 export type StudyDay = string;
 
+/** Předmět (ke zkoušce), nebo kurz (vlastní téma postavené z webových zdrojů, od schématu 5). */
+export type SubjectKind = 'subject' | 'course';
+
+export interface CourseSource {
+  name: string;
+  /** Jen http(s) – kontroluje import (lib/course/url.ts). */
+  url: string;
+  description?: string;
+}
+
+/** Údaje kurzu (jen u `kind: 'course'`); z objektu „kurz“ importu verze 4. */
+export interface CourseInfo {
+  /** Název zvolené varianty kurzu. */
+  variant: string;
+  description: string;
+  /** Co budu po kurzu umět. */
+  goals: string[];
+  sources: CourseSource[];
+  /** Karty kurzu jdou do denního opakování (výchozí ano). */
+  inReview: boolean;
+}
+
 export interface Subject {
   id: string;
   name: string;
+  /** Předmět, nebo kurz – kurzy se neukazují v Předmětech, Učebnici, zkouškách ani v testu. */
+  kind: SubjectKind;
+  /** Údaje kurzu (popis, cíle, zdroje, zařazení do opakování). */
+  course?: CourseInfo;
   color: PaletteKey;
   /** YYYY-MM-DD */
   examDate?: string;
@@ -344,7 +370,9 @@ export type LessonBlock =
   | { type: 'mnemonic'; id?: string; content: string }
   | { type: 'hook'; id?: string; content: string }
   | { type: 'summary'; id?: string; points: string[] }
-  | { type: 'terms'; id?: string; terms: { term: string; meaning: string; pageId?: string }[] };
+  | { type: 'terms'; id?: string; terms: { term: string; meaning: string; pageId?: string }[] }
+  /** Praktický úkol: zadání, volitelná nápověda, řešení za tlačítkem a sebehodnocení (formát v4). */
+  | { type: 'task'; id?: string; prompt: string; hint?: string; solution: string };
 
 export type LessonBlockType = LessonBlock['type'];
 
@@ -403,7 +431,7 @@ export interface LessonProgress {
 
 export type SelfRating = 'ano' | 'castecne' | 'ne';
 
-export type ResponseBlockKind = 'estimate' | 'why' | 'check' | 'ownWords' | 'steps';
+export type ResponseBlockKind = 'estimate' | 'why' | 'check' | 'ownWords' | 'steps' | 'task';
 
 /** Odpověď nebo stav interaktivního bloku (poslední pokus). */
 export interface BlockResponse {

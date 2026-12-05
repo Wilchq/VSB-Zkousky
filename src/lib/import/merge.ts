@@ -1,9 +1,9 @@
-import type { Card, CardContent, LearningStyle, Lesson, LessonContent, Note, Subject, Topic, TopicImage } from '../model';
+import type { Card, CardContent, CourseInfo, LearningStyle, Lesson, LessonContent, Note, Subject, SubjectKind, Topic, TopicImage } from '../model';
 import { imageUrl, rewriteImageTargets } from '../images';
 import { normalizeName } from '../normalize';
 import { findCycle } from '../lesson/graph';
 import { clozeSourceKey, importCardToContents, importLessonToContent } from './convert';
-import { importCardText, type ImportFile } from './format';
+import { importCardText, type ImportCourse, type ImportFile } from './format';
 
 /**
  * Plán sloučení importu s existujícími daty – čistá funkce bez databáze.
@@ -83,7 +83,10 @@ export interface TopicPlan {
 }
 
 export interface MergePlan {
-  subject: { name: string; existingId?: string };
+  /** Předmět, nebo kurz (soubor s objektem „kurz“). */
+  subject: { name: string; existingId?: string; kind: SubjectKind };
+  /** Údaje kurzu po sloučení se stávajícími; `changed` = zapíšou se. */
+  course?: { info: CourseInfo; changed: boolean; newSources: number };
   /** Styl předmětu ze souboru; `apply` = nastaví se (nový předmět nebo předmět bez stylu). */
   style?: { value: LearningStyle; reason?: string; apply: boolean };
   topics: TopicPlan[];
@@ -186,13 +189,49 @@ export function lessonContentEquals(lesson: LessonContent, content: LessonConten
   return jsonEquals(pick(lesson), pick(content));
 }
 
+/**
+ * Údaje kurzu ze souboru sloučené se stávajícími: varianta, popis a cíle podle souboru,
+ * zdroje = stávající + nové (podle adresy, nic se nemaže), zařazení do opakování zůstane.
+ */
+export function mergeCourseInfo(existing: CourseInfo | undefined, incoming: ImportCourse): { info: CourseInfo; changed: boolean; newSources: number } {
+  const sources = [...(existing?.sources ?? [])];
+  const known = new Set(sources.map((s) => s.url.trim().replace(/\/$/, '').toLowerCase()));
+  let newSources = 0;
+  for (const z of incoming.zdroje) {
+    const key = z.url.trim().replace(/\/$/, '').toLowerCase();
+    if (known.has(key)) continue;
+    known.add(key);
+    sources.push({ name: z.nazev.trim(), url: z.url.trim(), ...(z.popis?.trim() && { description: z.popis.trim() }) });
+    newSources++;
+  }
+  const info: CourseInfo = {
+    variant: incoming.varianta.trim(),
+    description: incoming.popis.trim(),
+    goals: incoming.cil.map((g) => g.trim()),
+    sources,
+    inReview: existing?.inReview ?? true,
+  };
+  return { info, changed: !existing || !jsonEquals(existing, info), newSources };
+}
+
+const KIND_WORD: Record<SubjectKind, string> = { subject: 'předmět', course: 'kurz' };
+
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && new Set([...a, ...b]).size === new Set(a).size;
 
 export function buildMergePlan(file: ImportFile, existing: ExistingData, options: MergeOptions = {}): MergePlan {
   // Předmět: buď zvolený, nebo podle normalizovaného názvu.
-  const subject =
-    (options.targetSubjectId && existing.subjects.find((s) => s.id === options.targetSubjectId)) ||
-    existing.subjects.find((s) => normalizeName(s.name) === normalizeName(file.predmet));
+  const target = options.targetSubjectId ? existing.subjects.find((s) => s.id === options.targetSubjectId) : undefined;
+  const subject = target || existing.subjects.find((s) => normalizeName(s.name) === normalizeName(file.predmet));
+  // Soubor s objektem „kurz“ je kurz; bez něj se importuje do zvoleného cíle, jinak jako předmět.
+  const kind: SubjectKind = file.kurz ? 'course' : (target?.kind ?? 'subject');
+  const errors: string[] = [];
+  if (subject && subject.kind !== kind) {
+    errors.push(
+      target
+        ? `Soubor je ${KIND_WORD[kind]}, ale vybraný cíl „${subject.name}“ je ${KIND_WORD[subject.kind]} – kurz a předmět se nemíchají.`
+        : `„${subject.name}“ už v aplikaci existuje jako ${KIND_WORD[subject.kind]}, soubor je ${KIND_WORD[kind]}. Kurz a předmět se nemíchají – v JSONu změň „predmet“ na jiný název.`,
+    );
+  }
 
   const subjectTopics = subject ? existing.topics.filter((t) => t.subjectId === subject.id) : [];
   const cardsBySourceKey = new Map(existing.cards.filter((c) => c.sourceKey).map((c) => [c.sourceKey as string, c]));
@@ -376,7 +415,6 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
   for (const t of topics) {
     for (const k of Object.keys(totals) as (keyof PlanCounts)[]) totals[k] += t.counts[k];
   }
-  const errors: string[] = [];
   // Kruh v předpokladech přes lekce souboru i uložené lekce předmětu.
   const planLessons = topics.flatMap((t) => t.lessons);
   const planned = new Set(planLessons.map((l) => l.existingId).filter((id): id is string => !!id));
@@ -394,8 +432,11 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
     ? { value: file.styl, ...(file.stylZduvodneni?.trim() && { reason: file.stylZduvodneni.trim() }), apply: !subject || !subject.style }
     : undefined;
 
+  const course = file.kurz ? mergeCourseInfo(subject?.kind === 'course' ? subject.course : undefined, file.kurz) : undefined;
+
   return {
-    subject: { name: subject?.name ?? file.predmet.trim(), existingId: subject?.id },
+    subject: { name: subject?.name ?? file.predmet.trim(), existingId: subject?.id, kind },
+    ...(course && { course }),
     ...(style && { style }),
     topics,
     totals,
@@ -411,6 +452,7 @@ export function planHasChanges(plan: MergePlan): boolean {
     !plan.subject.existingId ||
     plan.topics.some((x) => !x.existingId) ||
     !!plan.style?.apply ||
+    !!plan.course?.changed ||
     t.newCards + t.updatedCards + t.newNotes + t.updatedNotes + t.newGallery + t.updatedGallery + t.newLessons + t.updatedLessons > 0
   );
 }

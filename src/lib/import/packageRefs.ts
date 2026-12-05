@@ -42,6 +42,8 @@ function blockTexts(block: ImportBlock): string[] {
       return block.body;
     case 'pojmy':
       return block.pojmy.flatMap((t) => [t.pojem, t.vyznam]);
+    case 'ukol':
+      return [block.zadani, block.napoveda ?? '', block.reseni];
   }
 }
 
