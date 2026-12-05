@@ -28,6 +28,7 @@ import {
 } from '../lib/stats';
 import { toStudyDay } from '../lib/studyDay';
 import { useSettings, useToday } from '../store/settings';
+import { inScope, SUBJECT_SCOPE_LABELS, type SubjectScope } from '../lib/course/kind';
 
 const ALL = '__all__';
 
@@ -57,6 +58,7 @@ export default function StatsPage() {
   const today = useToday();
   const { dayStartHour } = useSettings();
   const [filter, setFilter] = useState(ALL);
+  const [scope, setScope] = useState<SubjectScope>('all');
   const [sort, setSort] = useState<{ key: TopicSortKey; dir: 'asc' | 'desc' } | null>(null);
 
   const data = useLiveQuery(async () => {
@@ -85,8 +87,11 @@ export default function StatsPage() {
 
   const view = useMemo(() => {
     if (!data) return null;
-    const subjectFilter = filter !== ALL && data.subjects.some((s) => s.id === filter) ? filter : ALL;
-    const inFilter = (subjectId: string) => subjectFilter === ALL || subjectId === subjectFilter;
+    const scoped = data.subjects.filter((s) => inScope(s, scope));
+    const scopeIds = new Set(scoped.map((s) => s.id));
+    const subjectFilter = filter !== ALL && scopeIds.has(filter) ? filter : ALL;
+    // Vše = i záznamy smazaných předmětů; Předměty / Kurzy jen existující daného druhu.
+    const inFilter = (subjectId: string) => (subjectFilter === ALL ? scope === 'all' || scopeIds.has(subjectId) : subjectId === subjectFilter);
     const topics = data.topics.filter((t) => inFilter(t.subjectId));
     const topicIds = new Set(topics.map((t) => t.id));
     const logs = data.logs.filter((l) => inFilter(l.subjectId));
@@ -103,12 +108,13 @@ export default function StatsPage() {
       byTopic.set(c.topicId, t);
     }
     const sessions = data.sessions
-      .filter((s) => subjectFilter === ALL || s.subjectId === subjectFilter)
+      .filter((s) => (s.subjectId ? inFilter(s.subjectId) : subjectFilter === ALL && scope === 'all'))
       .map((s) => ({ ...s, studyDay: toStudyDay(s.startedAt, dayStartHour) }));
     const attempts = data.attempts.filter((a) => inFilter(a.subjectId));
     const reading = data.reading.filter((r) => inFilter(r.subjectId));
     return {
       subjectFilter,
+      scoped,
       tiles: computeTiles({ logs, cardIds: cards.map((c) => c.id), learned, sessions, reading, today }),
       heat: buildHeatmap(countByDay(logs), today, 53, new Set(reading.map((r) => r.studyDay))),
       answers: correctWrongByDay(logs, today, 30),
@@ -119,7 +125,7 @@ export default function StatsPage() {
         return { subjectId, name: s?.name ?? '—', color: s?.color ?? 'indigo', points };
       }),
     };
-  }, [data, filter, today, dayStartHour]);
+  }, [data, filter, scope, today, dayStartHour]);
 
   if (!data || !view) return <PageFallback />;
   if (data.logs.length === 0 && data.reading.length === 0) {
@@ -145,13 +151,26 @@ export default function StatsPage() {
       <PageHeader
         title="Statistiky"
         actions={
-          <div className="w-full sm:w-64">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div role="group" aria-label="Zobrazit" className="inline-flex rounded-xl border border-border bg-surface p-0.5">
+              {(['subjects', 'courses', 'all'] as const).map((sc) => (
+                <button
+                  key={sc}
+                  type="button"
+                  aria-pressed={scope === sc}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${scope === sc ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-2 hover:text-text'}`}
+                  onClick={() => setScope(sc)}
+                >
+                  {SUBJECT_SCOPE_LABELS[sc]}
+                </button>
+              ))}
+            </div>
             <label htmlFor="stats-filter" className="sr-only">
-              Předmět
+              {scope === 'courses' ? 'Kurz' : 'Předmět'}
             </label>
-            <select id="stats-filter" className={inputClass} value={view.subjectFilter} onChange={(e) => setFilter(e.target.value)}>
-              <option value={ALL}>Všechny předměty</option>
-              {data.subjects.map((s) => (
+            <select id="stats-filter" className={`${inputClass} sm:w-64`} value={view.subjectFilter} onChange={(e) => setFilter(e.target.value)}>
+              <option value={ALL}>{scope === 'subjects' ? 'Všechny předměty' : scope === 'courses' ? 'Všechny kurzy' : 'Všechny předměty a kurzy'}</option>
+              {view.scoped.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>

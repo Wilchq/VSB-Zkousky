@@ -12,7 +12,8 @@ import { finishQuiz, loadQuizRun, startQuiz } from '../db/repo/practice';
 import { toast } from '../store/toast';
 
 export default function QuizSetupPage() {
-  const setup = usePracticeSetup(true);
+  // Kvíz jde i z kurzu; zkušební test jen z předmětů.
+  const setup = usePracticeSetup(true, 'all');
   const [count, setCount] = useState(10);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();

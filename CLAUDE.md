@@ -51,7 +51,8 @@ src/
   lib/          čistá logika bez Reactu a Dexie (srs, queue, import/{schema,parse,merge}, csv,
                 backup, stats, studyDay, grading, plural, normalize, shuffle, format, cloze,
                 toc, script = skripta: obsah přes okruhy a pozice čtení, codeLanguage = jazyk bloku kódu);
-                lib/course/ = kurzy (url = odkazy jen http(s), zdroj „Název – URL“);
+                lib/course/ = kurzy (url = odkazy jen http(s), zdroj „Název – URL“; kind = oddělení od předmětů;
+                prompt = Nový kurz a Doplnit modul);
                 lib/lesson/ = cesta učení, stránky čtečky, bloky a odpovědi, odhad času,
                 graf předpokladů, kontrola a úpravy v editoru (path, pages, blocks, estimate,
                 graph, book, validate, edit)
@@ -113,6 +114,14 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   Bloky kódu: `pre` v rendereru → `CodeBlock` (popisek jazyka, Kopírovat s `data-hl-ignore`, zvýraznění přes
   `components/codeHighlight.ts` – každý jazyk z `CODE_LANGUAGES` je vlastní chunk; nový jazyk = položka v `LOADERS`).
   Kód se nikdy nespouští. Ukázkový kurz `data/sampleCourse.ts` se načítá přes plán sloučení (`loadSampleCourse`).
+  Oddělení od předmětů jen přes `lib/course/kind.ts` (`onlySubjects`, `onlyCourses`, `inScope`, `inDailyReview`):
+  `useSubjects()` / `useBooks()` / `useSubjectOverviews()` vrací jen předměty, kurzy `useCourseBooks()`; test jen předměty,
+  kvíz a Učit se `'all'`. Kurz s `inReview: false` nejde do společné fronty, ve frontě kurzu (`?subject=`) ano.
+  Stránky `pages/CoursesPage` (`/courses`), `NewCoursePage` (`/courses/new`, koncept v localStorage přes
+  `normalizeCourseForm`), `CourseDetailPage` (`/courses/:courseId`); `/book/:id` a `/subjects/:id` kurz přesměrují.
+  Cesta lekcí je sdílená `components/book/LessonPath`. Prompt „Nový kurz“ = `COURSE_PROMPT_TEMPLATE` (`lib/course/prompt.ts`)
+  – text od uživatele, neměnit bez jeho přání; „Doplnit modul“ = `buildModulePrompt` z `loadCourseOutline`.
+  Ctrl+V na stránkách kurzů → `usePasteToImport` → `usePendingImport.text` → Import.
 - **Zvýrazňování** (skripta i čtení okruhu): data zvlášť od Markdownu v tabulce `highlights` (DB v4), poznámka se nikdy
   nemění. Ukotvení jako W3C TextQuoteSelector: `noteId` + `exact` + `prefix`/`suffix` (32 znaků) + `start` jako nápověda,
   hledání je čistá funkce `anchorSelector` (`lib/anchor.ts`: přesná shoda podle kontextu a vzdálenosti → shoda bez

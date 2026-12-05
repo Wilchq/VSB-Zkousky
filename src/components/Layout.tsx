@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { BarChart3, BookOpen, GraduationCap, LayoutDashboard, Library, Settings, Upload, type LucideIcon } from 'lucide-react';
+import { BarChart3, BookOpen, Compass, GraduationCap, LayoutDashboard, Library, Settings, Upload, type LucideIcon } from 'lucide-react';
 import { ConfirmHost } from './ConfirmHost';
 import { PromptHost } from './PromptHost';
 import { ProgressHost } from './ProgressHost';
@@ -25,12 +25,13 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 /**
- * Boční navigace (počítač) má navíc Učebnici mezi Nástěnkou a Učit se a Import mezi Předměty a Statistikami.
- * Spodní mobilní navigace zůstává s 5 položkami (Učebnice je z Nástěnky a ze stránky Učit se).
+ * Boční navigace (počítač) má navíc Učebnici a Kurzy mezi Nástěnkou a Učit se a Import mezi Předměty a Statistikami.
+ * Spodní mobilní navigace zůstává s 5 položkami (Učebnice a Kurzy jsou z Nástěnky a ze stránky Učit se).
  */
 const SIDE_NAV_ITEMS: NavItem[] = [
   NAV_ITEMS[0],
   { to: '/book', label: 'Učebnice', icon: BookOpen },
+  { to: '/courses', label: 'Kurzy', icon: Compass },
   ...NAV_ITEMS.slice(1, 3),
   { to: '/import', label: 'Import', icon: Upload },
   ...NAV_ITEMS.slice(3),

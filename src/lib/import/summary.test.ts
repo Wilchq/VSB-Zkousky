@@ -33,5 +33,9 @@ describe('souhrn importu', () => {
   });
   it('nic nového', () => {
     expect(describeImportResult('Bio', t())).toBe('Předmět Bio je aktuální, nic nového.');
+    expect(describeImportResult('Python', t())).toBe('Předmět Python je aktuální, nic nového.');
+    expect(describeImportResult('Python', t(), 'course')).toBe('Kurz Python je aktuální, nic nového.');
+    expect(describeImportResult('Python', t(0, 0, 0, 3), 'course')).toBe('Přidány 3 nové lekce do kurzu Python.');
+    expect(describeImportResult('Python', t(0, 2), 'course')).toBe('Aktualizovány 2 karty v kurzu Python.');
   });
 });
