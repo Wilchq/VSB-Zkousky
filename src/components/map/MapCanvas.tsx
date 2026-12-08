@@ -21,7 +21,13 @@ export interface MapCanvasHandle {
   center: () => { x: number; y: number };
   /** Kořenový SVG prvek (export). */
   svg: () => SVGSVGElement | null;
+  /** Hranice všech zobrazených uzlů (export). */
+  contentBounds: () => { minX: number; minY: number; maxX: number; maxY: number } | null;
 }
+
+/** Zvýraznění vazby po vyhodnocení cvičení. */
+export type EdgeTone = 'ok' | 'type' | 'extra' | 'missing';
+const TONE_COLORS: Record<EdgeTone, string> = { ok: 'var(--success)', type: 'var(--warning)', extra: 'var(--danger)', missing: 'var(--muted)' };
 
 interface MapCanvasProps {
   nodes: readonly GraphNode[];
@@ -34,6 +40,8 @@ interface MapCanvasProps {
   focus: ReadonlySet<string> | null;
   /** Vazby ke zvýraznění (cesta). */
   focusEdges?: ReadonlySet<string> | null;
+  /** Barva vazeb podle vyhodnocení (Poskládej si sám). */
+  edgeTones?: ReadonlyMap<string, EdgeTone>;
   examIds: ReadonlySet<string>;
   /** Uzly s dětmi ve stromu → sbalitelné; hodnota = sbaleno. */
   collapsible: ReadonlyMap<string, boolean>;
@@ -47,6 +55,8 @@ interface MapCanvasProps {
   onConnect?: (from: string, to: string) => void;
   onToggleCollapse: (id: string) => void;
   ariaLabel: string;
+  /** Šířka panelu vpravo, který při „přizpůsobit“ nesmí zakrýt uzly (na širokém plátně). */
+  fitInsetRight?: number;
 }
 
 const MIN_K = 0.12;
@@ -58,7 +68,7 @@ function clamp(v: number, lo: number, hi: number) {
 
 /** Plátno myšlenkové mapy (SVG): posun, zoom (kolečko, dva prsty), přetažení uzlu, propojení z úchytu. */
 export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas(props, ref) {
-  const { nodes, edges, positions, onMove, onSelect, onConnect, editable } = props;
+  const { nodes, edges, positions, onMove, onSelect, onConnect, editable, fitInsetRight } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setView] = useState<MapViewport>({ x: 0, y: 0, k: 1 });
   const viewRef = useRef(view);
@@ -73,9 +83,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
     return { x: (clientX - (rect?.left ?? 0) - v.x) / v.k, y: (clientY - (rect?.top ?? 0) - v.y) / v.k };
   }, []);
 
-  const fit = useCallback(() => {
-    const svg = svgRef.current;
-    if (!svg || positions.size === 0) return;
+  const contentBounds = useCallback(() => {
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -89,12 +97,20 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
       minY = Math.min(minY, p.y - h / 2);
       maxY = Math.max(maxY, p.y + h / 2 + 16);
     }
-    if (minX === Infinity) return;
-    const { width, height } = svg.getBoundingClientRect();
-    const pad = 32;
-    const k = clamp(Math.min((width - pad * 2) / (maxX - minX || 1), (height - pad * 2) / (maxY - minY || 1), 1.2), MIN_K, MAX_K);
-    setView({ k, x: width / 2 - ((minX + maxX) / 2) * k, y: height / 2 - ((minY + maxY) / 2) * k });
+    return minX === Infinity ? null : { minX, minY, maxX, maxY };
   }, [nodes, positions]);
+
+  const fit = useCallback(() => {
+    const svg = svgRef.current;
+    const b = contentBounds();
+    if (!svg || !b) return;
+    const rect = svg.getBoundingClientRect();
+    const width = rect.width - (rect.width >= 640 ? (fitInsetRight ?? 0) : 0);
+    const height = rect.height;
+    const pad = 32;
+    const k = clamp(Math.min((width - pad * 2) / (b.maxX - b.minX || 1), (height - pad * 2) / (b.maxY - b.minY || 1), 1.2), MIN_K, MAX_K);
+    setView({ k, x: width / 2 - ((b.minX + b.maxX) / 2) * k, y: height / 2 - ((b.minY + b.maxY) / 2) * k });
+  }, [contentBounds, fitInsetRight]);
 
   const centerOn = useCallback(
     (id: string, insetRight = 0) => {
@@ -119,8 +135,9 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
         return toWorld((rect?.left ?? 0) + (rect?.width ?? 0) / 2, (rect?.top ?? 0) + (rect?.height ?? 0) / 2);
       },
       svg: () => svgRef.current,
+      contentBounds,
     }),
-    [fit, centerOn, toWorld],
+    [fit, centerOn, toWorld, contentBounds],
   );
 
   // První zobrazení: přizpůsobit oknu.
@@ -300,7 +317,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
             if (!moved.current) onSelect(null);
           }}
         />
-        <g transform={`translate(${view.x},${view.y}) scale(${k})`}>
+        <g data-map-viewport transform={`translate(${view.x},${view.y}) scale(${k})`}>
           <g className="map-edges">
             {edges.map((edge) => {
               const a = nodeById.get(edge.from);
@@ -310,7 +327,8 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
               if (!a || !b || !pa || !pb) return null;
               const dim = props.focus !== null && !(props.focus.has(edge.from) && props.focus.has(edge.to));
               const strong = props.focusEdges?.has(edge.id) ?? false;
-              return <EdgeView key={edge.id} edge={edge} a={a} b={b} pa={pa} pb={pb} dim={dim && !strong} strong={strong} showLabel={showLabels} />;
+              const tone = props.edgeTones?.get(edge.id);
+              return <EdgeView key={edge.id} edge={edge} a={a} b={b} pa={pa} pb={pb} dim={dim && !strong} strong={strong} showLabel={showLabels} tone={tone} />;
             })}
           </g>
           {link &&
@@ -381,6 +399,7 @@ const EdgeView = memo(function EdgeView({
   dim,
   strong,
   showLabel,
+  tone,
 }: {
   edge: GraphEdge;
   a: GraphNode;
@@ -390,6 +409,7 @@ const EdgeView = memo(function EdgeView({
   dim: boolean;
   strong: boolean;
   showLabel: boolean;
+  tone?: EdgeTone;
 }) {
   const sa = nodeSize(a);
   const sb = nodeSize(b);
@@ -399,7 +419,7 @@ const EdgeView = memo(function EdgeView({
   const p1 = borderPoint(pa.x, pa.y, sa.w, sa.h, c?.x ?? pb.x, c?.y ?? pb.y);
   const p2 = borderPoint(pb.x, pb.y, sb.w, sb.h, c?.x ?? pa.x, c?.y ?? pa.y, ARROW_TYPES.has(edge.type) ? 5 : 2);
   const mid = c ? curveMidpoint(p1, c, p2) : { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-  const color = EDGE_COLORS[edge.type];
+  const color = tone ? TONE_COLORS[tone] : EDGE_COLORS[edge.type];
   const label = edge.label;
   return (
     <g className="transition-opacity" opacity={dim ? 0.12 : 1} data-edge-type={edge.type}>
@@ -408,7 +428,7 @@ const EdgeView = memo(function EdgeView({
         fill="none"
         stroke={color}
         strokeWidth={strong ? 4 : edge.type === 'contains' ? 1.5 : 2}
-        strokeDasharray={edgeDash(edge.type)}
+        strokeDasharray={tone === 'missing' ? '2 5' : tone === 'extra' ? '6 4' : edgeDash(edge.type)}
         markerEnd={ARROW_TYPES.has(edge.type) ? `url(#map-arrow-${edge.type})` : undefined}
       />
       {label && showLabel && (
@@ -500,6 +520,7 @@ const NodeView = memo(function NodeView(p: NodeViewProps) {
         <g
           transform={`translate(0,${h / 2 + 9})`}
           className="map-toggle cursor-pointer"
+          data-export-skip
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
@@ -516,6 +537,7 @@ const NodeView = memo(function NodeView(p: NodeViewProps) {
       {p.showHandle && (
         <circle
           className="map-handle cursor-crosshair"
+          data-export-skip
           cx={w / 2 + 2}
           cy={0}
           r={8}

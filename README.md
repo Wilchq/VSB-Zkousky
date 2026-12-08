@@ -85,6 +85,16 @@ z lekcí a nadpisy skript, mezi lekcemi vazby *předpoklad*. Když přibude obsa
   ve skriptech) a karty k pojmu.
 - **Úpravy:** *Přidat uzel*, *Navázat uzel*, propojení tažením z modrého úchytu vybraného uzlu na jiný uzel (zvolíš typ
   a popisek), úprava názvu, popisu, typu vazby; smazání vždy s **Vrátit**.
+- **Nechat Clauda propojit:** aplikace sestaví prompt s osnovou předmětu (okruhy, lekce, pojmy, nadpisy skript
+  a uzly, které už v mapě jsou). Claude vrátí JSON **formátu verze 5** (objekt `mapa`), ten vložíš Ctrl+V na stránce
+  mapy nebo na Importu. Náhled ukáže, kolik uzlů a vazeb přibude; import nic nesmaže, nezmění ruční uzly ani pozice
+  a opakovaný import aktualizuje uzly podle `id`. Šablona promptu je i v Import → Nápověda → Myšlenková mapa.
+- **Jak souvisí:** vyber dva uzly (nebo na ně klikni) – aplikace najde nejkratší cestu, zvýrazní ji a popíše větou.
+- **Procvičit:** *Poskládej si sám* rozhází uzly větve (vybraný uzel, okruh ve filtru nebo celý předmět) a ty je
+  propojíš; **Porovnat** ukáže správné, s jiným typem, chybějící a navíc. *Vybav si* skryje názvy uzlů větve –
+  vybavíš si je, klikem odkryješ a ohodnotíš *Vím / Nevím* (u Nevím je **Otevřít výklad**). Výsledky se ukládají.
+- **Export:** PNG, SVG a tisk celé zobrazené mapy (barvy aktuálního motivu).
+- Ukázkový předmět má malou mapu s vazbami napříč okruhy.
 - Mapa je součástí zálohy; smazáním předmětu, kurzu nebo okruhu zmizí i jeho mapa.
 
 ## Kurzy

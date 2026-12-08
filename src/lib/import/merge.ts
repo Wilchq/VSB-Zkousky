@@ -1,4 +1,6 @@
-import type { Card, CardContent, CourseInfo, LearningStyle, Lesson, LessonContent, Note, Subject, SubjectKind, Topic, TopicImage } from '../model';
+import type { Card, CardContent, CourseInfo, LearningStyle, Lesson, LessonContent, MapEdge, MapNode, Note, Subject, SubjectKind, Topic, TopicImage } from '../model';
+import { buildMapImportPlan, fileMapRefs, type MapImportPlan } from '../map/importPlan';
+import { mapRefIndex } from '../map/refs';
 import { imageUrl, rewriteImageTargets } from '../images';
 import { normalizeName } from '../normalize';
 import { findCycle } from '../lesson/graph';
@@ -95,6 +97,8 @@ export interface MergePlan {
   warnings: string[];
   /** Chyby, kvůli kterým nejde import zapsat (kruh v předpokladech přes uložené lekce). */
   errors: string[];
+  /** Myšlenková mapa ze souboru (verze 5). */
+  map?: MapImportPlan;
 }
 
 export interface ExistingData {
@@ -104,6 +108,8 @@ export interface ExistingData {
   notes: readonly Note[];
   topicImages?: readonly TopicImage[];
   lessons?: readonly Lesson[];
+  mapNodes?: readonly MapNode[];
+  mapEdges?: readonly MapEdge[];
 }
 
 export interface MergeOptions {
@@ -223,7 +229,9 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
   const target = options.targetSubjectId ? existing.subjects.find((s) => s.id === options.targetSubjectId) : undefined;
   const subject = target || existing.subjects.find((s) => normalizeName(s.name) === normalizeName(file.predmet));
   // Soubor s objektem „kurz“ je kurz; bez něj se importuje do zvoleného cíle, jinak jako předmět.
-  const kind: SubjectKind = file.kurz ? 'course' : (target?.kind ?? 'subject');
+  // Soubor jen s mapou (bez okruhů) patří k předmětu i kurzu stejného názvu.
+  const mapOnly = file.okruhy.length === 0 && !!file.mapa;
+  const kind: SubjectKind = file.kurz ? 'course' : (target?.kind ?? (mapOnly && subject ? subject.kind : 'subject'));
   const errors: string[] = [];
   if (subject && subject.kind !== kind) {
     errors.push(
@@ -432,6 +440,27 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
     ? { value: file.styl, ...(file.stylZduvodneni?.trim() && { reason: file.stylZduvodneni.trim() }), apply: !subject || !subject.style }
     : undefined;
 
+  let map: MapImportPlan | undefined;
+  if (file.mapa) {
+    const subjectNotes = existing.notes.filter((n) => subjectTopics.some((t) => t.id === n.topicId));
+    const existingRefs = subject
+      ? mapRefIndex({ subject, topics: subjectTopics, lessons: subjectLessons, notes: subjectNotes })
+      : new Map();
+    const topicNames = new Map<string, string | undefined>(subjectTopics.map((t) => [normalizeName(t.name), t.id]));
+    for (const t of file.okruhy) if (!topicNames.has(normalizeName(t.nazev))) topicNames.set(normalizeName(t.nazev), undefined);
+    map = buildMapImportPlan(
+      file.mapa,
+      {
+        existingRefs,
+        fileRefs: fileMapRefs(file),
+        topicNames,
+        existingNodes: subject ? (existing.mapNodes ?? []).filter((n) => n.subjectId === subject.id) : [],
+        existingEdges: subject ? (existing.mapEdges ?? []).filter((e) => e.subjectId === subject.id) : [],
+      },
+      warnings,
+    );
+  }
+
   const course = file.kurz ? mergeCourseInfo(subject?.kind === 'course' ? subject.course : undefined, file.kurz) : undefined;
 
   return {
@@ -442,6 +471,7 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
     totals,
     warnings,
     errors,
+    ...(map && { map }),
   };
 }
 
@@ -453,6 +483,7 @@ export function planHasChanges(plan: MergePlan): boolean {
     plan.topics.some((x) => !x.existingId) ||
     !!plan.style?.apply ||
     !!plan.course?.changed ||
-    t.newCards + t.updatedCards + t.newNotes + t.updatedNotes + t.newGallery + t.updatedGallery + t.newLessons + t.updatedLessons > 0
+    t.newCards + t.updatedCards + t.newNotes + t.updatedNotes + t.newGallery + t.updatedGallery + t.newLessons + t.updatedLessons > 0 ||
+    (!!plan.map && plan.map.counts.newNodes + plan.map.counts.updatedNodes + plan.map.counts.newEdges + plan.map.counts.updatedEdges > 0)
   );
 }

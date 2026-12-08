@@ -183,3 +183,59 @@ UKÁZKA
 
 /** Zpětná kompatibilita. */
 export const AI_PROMPT = TEXT_PROMPT;
+
+/**
+ * Prompt „Myšlenková mapa“ (formát verze 5, jen objekt „mapa“). Na místo [OSNOVA] vloží aplikace osnovu předmětu
+ * (lib/map/outline – okruhy, lekce, pojmy, nadpisy skript, existující uzly s odkazy) – buildMapPrompt.
+ */
+export const MAP_PROMPT_TEMPLATE = `Propoj látku mého předmětu do myšlenkové mapy pro mou aplikaci VŠB Zkoušky. Cílem je vidět,
+co kam patří a hlavně jak spolu věci souvisí – i napříč okruhy.
+
+PRAVIDLA
+- Mapa má mít celkem 20–60 uzlů (odkazy z osnovy + nové uzly). Nejdřív hierarchie (co obsahuje co),
+  potom hlavně vazby NAPŘÍČ okruhy: co z čeho plyne, co je předpokladem čeho, co je příkladem čeho,
+  co stojí proti čemu.
+- Vycházej JEN z osnovy níže. Nic si nevymýšlej – žádné pojmy ani fakta, která v osnově nejsou.
+- Na prvky z osnovy odkazuj jejich odkazem v hranatých závorkách (např. "okruh:bunka", "lekce:bio-l1",
+  "poznamka:bio-p1#organely", "pojem:atp") přímo ve vazbách – nevytvářej pro ně nové uzly.
+- Nový uzel ("uzly") vytvoř jen pro pojem nebo myšlenku z osnovy, která v ní nemá vlastní odkaz
+  (např. pojem zmíněný v cíli lekce nebo v nadpisu). Každý má:
+  "id" (jen malá písmena bez diakritiky, číslice a pomlčky), "nazev" (krátký),
+  "popis" (1–2 věty vlastními slovy, jen z osnovy), "skupina" (odkaz okruhu, např. "okruh:bunka")
+  a když jde, "odkaz" na výklad (odkaz lekce, poznámky nebo pojmu z osnovy).
+- Uzly z dřívějšího importu (v osnově se svým id) použij se STEJNÝM id – jinak by vznikl duplikát.
+  Ručně přidané uzly nevytvářej znovu.
+- Vazba: "z", "do" (id nového uzlu nebo odkaz z osnovy), "typ" a "popis" = krátké sloveso nebo
+  slovní spojení, jak spolu souvisí (např. „ukládá energii do“, „je podmínkou pro“). Popis má KAŽDÁ vazba.
+  Typy: "obsahuje" (celek → část), "vede-k" (příčina → důsledek), "predpoklad" (nejdřív → potom),
+  "priklad" (pojem → příklad), "protiklad" (opak, srovnání), "souvisi" (jiná souvislost).
+- Vazba nesmí vést z uzlu do sebe sama, každá dvojice uzlů nejvýš jednou.
+
+VÝSTUP
+- Jen JSON v jednom bloku kódu, žádný úvod. "verze": 5, "predmet" přesně jako v osnově,
+  žádné "okruhy" – jen "mapa".
+- Za blokem kódu jeden řádek: kolik uzlů a vazeb a které okruhy jsi propojil.
+
+UKÁZKA
+{
+  "verze": 5,
+  "predmet": "Biologie",
+  "mapa": {
+    "uzly": [
+      { "id": "energie-bunky", "nazev": "Energie v buňce", "popis": "Buňka získává energii z živin a ukládá ji do ATP.", "skupina": "okruh:bunka", "odkaz": "lekce:bio-l1" }
+    ],
+    "vazby": [
+      { "z": "okruh:bunka", "do": "energie-bunky", "typ": "obsahuje", "popis": "zahrnuje" },
+      { "z": "energie-bunky", "do": "pojem:atp", "typ": "vede-k", "popis": "ukládá se do" },
+      { "z": "pojem:atp", "do": "okruh:fotosynteza", "typ": "souvisi", "popis": "vzniká i ve" }
+    ]
+  }
+}
+
+OSNOVA
+[OSNOVA]`;
+
+/** Prompt „Nechat Clauda propojit“ s osnovou předmětu. */
+export function buildMapPrompt(outline: string): string {
+  return MAP_PROMPT_TEMPLATE.replace('[OSNOVA]', outline);
+}

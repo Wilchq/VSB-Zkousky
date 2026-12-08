@@ -21,7 +21,7 @@ async function svgImage(svg: string): Promise<PreparedImage> {
 
 /**
  * Načte ukázkový předmět (zkouška = dnes + 14 dní) včetně ukázkových lekcí a tří vlastních SVG obrázků
- * a ukázkový kurz (import verze 4). Vrací id předmětu.
+ * s malou myšlenkovou mapou (import verze 5) a ukázkový kurz (import verze 4). Vrací id předmětu.
  */
 export async function loadSampleData(db: AppDB, now: number, today: string): Promise<string> {
   const cell = await svgImage(SAMPLE_CELL_SVG);
@@ -130,6 +130,9 @@ export async function loadSampleData(db: AppDB, now: number, today: string): Pro
     await db.topicImages.bulkAdd(gallery);
     await db.lessons.bulkAdd(lessons);
   });
+  // Malá myšlenková mapa (import verze 5) – odkazy se dohledají v právě zapsaném obsahu.
+  const { SAMPLE_MAP } = await import('../../data/sampleMap');
+  await applyMergePlan(db, buildMergePlan(SAMPLE_MAP, await loadExistingForMerge(db)), now);
   await loadSampleCourse(db, now);
   return subject.id;
 }

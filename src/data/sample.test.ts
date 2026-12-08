@@ -3,6 +3,7 @@ import { parseImportText } from '../lib/import/parse';
 import { SAMPLE_DATA } from './sample';
 import { SAMPLE_LESSONS } from './sampleLessons';
 import { SAMPLE_COURSE } from './sampleCourse';
+import { SAMPLE_MAP } from './sampleMap';
 
 describe('ukázková data', () => {
   it('ukázkový předmět i s lekcemi projde kontrolou formátu verze 3 a pokrývá všechny typy bloků', () => {
@@ -38,5 +39,11 @@ describe('ukázková data', () => {
     expect(tasks.length).toBeGreaterThan(0);
     expect(tasks.every((b) => b.typ === 'ukol' && b.reseni.includes('```python'))).toBe(true);
   });
-});
 
+  it('ukázková mapa projde kontrolou formátu verze 5 bez varování', () => {
+    const r = parseImportText(JSON.stringify(SAMPLE_MAP));
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.data?.mapa?.uzly).toHaveLength(7);
+  });
+});

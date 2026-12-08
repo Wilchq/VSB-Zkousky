@@ -1,7 +1,10 @@
 import type { AppDB } from '../db';
 import { newId } from '../db';
 import type { ExistingData, MergePlan, PlanCounts } from '../../lib/import/merge';
-import type { Card, Lesson, Note, Subject, SubjectKind, Topic, TopicImage } from '../../lib/model';
+import type { Card, Lesson, MapEdge, MapNode, Note, Subject, SubjectKind, Topic, TopicImage } from '../../lib/model';
+import type { MapPlanCounts } from '../../lib/map/importPlan';
+import { mapRefIndex } from '../../lib/map/refs';
+import { normalizeName } from '../../lib/normalize';
 import { deleteUnusedImages, imageTables, putImage, type PreparedImage } from './images';
 import { PALETTE_KEYS, type PaletteKey } from '../../lib/palette';
 import { buildCard } from './content';
@@ -9,15 +12,17 @@ import { collectImageRefs, collectLessonImageRefs } from '../../lib/images';
 
 /** Načte data potřebná pro sestavení plánu sloučení. */
 export async function loadExistingForMerge(db: AppDB): Promise<ExistingData> {
-  const [subjects, topics, cards, notes, topicImages, lessons] = await Promise.all([
+  const [subjects, topics, cards, notes, topicImages, lessons, mapNodes, mapEdges] = await Promise.all([
     db.subjects.toArray(),
     db.topics.toArray(),
     db.cards.toArray(),
     db.notes.toArray(),
     db.topicImages.toArray(),
     db.lessons.toArray(),
+    db.mapNodes.where('sourceKey').above('').toArray(),
+    db.mapEdges.where('sourceKey').above('').toArray(),
   ]);
-  return { subjects, topics, cards, notes, topicImages, lessons };
+  return { subjects, topics, cards, notes, topicImages, lessons, mapNodes, mapEdges };
 }
 
 /** Kolik obrázků balíčku už v databázi je (pro náhled importu). */
@@ -32,6 +37,8 @@ export interface ApplyResult {
   subjectName: string;
   subjectKind: SubjectKind;
   totals: PlanCounts;
+  /** Počty uzlů a vazeb mapy (verze 5). */
+  map?: MapPlanCounts;
 }
 
 /**
@@ -171,8 +178,61 @@ export async function applyMergePlan(
       }
     }
 
+    // Mapa (verze 5): odkazy z osnovy se dohledají až teď, kdy je obsah souboru zapsaný.
+    // Ruční uzly a vazby se nemění, pozice uzlů zůstanou, nic se nemaže.
+    if (plan.map) {
+      const topics = await db.topics.where('subjectId').equals(subjectId).toArray();
+      const lessons = await db.lessons.where('subjectId').equals(subjectId).toArray();
+      const notes = await db.notes.where('topicId').anyOf(topics.map((t) => t.id)).toArray();
+      const subjectRow = (await db.subjects.get(subjectId)) as Subject;
+      const refs = mapRefIndex({ subject: subjectRow, topics, lessons, notes });
+      const topicByName = new Map(topics.map((t) => [normalizeName(t.name), t.id]));
+      const nodeIdByFile = new Map<string, string>();
+      for (const np of plan.map.nodes) {
+        const existing = np.existingId ? await db.mapNodes.get(np.existingId) : undefined;
+        const id = existing?.id ?? newId();
+        nodeIdByFile.set(np.fileId, id);
+        if (np.action === 'unchanged' && existing) continue;
+        const topicId = np.group ? (np.group.startsWith('okruh:') ? refs.get(np.group)?.topicId : topicByName.get(normalizeName(np.group))) : undefined;
+        const link = np.link ? refs.get(np.link)?.link : undefined;
+        const node: MapNode = {
+          id,
+          subjectId,
+          origin: 'import',
+          sourceKey: np.fileId,
+          title: np.title,
+          ...(np.description && { description: np.description }),
+          ...(topicId && { topicId }),
+          ...(link && { link, linkId: link.kind === 'lesson' ? link.lessonId : link.noteId }),
+          ...(existing?.x !== undefined && existing.y !== undefined && { x: existing.x, y: existing.y }),
+          updatedAt: now,
+        };
+        await db.mapNodes.put(node);
+      }
+      const end = (value: string) => nodeIdByFile.get(value) ?? refs.get(value)?.nodeId;
+      for (const ep of plan.map.edges) {
+        if (ep.action === 'unchanged') continue;
+        const from = end(ep.from);
+        const to = end(ep.to);
+        if (!from || !to || from === to) continue;
+        const existing = ep.existingId ? await db.mapEdges.get(ep.existingId) : undefined;
+        const edge: MapEdge = {
+          id: existing?.id ?? newId(),
+          subjectId,
+          origin: 'import',
+          sourceKey: ep.sourceKey,
+          from,
+          to,
+          type: ep.type,
+          ...(ep.label && { label: ep.label }),
+          updatedAt: now,
+        };
+        await db.mapEdges.put(edge);
+      }
+    }
+
     // Obrázky, které po aktualizaci už nic nepoužívá (např. změněný obrázek pod stejnou cestou).
     await deleteUnusedImages(db, replacedRefs);
-    return { subjectId, subjectName: plan.subject.name, subjectKind: plan.subject.kind, totals: plan.totals };
+    return { subjectId, subjectName: plan.subject.name, subjectKind: plan.subject.kind, totals: plan.totals, ...(plan.map && { map: plan.map.counts }) };
   });
 }

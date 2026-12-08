@@ -4,7 +4,7 @@ import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
 import { computeStreaks, topicRows, weakestTopics, type TopicRow } from '../lib/stats';
 import { addDays } from '../lib/studyDay';
-import type { BlockResponse, Card, ExamAttempt, Highlight, SectionMark, Lesson, LessonProgress, MapEdge, MapNode, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { BlockResponse, Card, ExamAttempt, Highlight, SectionMark, Lesson, LessonProgress, MapEdge, MapNode, MapResult, Note, ReviewState, Subject, Topic } from '../lib/model';
 import { buildSubjectBook, type SubjectBook } from '../lib/lesson/book';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
@@ -323,4 +323,9 @@ export function useMapData(subjectId: string | undefined): MapData | null | unde
     const sectionMarks = await db.sectionMarks.where('noteId').anyOf(notes.map((n) => n.id)).toArray();
     return { subject, topics, lessons, notes, cards, mapNodes, mapEdges, sectionMarks };
   }, [subjectId]);
+}
+
+/** Výsledky cvičení s mapou předmětu, nejnovější poslední. */
+export function useMapResults(subjectId: string | undefined): MapResult[] | undefined {
+  return useLiveQuery(async () => (subjectId ? (await db.mapResults.where('subjectId').equals(subjectId).sortBy('finishedAt')) : []), [subjectId]);
 }

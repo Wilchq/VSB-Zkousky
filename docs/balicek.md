@@ -6,7 +6,7 @@ a nikam se nenahrává.
 
 ```
 biologie-prednaska-02.zip
-├── balicek.json      (formát verze 3, u kurzu verze 4; verze 1 a 2 se dál přijímají)
+├── balicek.json      (formát verze 3, u kurzu verze 4, s mapou verze 5; verze 1 a 2 se dál přijímají)
 └── obrazky/
     ├── bunka-stavba.webp
     └── mitoza-metafaze.webp
@@ -161,6 +161,38 @@ Verze 4 = verze 3 + volitelný objekt `kurz` v kořeni a blok `ukol`. Soubor s o
   Moduly (okruhy) a lekce se doplní, zdroje se sloučí podle adresy, nic se nezduplikuje ani nesmaže.
 - Kolize názvu kurzu s předmětem (nebo naopak) je chyba v náhledu importu – kurz a předmět se nemíchají.
 - Kód v Markdownu piš do bloků ` ```python … ``` ` – aplikace ho zvýrazní a přidá tlačítko Kopírovat, nikdy ho nespouští.
+
+## Formát verze 5 (myšlenková mapa)
+
+Verze 5 = verze 4 + volitelný objekt `mapa` v kořeni. Soubor jen s mapou má `"okruhy": []` (nebo je vynechá)
+a doplní mapu existujícího předmětu nebo kurzu se stejným `predmet`. Prompt s osnovou předmětu vytvoří aplikace
+(Mapa → **Nechat Clauda propojit**), šablona je v Import → Nápověda.
+
+```json
+{
+  "verze": 5,
+  "predmet": "Biologie",
+  "mapa": {
+    "uzly": [{ "id": "energie-bunky", "nazev": "Energie v buňce", "popis": "1–2 věty.", "skupina": "okruh:bunka", "odkaz": "lekce:bio-l1" }],
+    "vazby": [{ "z": "energie-bunky", "do": "pojem:atp", "typ": "vede-k", "popis": "ukládá se do" }]
+  }
+}
+```
+
+| Pole | Kde | Pravidlo |
+|---|---|---|
+| `uzly` | mapa | nejvýš 300; `id` `[a-z0-9-]` unikátní, `nazev` povinný, `popis` volitelný |
+| `skupina` | uzel | okruh: odkaz `okruh:…` nebo název okruhu |
+| `odkaz` | uzel | výklad: `lekce:<id>[#stránka]`, `poznamka:<id>[#nadpis]`, `pojem:<slug>` |
+| `vazby` | mapa | nejvýš 800; `z`, `do` = id uzlu ze souboru nebo odkaz, ne do sebe sama |
+| `typ` | vazba | `obsahuje`, `vede-k`, `predpoklad`, `priklad`, `protiklad`, `souvisi` |
+| `popis` | vazba | krátké sloveso, volitelné |
+
+- Odkazy na obsah: `predmet`, `okruh:<slug názvu>`, `lekce:<id lekce ze souboru>`, `poznamka:<id poznámky>`
+  (`#<slug nadpisu>`), `pojem:<slug pojmu z bloku pojmy>`. Dohledávají se až po zápisu obsahu – mapa může být
+  ve stejném souboru jako lekce. Odkaz, který v předmětu není, je varování a vazba se přeskočí.
+- Uzel se páruje podle `id`, vazba podle `z>do:typ` – opakovaný import aktualizuje text, nic nemaže, nemění
+  ruční uzly ani pozice přetažených uzlů.
 
 ## Limity a zpracování
 

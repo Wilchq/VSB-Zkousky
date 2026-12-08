@@ -107,8 +107,10 @@ export function EdgeDialog({
   onClose,
   onSave,
   onDelete,
+  withLabel = true,
 }: {
   open: boolean;
+  withLabel?: boolean;
   fromTitle: string;
   toTitle: string;
   initial: { type: MapEdgeType; label: string };
@@ -145,12 +147,14 @@ export function EdgeDialog({
             ))}
           </div>
         </fieldset>
-        <div>
-          <label htmlFor="map-edge-label" className={labelClass}>
-            Popisek <span className="font-normal text-muted">(krátké sloveso, např. „způsobuje“, nepovinné)</span>
-          </label>
-          <input id="map-edge-label" className={inputClass} value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
-        </div>
+        {withLabel && (
+          <div>
+            <label htmlFor="map-edge-label" className={labelClass}>
+              Popisek <span className="font-normal text-muted">(krátké sloveso, např. „způsobuje“, nepovinné)</span>
+            </label>
+            <input id="map-edge-label" className={inputClass} value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
+          </div>
+        )}
         <div className="flex flex-wrap justify-between gap-2">
           {onDelete ? (
             <button type="button" className={buttonClass('ghost', 'md', 'text-danger')} onClick={onDelete}>

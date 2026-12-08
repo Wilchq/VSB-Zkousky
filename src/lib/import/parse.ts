@@ -144,7 +144,10 @@ export function parseJsonText(text: string): { value?: unknown; error?: string }
 /* ---------- Varování ---------- */
 
 const ALLOWED_KEYS = {
-  root: ['verze', 'predmet', 'styl', 'stylZduvodneni', 'kurz', 'okruhy'],
+  root: ['verze', 'predmet', 'styl', 'stylZduvodneni', 'kurz', 'okruhy', 'mapa'],
+  map: ['uzly', 'vazby'],
+  mapNode: ['id', 'nazev', 'popis', 'skupina', 'odkaz'],
+  mapEdge: ['z', 'do', 'typ', 'popis'],
   course: ['varianta', 'popis', 'cil', 'zdroje'],
   courseSource: ['nazev', 'url', 'popis'],
   topic: ['nazev', 'obrazky', 'poznamky', 'karty', 'lekce'],
@@ -217,6 +220,11 @@ function rawWarnings(raw: unknown): string[] {
     // Prázdný klíč na konci: místo se popíše jako „Kurz“ (describeLocation).
     unknownKeyWarnings(raw, raw.kurz, ALLOWED_KEYS.course, ['kurz', ''], out);
     if (Array.isArray(raw.kurz.zdroje)) raw.kurz.zdroje.forEach((z, i) => unknownKeyWarnings(raw, z, ALLOWED_KEYS.courseSource, ['kurz', 'zdroje', i], out));
+  }
+  if (isRecord(raw) && isRecord(raw.mapa)) {
+    unknownKeyWarnings(raw, raw.mapa, ALLOWED_KEYS.map, ['mapa', ''], out);
+    if (Array.isArray(raw.mapa.uzly)) raw.mapa.uzly.forEach((n, i) => unknownKeyWarnings(raw, n, ALLOWED_KEYS.mapNode, ['mapa', 'uzly', i], out));
+    if (Array.isArray(raw.mapa.vazby)) raw.mapa.vazby.forEach((e, i) => unknownKeyWarnings(raw, e, ALLOWED_KEYS.mapEdge, ['mapa', 'vazby', i], out));
   }
   if (isRecord(raw) && Array.isArray(raw.okruhy)) {
     raw.okruhy.forEach((topic, i) => {

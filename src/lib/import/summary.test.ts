@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeImportResult } from './summary';
+import { describeImportResult, describeMapPlan } from './summary';
 
 const t = (newCards = 0, updatedCards = 0, newNotes = 0, newLessons = 0, updatedLessons = 0) => ({
   newCards,
@@ -37,5 +37,13 @@ describe('souhrn importu', () => {
     expect(describeImportResult('Python', t(), 'course')).toBe('Kurz Python je aktuální, nic nového.');
     expect(describeImportResult('Python', t(0, 0, 0, 3), 'course')).toBe('Přidány 3 nové lekce do kurzu Python.');
     expect(describeImportResult('Python', t(0, 2), 'course')).toBe('Aktualizovány 2 karty v kurzu Python.');
+  });
+  it('mapa v náhledu a ve výsledku', () => {
+    const m = { newNodes: 12, updatedNodes: 1, unchangedNodes: 3, newEdges: 30, updatedEdges: 0, unchangedEdges: 2 };
+    expect(describeMapPlan(m)).toBe('přibude 12 uzlů a 30 vazeb · aktualizace: 1 uzel · beze změny 5');
+    expect(describeImportResult('Bio', t(), 'subject', m)).toBe('Myšlenková mapa – nové: 12 uzlů a 30 vazeb; upravené: 1 uzel.');
+    expect(describeImportResult('Bio', t(2), 'subject', { ...m, newNodes: 0, updatedNodes: 0, newEdges: 1 })).toBe(
+      'Přidány 2 nové karty do předmětu Bio. Myšlenková mapa – nové: 1 vazba.',
+    );
   });
 });
