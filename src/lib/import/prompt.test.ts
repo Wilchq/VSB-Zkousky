@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOOK_PROMPT, PACKAGE_PROMPT, SCRIPT_PROMPT, TEXT_PROMPT } from './prompt';
+import { BOOK_PROMPT, buildMapPrompt, MAP_PROMPT_TEMPLATE, PACKAGE_PROMPT, SCRIPT_PROMPT, TEXT_PROMPT } from './prompt';
+import { validateImportValue } from './parse';
 import { LESSON_SAMPLE_JSON, SAMPLE_IMPORT_JSON, TEXT_SAMPLE_JSON } from './sampleJson';
 import { parseImportText } from './parse';
 import { collectPackageImageRefs } from './packageRefs';
@@ -70,5 +71,18 @@ describe('prompty pro AI', () => {
     expect(r.data?.okruhy[0]).toMatchObject({ nazev: '03 – Vesmír a jeho míry', karty: [] });
     expect(r.data?.okruhy[0].poznamky?.[0]).toMatchObject({ id: 'zgeo-p03-1', zdroj: 'Přednáška 3, snímky 4–6' });
     expect(r.data?.okruhy[0].poznamky?.[0]?.obsah).toContain('| 1 AU | 150 mil. km |');
+  });
+  it('„Myšlenková mapa“: pravidla ze zadání, platná ukázka verze 5 a osnova na konci', () => {
+    expect(MAP_PROMPT_TEMPLATE).toContain('20–60 uzlů');
+    expect(MAP_PROMPT_TEMPLATE).toContain('NAPŘÍČ okruhy');
+    expect(MAP_PROMPT_TEMPLATE).toContain('Popis má KAŽDÁ vazba');
+    expect(MAP_PROMPT_TEMPLATE).toContain('Nic si nevymýšlej');
+    expect(MAP_PROMPT_TEMPLATE).toContain('Jen JSON v jednom bloku kódu');
+    const sample = MAP_PROMPT_TEMPLATE.slice(MAP_PROMPT_TEMPLATE.indexOf('UKÁZKA\n') + 7, MAP_PROMPT_TEMPLATE.indexOf('\n\nOSNOVA'));
+    const r = validateImportValue(JSON.parse(sample));
+    expect(r.errors).toEqual([]);
+    expect(r.data?.verze).toBe(5);
+    const prompt = buildMapPrompt('PŘEDMĚT: Bio [predmet]');
+    expect(prompt.endsWith('OSNOVA\nPŘEDMĚT: Bio [predmet]')).toBe(true);
   });
 });

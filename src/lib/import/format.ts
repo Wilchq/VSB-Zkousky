@@ -2,7 +2,8 @@
  * Typy importního formátu (klíče česky – formát generuje AI).
  * Verze 1 = texty; verze 2 = verze 1 + obrázky (galerie okruhu, obrázek u karty) a zdroje;
  * verze 3 = verze 2 + styl předmětu, lekce v okruhu a vazby karet na lekci (zadání v3);
- * verze 4 = verze 3 + objekt „kurz“ (import založí / doplní kurz) a blok „ukol“.
+ * verze 4 = verze 3 + objekt „kurz“ (import založí / doplní kurz) a blok „ukol“;
+ * verze 5 = verze 4 + objekt „mapa“ (uzly a vazby myšlenkové mapy).
  * Zod schéma s validací je v lib/import/schema.ts a musí odpovídat těmto typům.
  */
 export interface ImportImage {
@@ -70,12 +71,40 @@ export interface ImportCourse {
 }
 
 export interface ImportFile {
-  verze: 1 | 2 | 3 | 4;
+  verze: 1 | 2 | 3 | 4 | 5;
   predmet: string;
   styl?: ImportStyle;
   stylZduvodneni?: string;
   kurz?: ImportCourse;
+  /** Ve verzi 5 může být prázdné, když soubor nese jen mapu. */
   okruhy: ImportTopic[];
+  mapa?: ImportMap;
+}
+
+/* ---------- Verze 5: myšlenková mapa ---------- */
+
+export interface ImportMapNode {
+  /** Id uzlu ze souboru ([a-z0-9-]) – podle něj se při dalším importu aktualizuje text. */
+  id: string;
+  nazev: string;
+  popis?: string;
+  /** Okruh: název okruhu nebo odkaz `okruh:…` z osnovy. */
+  skupina?: string;
+  /** Odkaz na výklad z osnovy: `lekce:…`, `poznamka:…`, `pojem:…`. */
+  odkaz?: string;
+}
+
+export interface ImportMapEdge {
+  /** Id uzlu ze souboru, nebo odkaz na uzel z osnovy (`predmet`, `okruh:…`, `lekce:…`, `poznamka:…`, `pojem:…`). */
+  z: string;
+  do: string;
+  typ: 'obsahuje' | 'vede-k' | 'predpoklad' | 'priklad' | 'protiklad' | 'souvisi';
+  popis?: string;
+}
+
+export interface ImportMap {
+  uzly: ImportMapNode[];
+  vazby: ImportMapEdge[];
 }
 
 /* ---------- Verze 3: Učebnice ---------- */

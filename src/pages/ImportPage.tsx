@@ -261,7 +261,7 @@ function ImportPage() {
       const result = await applyMergePlan(db, plan, Date.now(), { images: pkg?.prepared });
       setDone(result);
       setPlan(null);
-      toast(describeImportResult(result.subjectName, result.totals, result.subjectKind), 'success', {
+      toast(describeImportResult(result.subjectName, result.totals, result.subjectKind, result.map), 'success', {
         label: 'Stáhnout zálohu',
         onClick: () => void downloadBackup(),
       });
@@ -277,12 +277,17 @@ function ImportPage() {
       <>
         <PageHeader title="Import dokončen" />
         <div className={`${cardClass} p-5`}>
-          <p className="text-lg font-semibold">{describeImportResult(done.subjectName, done.totals, done.subjectKind)}</p>
+          <p className="text-lg font-semibold">{describeImportResult(done.subjectName, done.totals, done.subjectKind, done.map)}</p>
           <p className="mt-1 text-muted">
             Celkem v importu: {plural(done.totals.newCards + done.totals.updatedCards + done.totals.unchangedCards, WORDS.card)},{' '}
             {plural(done.totals.newNotes + done.totals.updatedNotes + done.totals.unchangedNotes, WORDS.note)}.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
+            {done.map && (
+              <Link to={`/book/${done.subjectId}/mapa`} className={buttonClass('primary', 'lg')}>
+                Otevřít mapu
+              </Link>
+            )}
             {done.subjectKind === 'course' ? (
               <Link to={`/courses/${done.subjectId}`} className={buttonClass('primary', 'lg')}>
                 Otevřít kurz

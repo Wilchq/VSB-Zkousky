@@ -7,6 +7,7 @@ import { Markdown } from './Markdown';
 import { cardClass } from './styles';
 import { StoredImage } from './images/StoredImage';
 import { openImageViewer } from '../store/viewer';
+import { describeMapPlan } from '../lib/import/summary';
 
 const ACTION_LABEL: Record<ItemAction, string> = { new: 'nová', update: 'aktualizace', unchanged: 'beze změny' };
 const ACTION_STYLE: Record<ItemAction, string> = {
@@ -108,6 +109,11 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
           {t.newGallery + t.updatedGallery + t.unchangedGallery > 0 && (
             <p className="text-sm font-medium">
               Galerie: nové {t.newGallery} · aktualizované {t.updatedGallery} · beze změny {t.unchangedGallery}
+            </p>
+          )}
+          {plan.map && (
+            <p className="text-sm font-medium" data-testid="map-plan">
+              Myšlenková mapa: {describeMapPlan(plan.map.counts)}
             </p>
           )}
           <p className="mt-1 text-xs text-muted">

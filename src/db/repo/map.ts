@@ -1,6 +1,6 @@
 import type { AppDB } from '../db';
 import { newId } from '../db';
-import type { MapEdge, MapEdgeType, MapLink, MapNode } from '../../lib/model';
+import type { MapEdge, MapEdgeType, MapLink, MapNode, MapResult } from '../../lib/model';
 import type { GraphEdge, GraphNode } from '../../lib/map/graph';
 
 /**
@@ -189,4 +189,11 @@ export async function deleteMapEdge(db: AppDB, subjectId: string, edge: GraphEdg
     else await db.mapEdges.delete(edge.id);
     return before;
   });
+}
+
+/** Uloží výsledek cvičení s mapou (Poskládej si sám / Vybav si) – kvůli pokroku v čase. */
+export async function saveMapResult(db: AppDB, result: Omit<MapResult, 'id'>): Promise<string> {
+  const id = newId();
+  await db.mapResults.add({ ...result, id });
+  return id;
 }

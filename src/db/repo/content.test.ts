@@ -128,6 +128,12 @@ describe('správa obsahu', () => {
     expect((await db.cards.toArray()).filter((c) => c.lessonId).length).toBeGreaterThanOrEqual(3);
     expect((await db.cards.toArray()).filter((c) => c.image).length).toBe(1);
 
+    // Malá myšlenková mapa: 7 uzlů navíc a 13 vazeb – všechny odkazy (okruhy, lekce, pojem ATP) se dohledaly.
+    const mapNodes = await db.mapNodes.where('subjectId').equals(sampleId).toArray();
+    expect(mapNodes).toHaveLength(7);
+    expect(mapNodes.every((m) => m.origin === 'import' && m.topicId)).toBe(true);
+    expect(await db.mapEdges.where('subjectId').equals(sampleId).count()).toBe(13);
+
     // Ukázkový kurz: 2 moduly, 3 lekce, karty kurzu navázané na lekce.
     const course = (await db.subjects.where('kind').equals('course').first())!;
     expect(course).toMatchObject({ name: 'Ukázka – Python', isSample: true, course: { variant: 'Rychlý start', inReview: true } });

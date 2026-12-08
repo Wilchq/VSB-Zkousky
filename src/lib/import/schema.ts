@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { validateClozeText } from '../cloze';
 import { isHttpsUrl, sourceFieldError } from '../course/url';
-import type { ImportBlock, ImportCard, ImportCourse, ImportFile, ImportImage, ImportLesson, ImportNote, ImportPage, ImportTopic } from './format';
+import type { ImportBlock, ImportCard, ImportCourse, ImportFile, ImportImage, ImportLesson, ImportMap, ImportNote, ImportPage, ImportTopic } from './format';
+import { FILE_EDGE_TYPE_NAMES, isMapRef } from '../map/refs';
 
 /**
- * Sdílené zod schéma importního formátu (verze 1, 2, 3 a 4).
+ * Sdílené zod schéma importního formátu (verze 1, 2, 3, 4 a 5).
  * Používá ho import v aplikaci, validace `content/` (scripts/validate-content.ts) i převod do modelu.
  */
 
@@ -342,26 +343,81 @@ const courseSchema = z
     if (c.zdroje.length > COURSE_LIMITS.sources) ctx.addIssue({ code: 'custom', message: `pole „zdroje“ může mít nejvýš ${COURSE_LIMITS.sources} položek (má ${c.zdroje.length})`, path: ['zdroje'] });
   });
 
+/* ---------- Verze 5: myšlenková mapa ---------- */
+
+export const MAP_LIMITS = { nodes: 300, edges: 800 } as const;
+
+const mapNodeSchema = z.object({
+  id: z.string().regex(ID_PATTERN),
+  nazev: text,
+  popis: z.string().optional(),
+  skupina: z.string().optional(),
+  odkaz: z.string().optional(),
+});
+
+const mapEdgeSchema = z.object({
+  z: text,
+  do: text,
+  typ: z.enum(FILE_EDGE_TYPE_NAMES as [string, ...string[]]),
+  popis: z.string().optional(),
+});
+
+const mapSchema = z
+  .object({ uzly: z.array(mapNodeSchema), vazby: z.array(mapEdgeSchema) })
+  .superRefine((map, ctx) => {
+    if (map.uzly.length > MAP_LIMITS.nodes) ctx.addIssue({ code: 'custom', message: `mapa může mít nejvýš ${MAP_LIMITS.nodes} uzlů (má ${map.uzly.length})`, path: ['uzly'] });
+    if (map.vazby.length > MAP_LIMITS.edges) ctx.addIssue({ code: 'custom', message: `mapa může mít nejvýš ${MAP_LIMITS.edges} vazeb (má ${map.vazby.length})`, path: ['vazby'] });
+    const ids = new Set<string>();
+    map.uzly.forEach((n, i) => {
+      if (ids.has(n.id)) ctx.addIssue({ code: 'custom', message: `id ${JSON.stringify(n.id)} je v mapě dvakrát`, path: ['uzly', i, 'id'] });
+      ids.add(n.id);
+      if (n.odkaz !== undefined && !/^(lekce|poznamka|pojem):/.test(n.odkaz.trim())) {
+        ctx.addIssue({ code: 'custom', message: `„odkaz“ ${JSON.stringify(n.odkaz)} musí být odkaz z osnovy (lekce:…, poznamka:… nebo pojem:…)`, path: ['uzly', i, 'odkaz'] });
+      }
+    });
+    map.vazby.forEach((e, i) => {
+      for (const end of ['z', 'do'] as const) {
+        const value = e[end].trim();
+        if (value && !ids.has(value) && !isMapRef(value)) {
+          ctx.addIssue({ code: 'custom', message: `„${end}“ ${JSON.stringify(e[end])} není uzel z „uzly“ ani odkaz z osnovy (predmet, okruh:…, lekce:…, poznamka:…, pojem:…)`, path: ['vazby', i, end] });
+        }
+      }
+      if (e.z.trim() === e.do.trim()) ctx.addIssue({ code: 'custom', message: 'vazba nesmí vést z uzlu do sebe sama', path: ['vazby', i, 'do'] });
+    });
+  });
+
 export const importFileSchema = z
   .object({
-    verze: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    verze: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
     predmet: text,
     styl: z.enum(LEARNING_STYLES).optional(),
     stylZduvodneni: z.string().optional(),
     kurz: courseSchema.optional(),
-    okruhy: z.array(topicSchema).min(1),
+    okruhy: z.array(topicSchema).optional(),
+    mapa: mapSchema.optional(),
   })
   .superRefine((file, ctx) => {
-    const lessonCount = file.okruhy.reduce((n, t) => n + (t.lekce?.length ?? 0), 0);
+    const okruhy = file.okruhy ?? [];
+    // Okruhy jsou povinné; ve verzi 5 stačí jen mapa.
+    if (okruhy.length === 0 && !(file.verze === 5 && file.mapa)) {
+      ctx.addIssue(
+        file.okruhy === undefined
+          ? { code: 'custom', message: 'chybí povinné pole „okruhy“', path: [] }
+          : { code: 'custom', message: 'pole „okruhy“ musí obsahovat aspoň 1 položku', path: ['okruhy'] },
+      );
+    }
+    const lessonCount = okruhy.reduce((n, t) => n + (t.lekce?.length ?? 0), 0);
     if (lessonCount > LESSON_LIMITS.lessonsPerFile) {
       ctx.addIssue({ code: 'custom', message: `soubor má ${lessonCount} lekcí – nejvýš ${LESSON_LIMITS.lessonsPerFile}, rozděl ho na víc balíčků`, path: [] });
     }
-    if (file.verze === 4) return;
+    if (file.verze === 5) return;
     const onlyIn = (version: number) => (path: PropertyKey[], field: string) =>
       ctx.addIssue({ code: 'custom', message: `pole „${field}“ je jen ve formátu verze ${version} – nastav "verze": ${version}`, path });
+    if (file.mapa !== undefined) onlyIn(5)(['mapa'], 'mapa');
+    if (file.verze === 4) return;
     // Kurz a blok „ukol“ jsou jen ve verzi 4.
     if (file.kurz !== undefined) onlyIn(4)(['kurz'], 'kurz');
-    file.okruhy.forEach((t, i) =>
+    (file.okruhy ?? []).forEach((t, i) =>
       (t.lekce ?? []).forEach((l, j) =>
         l.stranky.forEach((p, k) =>
           p.bloky.forEach((b, m) => {
@@ -376,7 +432,7 @@ export const importFileSchema = z
     // Styl, lekce a vazby karet na lekci jsou jen ve verzi 3.
     const v3 = onlyIn(3);
     for (const f of ['styl', 'stylZduvodneni'] as const) if (file[f] !== undefined) v3([f], f);
-    file.okruhy.forEach((t, i) => {
+    (file.okruhy ?? []).forEach((t, i) => {
       if (t.lekce !== undefined) v3(['okruhy', i, 'lekce'], 'lekce');
       (t.karty ?? []).forEach((c, j) => {
         for (const f of ['lekce', 'stranka'] as const) if (c[f] !== undefined) v3(['okruhy', i, 'karty', j, f], f);
@@ -388,7 +444,7 @@ export const importFileSchema = z
     if (file.verze !== 1) return;
     // Obrázky a zdroje jsou od verze 2.
     const v2 = onlyIn(2);
-    file.okruhy.forEach((t, i) => {
+    (file.okruhy ?? []).forEach((t, i) => {
       if (t.obrazky !== undefined) v2(['okruhy', i, 'obrazky'], 'obrazky');
       (t.poznamky ?? []).forEach((n, j) => {
         if (n.zdroj !== undefined) v2(['okruhy', i, 'poznamky', j, 'zdroj'], 'zdroj');
@@ -504,6 +560,19 @@ function toImportCourse(c: z.infer<typeof courseSchema>): ImportCourse {
   };
 }
 
+function toImportMap(m: z.infer<typeof mapSchema>): ImportMap {
+  return {
+    uzly: m.uzly.map((n) => ({
+      id: n.id,
+      nazev: n.nazev.trim(),
+      ...(n.popis?.trim() && { popis: n.popis.trim() }),
+      ...(n.skupina?.trim() && { skupina: n.skupina.trim() }),
+      ...(n.odkaz?.trim() && { odkaz: n.odkaz.trim() }),
+    })),
+    vazby: m.vazby.map((e) => ({ z: e.z.trim(), do: e.do.trim(), typ: e.typ as ImportMap['vazby'][number]['typ'], ...(e.popis?.trim() && { popis: e.popis.trim() }) })),
+  };
+}
+
 export function toImportFile(f: z.infer<typeof importFileSchema>): ImportFile {
   return {
     verze: f.verze,
@@ -511,7 +580,8 @@ export function toImportFile(f: z.infer<typeof importFileSchema>): ImportFile {
     ...(f.styl !== undefined && { styl: f.styl }),
     ...(f.stylZduvodneni !== undefined && { stylZduvodneni: f.stylZduvodneni }),
     ...(f.kurz !== undefined && { kurz: toImportCourse(f.kurz) }),
-    okruhy: f.okruhy.map(
+    ...(f.mapa !== undefined && { mapa: toImportMap(f.mapa) }),
+    okruhy: (f.okruhy ?? []).map(
       (t): ImportTopic => ({
         nazev: t.nazev,
         ...(t.obrazky !== undefined && {
@@ -561,6 +631,8 @@ const LOCATION_WORDS: Record<string, (n: number) => string> = {
   kroky: (n) => `krok ${n}`,
   pojmy: (n) => `pojem ${n}`,
   zdroje: (n) => `zdroj ${n}`,
+  uzly: (n) => `mapa, uzel ${n}`,
+  vazby: (n) => `mapa, vazba ${n}`,
 };
 
 /** Popis místa podle cesty: ['okruhy', 1, 'karty', 4] → „Okruh 2 („Buňka“), karta 5“. */
@@ -581,6 +653,10 @@ export function describeLocation(root: unknown, path: readonly PathKey[]): { loc
       i++;
     } else if (key === 'kurz' && i < path.length - 1) {
       parts.push('kurz');
+    } else if (key === 'mapa' && i < path.length - 1 && !(typeof path[i + 1] === 'string' && typeof path[i + 2] === 'number')) {
+      parts.push('mapa');
+    } else if (key === 'mapa') {
+      // „mapa, uzel 3“ doplní LOCATION_WORDS.
     } else if (typeof key === 'number') {
       // index v poli hodnot (např. moznosti[2], stitky[0])
       field = `${field ?? ''}[${key}]`;
@@ -614,8 +690,9 @@ export function issueToMessage(root: unknown, issue: z.core.$ZodIssue): Validati
       else message = `pole ${f} musí být ${TYPE_NAMES[issue.expected] ?? issue.expected}`;
       break;
     case 'invalid_value':
-      if (field === 'verze') message = `pole „verze“ musí být číslo 1, 2, 3 nebo 4 (je ${JSON.stringify(issue.input)})`;
+      if (field === 'verze') message = `pole „verze“ musí být číslo 1 až 5 (je ${JSON.stringify(issue.input)})`;
       else if (field === 'styl') message = `neznámý styl ${JSON.stringify(issue.input)} – povolené jsou porozumeni, pamet, mix`;
+      else if (field === 'typ' && issue.path[0] === 'mapa') message = `neznámý typ vazby ${JSON.stringify(issue.input)} – povolené jsou ${FILE_EDGE_TYPE_NAMES.join(', ')}`;
       else if (field === 'typ') message = `neznámý typ ${JSON.stringify(issue.input)} – povolené jsou flashcard, mcq, truefalse, open`;
       else message = `pole ${f} má nepovolenou hodnotu`;
       break;
@@ -628,7 +705,7 @@ export function issueToMessage(root: unknown, issue: z.core.$ZodIssue): Validati
     case 'invalid_union':
       message =
         field === 'verze'
-          ? `pole „verze“ musí být číslo 1, 2, 3 nebo 4 (je ${JSON.stringify(issue.input)})`
+          ? `pole „verze“ musí být číslo 1 až 5 (je ${JSON.stringify(issue.input)})`
           : `pole ${f} má špatný typ hodnoty`;
       break;
     case 'custom':

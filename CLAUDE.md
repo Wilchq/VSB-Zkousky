@@ -139,6 +139,16 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   Plátno = SVG (`components/map/MapCanvas`), uzly i vazby `memo`, barva skupiny přes `.subject-color` + `groupColors`.
   Odkaz na výklad: lekce → `lessonUrl` (stránka = index + 2), poznámka → skripta `?sekce=<kotva>` (`scriptSectionAnchor`).
   Volby zobrazení (strom/radiálně, sbalené větve) v localStorage `map:<subjectId>`; od 120 uzlů se lekce a poznámky sbalí.
+  Import verze 5 (`mapa` v kořeni): odkazy na obsah jen z `lib/map/refs.ts` (`predmet`, `okruh:`, `lekce:`, `poznamka:`, `pojem:`),
+  plán `buildMapImportPlan` (`lib/map/importPlan.ts`) páruje uzly podle `sourceKey` = id ze souboru, vazby `z>do:typ`;
+  odkazy se dohledají až v `applyMergePlan` po zápisu obsahu (`mapRefIndex`), nedohledané = varování. Import nikdy
+  nemaže, nemění ruční uzly ani x/y. Soubor jen s mapou (`okruhy` prázdné) doplní existující předmět / kurz.
+  „Nechat Clauda propojit“ = `buildMapPrompt(buildMapOutline(…))` (`lib/import/prompt.ts`, `lib/map/outline.ts`, načítat líně),
+  šablona `MAP_PROMPT_TEMPLATE` je i v Nápovědě (`?tab=mapa`). Režimy stránky: `explore` | `path` (`lib/map/path.ts` –
+  nejkratší cesta, při shodě bez kořene a s méně „obsahuje“, `describePath`) | `assemble` (`AssembleView`) | `recall`
+  (`RecallPanel`, `maskedIds`); cvičení v `lib/map/exercise.ts` (větev ≤ 24 uzlů), výsledky v `mapResults` (skóre 0–1,
+  `studyDay`). Export PNG / SVG / tisk přes `components/map/exportMap.ts` (`standaloneSvg` vepíše vypočtené styly,
+  prvky `data-export-skip` vynechá). Ukázková mapa `data/sampleMap.ts` se načítá plánem sloučení v `loadSampleData`.
 - **Zvýrazňování** (skripta i čtení okruhu): data zvlášť od Markdownu v tabulce `highlights` (DB v4), poznámka se nikdy
   nemění. Ukotvení jako W3C TextQuoteSelector: `noteId` + `exact` + `prefix`/`suffix` (32 znaků) + `start` jako nápověda,
   hledání je čistá funkce `anchorSelector` (`lib/anchor.ts`: přesná shoda podle kontextu a vzdálenosti → shoda bez
@@ -188,7 +198,7 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
 - Velikost balíčků řešit lazy loadingem, **nezvyšovat** `chunkSizeWarningLimit`.
 - Commity česky, konvenční prefix: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`.
 
-## Formát importu (verze 1, 2, 3 a 4)
+## Formát importu (verze 1–5)
 
 Verze 2 = verze 1 + volitelná pole pro obrázky a zdroje (`zadani-v2.md`, sekce 4.3–4.4). Verze 1 se dál
 přijímá beze změny. Ukázka verze 1:
@@ -254,6 +264,15 @@ Verze 4 (`"verze": 4`) = verze 3 + kurz (`docs/balicek.md`, sekce Formát verze 
 | `url` | zdroj kurzu | jen celá adresa `https://…` |
 | `typ: "ukol"` | blok | `id`, `zadani`, `reseni` (Markdown), `napoveda?` |
 | `zdroj` | lekce, karta, poznámka, galerie | text, `https://…` nebo `Název – https://…` (odkaz); jiné schéma = chyba |
+
+Verze 5 (`"verze": 5`) = verze 4 + myšlenková mapa (`docs/balicek.md`, sekce Formát verze 5):
+
+| Pole | Kde | Pravidlo |
+|---|---|---|
+| `mapa` | kořen | `{ uzly: [{ id, nazev, popis?, skupina?, odkaz? }] (≤ 300), vazby: [{ z, do, typ, popis? }] (≤ 800) }` |
+| `okruhy` | kořen | ve verzi 5 s mapou může být prázdné / chybět – soubor jen doplní mapu předmětu |
+| `typ` | vazba | `obsahuje`, `vede-k`, `predpoklad`, `priklad`, `protiklad`, `souvisi` |
+| odkazy | `z`, `do`, `skupina`, `odkaz` | `predmet`, `okruh:<slug>`, `lekce:<id>[#stránka]`, `poznamka:<id>[#slug]`, `pojem:<slug>` |
 
 ## Studijní balíček (ZIP)
 

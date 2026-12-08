@@ -1,15 +1,15 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, BookOpen, BookOpenText, Copy, FileArchive, FileText, Upload } from 'lucide-react';
+import { AlertTriangle, BookOpen, BookOpenText, Copy, FileArchive, FileText, Network, Upload } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import { copyToClipboard } from '../components/browser';
 import { PageHeader } from '../components/PageHeader';
 import { buttonClass, cardClass } from '../components/styles';
-import { BOOK_PROMPT, PACKAGE_PROMPT, SCRIPT_PROMPT, TEXT_PROMPT } from '../lib/import/prompt';
+import { BOOK_PROMPT, MAP_PROMPT_TEMPLATE, PACKAGE_PROMPT, SCRIPT_PROMPT, TEXT_PROMPT } from '../lib/import/prompt';
 import { LESSON_SAMPLE_JSON, SAMPLE_IMPORT_JSON } from '../lib/import/sampleJson';
 import { toast } from '../store/toast';
 
 const RULES: [string, string, string][] = [
-  ['verze', 'kořen', 'povinné, 1, 2, 3 nebo 4; pole pro obrázky a „zdroj“ od verze 2, styl a lekce od verze 3, kurz a blok ukol jen ve verzi 4'],
+  ['verze', 'kořen', 'povinné, 1 až 5; pole pro obrázky a „zdroj“ od verze 2, styl a lekce od verze 3, kurz a blok ukol od verze 4, mapa jen ve verzi 5'],
   ['kurz', 'kořen', 'volitelné (verze 4); { varianta, popis, cil: [1–10], zdroje: [{ nazev, url: https://…, popis? }] } – soubor pak založí nebo doplní kurz, ne předmět'],
   ['styl, stylZduvodneni', 'kořen, lekce', 'volitelné (verze 3); styl = porozumeni | pamet | mix, zdůvodnění 1–2 věty'],
   ['predmet', 'kořen', 'povinné, neprázdný text'],
@@ -39,11 +39,11 @@ const RULES: [string, string, string][] = [
   ['bloky', 'stránka', 'text, odhadni, proc, kontrola, vlastnimi-slovy, kroky, rozbal, pomucka, hacek, shrnuti, pojmy, ukol (verze 4: zadani, napoveda?, reseni)'],
 ];
 
-type PromptTab = 'package' | 'book' | 'script' | 'text';
+type PromptTab = 'package' | 'book' | 'script' | 'text' | 'map';
 
-const TAB_PARAM: Record<string, PromptTab> = { balicek: 'package', ucebnice: 'book', skripta: 'script', text: 'text' };
-const PARAM_OF: Record<PromptTab, string> = { package: 'balicek', book: 'ucebnice', script: 'skripta', text: 'text' };
-const PROMPTS: Record<PromptTab, string> = { package: PACKAGE_PROMPT, book: BOOK_PROMPT, script: SCRIPT_PROMPT, text: TEXT_PROMPT };
+const TAB_PARAM: Record<string, PromptTab> = { balicek: 'package', ucebnice: 'book', skripta: 'script', text: 'text', mapa: 'map' };
+const PARAM_OF: Record<PromptTab, string> = { package: 'balicek', book: 'ucebnice', script: 'skripta', text: 'text', map: 'mapa' };
+const PROMPTS: Record<PromptTab, string> = { package: PACKAGE_PROMPT, book: BOOK_PROMPT, script: SCRIPT_PROMPT, text: TEXT_PROMPT, map: MAP_PROMPT_TEMPLATE };
 
 async function copy(text: string, what: string) {
   const ok = await copyToClipboard(text);
@@ -78,13 +78,14 @@ export default function ImportHelpPage() {
       <div className="space-y-6">
         <section className={`${cardClass} p-5`}>
           <h2 className="text-lg font-bold">Prompt pro Clauda</h2>
-          <div role="tablist" aria-label="Typ promptu" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 md:grid-cols-4">
+          <div role="tablist" aria-label="Typ promptu" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 md:grid-cols-3 xl:grid-cols-5">
             {(
               [
                 ['package', 'Balíček s obrázky', FileArchive],
                 ['book', 'Učebnice (lekce)', BookOpen],
                 ['script', 'Skripta z prezentace', BookOpenText],
                 ['text', 'Jen text (JSON)', FileText],
+                ['map', 'Myšlenková mapa', Network],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
@@ -111,7 +112,9 @@ export default function ImportHelpPage() {
                 ? 'Claude z materiálů sestaví lekce ke čtení (s otázkami na porozumění) a karty navázané na lekce – vše v jednom souboru .zip. Na místo „[NÁZEV PŘEDMĚTU]“ napiš název předmětu.'
                 : tab === 'script'
                   ? 'Jedna prezentace = jeden okruh s poznámkami jako souvislý text. Doplň název předmětu (u všech přednášek stejný) a číslo s tématem přednášky. Bez obrázků vznikne JSON k vložení, s obrázky ZIP. Pokračování dlouhé přednášky se stejným „nazev“ okruhu se doplní do stejného okruhu. Čti v Učebnici → předmět → Skripta.'
-                  : 'Když Claude nemůže vytvářet soubory: odpoví jen JSON bez obrázků, který vložíš na stránce Import (Ctrl+V). Na místo „[NÁZEV PŘEDMĚTU]“ napiš předmět a na konec vlož poznámky.'}
+                  : tab === 'map'
+                    ? 'Claude propojí látku předmětu do myšlenkové mapy (import verze 5). Tady je jen šablona – prompt s osnovou tvého předmětu (okruhy, lekce, pojmy, nadpisy skript) zkopíruješ v Učebnici → předmět → Mapa → „Nechat Clauda propojit“. Import mapy nic nesmaže a nezmění ruční úpravy ani pozice.'
+                    : 'Když Claude nemůže vytvářet soubory: odpoví jen JSON bez obrázků, který vložíš na stránce Import (Ctrl+V). Na místo „[NÁZEV PŘEDMĚTU]“ napiš předmět a na konec vlož poznámky.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={buttonClass('primary')} onClick={() => void copy(prompt, 'Prompt')}>
