@@ -55,7 +55,9 @@ src/
                 prompt = Nový kurz a Doplnit modul);
                 lib/lesson/ = cesta učení, stránky čtečky, bloky a odpovědi, odhad času,
                 graf předpokladů, kontrola a úpravy v editoru (path, pages, blocks, estimate,
-                graph, book, validate, edit)
+                graph, book, validate, edit);
+                lib/map/ = myšlenková mapa (graph = typy a skládání, skeleton = kostra ze struktury,
+                layout = strom / radiální rozvržení, query = sousedé, hledání, karty, „na zkoušku“, geometry)
   db/           schéma Dexie (verzované, db.ts), repozitáře (repo/*.ts, testy s fake-indexeddb),
                 reaktivní dotazy pro UI (hooks.ts – useLiveQuery)
   store/        Zustand (nastavení, běžící sezení)
@@ -122,6 +124,21 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   Cesta lekcí je sdílená `components/book/LessonPath`. Prompt „Nový kurz“ = `COURSE_PROMPT_TEMPLATE` (`lib/course/prompt.ts`)
   – text od uživatele, neměnit bez jeho přání; „Doplnit modul“ = `buildModulePrompt` z `loadCourseOutline`.
   Ctrl+V na stránkách kurzů → `usePasteToImport` → `usePendingImport.text` → Import.
+- **Myšlenková mapa** (`pages/MapPage.tsx`, route `book/:subjectId/mapa`, líně; v Učebnici volba „Lekce | Skripta | Mapa“,
+  u kurzu tlačítko Mapa). Kostra se **vždy počítá** ze struktury (`buildSkeleton`, `lib/map/skeleton.ts`): předmět → okruhy
+  → lekce (+ pojmy z bloků `pojmy`) a poznámky (+ nadpisy ##), vazby „předpoklad“ mezi lekcemi. Id uzlů kostry jsou odvozená
+  (`a:s:`, `a:t:`, `a:l:`, `a:n:`, `a:h:<noteId>:<slug>`, `a:p:<subjectId>:<slug>`, vazby `autoEdgeId`). Uložené jsou jen
+  řádky v `mapNodes` / `mapEdges` (DB v6): úprava kostry pod stejným id (`origin: 'auto'`, text, pozice, `deleted` = skryto)
+  a celé uzly / vazby `import` | `manual`. Skládá `composeMap` – kostra se přepočítá s obsahem a úpravy nepřepíše.
+  Typy vazeb `MapEdgeType` (contains, leadsTo, prerequisite, example, contrast, related); popisky jen z `EDGE_TYPE_LABELS`,
+  barvy a čáry z `components/map/edgeStyle.ts`. Rozvržení je vlastní čistá funkce (`layoutMap`, bez knihovny), uložená
+  pozice má přednost (`resolvePositions`), „Srovnat znovu“ = `resetMapPositions`. Každá úprava v `db/repo/map.ts` vrací
+  `MapUndo` (stav řádků před změnou) → toast „Vrátit“ = `undoMapChange`. Smazání předmětu / okruhu maže jeho mapu,
+  smazání lekce / poznámky smaže jen úpravy jejích uzlů kostry a u ručních uzlů zruší odkaz (`unlinkMapContent`
+  v `db/repo/content.ts` – v kaskádových transakcích jen přímé dotazy, vnořené async pomocníky způsobí PrematureCommitError).
+  Plátno = SVG (`components/map/MapCanvas`), uzly i vazby `memo`, barva skupiny přes `.subject-color` + `groupColors`.
+  Odkaz na výklad: lekce → `lessonUrl` (stránka = index + 2), poznámka → skripta `?sekce=<kotva>` (`scriptSectionAnchor`).
+  Volby zobrazení (strom/radiálně, sbalené větve) v localStorage `map:<subjectId>`; od 120 uzlů se lekce a poznámky sbalí.
 - **Zvýrazňování** (skripta i čtení okruhu): data zvlášť od Markdownu v tabulce `highlights` (DB v4), poznámka se nikdy
   nemění. Ukotvení jako W3C TextQuoteSelector: `noteId` + `exact` + `prefix`/`suffix` (32 znaků) + `start` jako nápověda,
   hledání je čistá funkce `anchorSelector` (`lib/anchor.ts`: přesná shoda podle kontextu a vzdálenosti → shoda bez

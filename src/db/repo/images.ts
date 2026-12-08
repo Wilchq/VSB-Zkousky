@@ -6,7 +6,7 @@ import type { ImageMeta, TopicImage } from '../../lib/model';
 
 /** Tabulky potřebné pro práci s obrázky v transakci. */
 export function imageTables(db: AppDB) {
-  return [db.images, db.imageBlobs, db.imageThumbs, db.topicImages, db.cards, db.notes, db.lessons, db.highlights, db.sectionMarks];
+  return [db.images, db.imageBlobs, db.imageThumbs, db.topicImages, db.cards, db.notes, db.lessons, db.highlights, db.sectionMarks, db.mapNodes, db.mapEdges];
 }
 
 export async function sha256OfBuffer(data: ArrayBuffer): Promise<string> {

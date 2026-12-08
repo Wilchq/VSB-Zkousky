@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ExternalLink, GraduationCap, PackagePlus, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, GraduationCap, Network, PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { db } from '../db/db';
 import { useSubjectBook } from '../db/hooks';
 import { countSubjectContent, deleteSubject } from '../db/repo/content';
@@ -158,6 +158,10 @@ function CourseHeader({ book, onAddModule }: { book: SubjectBook; onAddModule: (
         <Link to={`/learn/review?subject=${subject.id}`} className={buttonClass('secondary', 'md')}>
           <GraduationCap size={18} aria-hidden="true" />
           Opakovat karty kurzu
+        </Link>
+        <Link to={`/book/${subject.id}/mapa`} className={buttonClass('secondary', 'md')} title="Myšlenková mapa – co kam patří a jak co navazuje">
+          <Network size={18} aria-hidden="true" />
+          Mapa
         </Link>
         <Link to={`/book/${subject.id}/new-lesson`} className={buttonClass('ghost', 'md')}>
           <Plus size={18} aria-hidden="true" />

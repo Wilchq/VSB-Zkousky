@@ -300,6 +300,17 @@ export default function ScriptPage() {
   useEffect(() => {
     if (hlParam && handledHl === hlParam) setSearchParams({}, { replace: true });
   }, [hlParam, handledHl, setSearchParams]);
+  // ?sekce=<kotva> („Otevřít výklad“ z myšlenkové mapy): skok na poznámku nebo nadpis, jednou.
+  const sectionParam = searchParams.get('sekce');
+  const [handledSection, setHandledSection] = useState<string | null>(null);
+  if (sectionParam && toc.length > 0 && handledSection !== sectionParam) {
+    setHandledSection(sectionParam);
+    const entry = toc.find((e) => e.id === sectionParam);
+    if (entry) jumpTo(entry);
+  }
+  useEffect(() => {
+    if (sectionParam && handledSection === sectionParam) setSearchParams({}, { replace: true });
+  }, [sectionParam, handledSection, setSearchParams]);
 
   // Tisk (i přes Ctrl+P): vykreslit všechny poznámky.
   useEffect(() => {

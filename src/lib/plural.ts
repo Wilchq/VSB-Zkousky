@@ -50,4 +50,6 @@ export const WORDS = {
   course: { one: 'kurz', few: 'kurzy', many: 'kurzů' },
   module: { one: 'modul', few: 'moduly', many: 'modulů' },
   source: { one: 'zdroj', few: 'zdroje', many: 'zdrojů' },
+  node: { one: 'uzel', few: 'uzly', many: 'uzlů' },
+  edge: { one: 'vazba', few: 'vazby', many: 'vazeb' },
 } as const satisfies Record<string, PluralForms>;

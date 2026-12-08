@@ -4,7 +4,7 @@ import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
 import { computeStreaks, topicRows, weakestTopics, type TopicRow } from '../lib/stats';
 import { addDays } from '../lib/studyDay';
-import type { BlockResponse, Card, ExamAttempt, Highlight, SectionMark, Lesson, LessonProgress, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { BlockResponse, Card, ExamAttempt, Highlight, SectionMark, Lesson, LessonProgress, MapEdge, MapNode, Note, ReviewState, Subject, Topic } from '../lib/model';
 import { buildSubjectBook, type SubjectBook } from '../lib/lesson/book';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
@@ -292,4 +292,35 @@ export function useNoteHighlights(noteIds: readonly string[]): { get: (noteId: s
 export function useSectionMarks(noteIds: readonly string[]): SectionMark[] | undefined {
   const key = noteIds.join(',');
   return useLiveQuery(() => db.sectionMarks.where('noteId').anyOf(key ? key.split(',') : []).toArray(), [key]);
+}
+
+export interface MapData {
+  subject: Subject;
+  topics: Topic[];
+  lessons: Lesson[];
+  notes: Note[];
+  cards: Card[];
+  mapNodes: MapNode[];
+  mapEdges: MapEdge[];
+  sectionMarks: SectionMark[];
+}
+
+/** Vše pro myšlenkovou mapu předmětu / kurzu; null = předmět neexistuje. */
+export function useMapData(subjectId: string | undefined): MapData | null | undefined {
+  return useLiveQuery(async () => {
+    if (!subjectId) return null;
+    const subject = await db.subjects.get(subjectId);
+    if (!subject) return null;
+    const topics = await db.topics.where('subjectId').equals(subjectId).toArray();
+    const topicIds = topics.map((t) => t.id);
+    const [lessons, notes, cards, mapNodes, mapEdges] = await Promise.all([
+      db.lessons.where('subjectId').equals(subjectId).toArray(),
+      db.notes.where('topicId').anyOf(topicIds).toArray(),
+      db.cards.where('topicId').anyOf(topicIds).toArray(),
+      db.mapNodes.where('subjectId').equals(subjectId).toArray(),
+      db.mapEdges.where('subjectId').equals(subjectId).toArray(),
+    ]);
+    const sectionMarks = await db.sectionMarks.where('noteId').anyOf(notes.map((n) => n.id)).toArray();
+    return { subject, topics, lessons, notes, cards, mapNodes, mapEdges, sectionMarks };
+  }, [subjectId]);
 }

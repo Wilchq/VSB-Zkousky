@@ -88,5 +88,11 @@ export const SAMPLE_BACKUP_DATA: BackupData = {
     { id: 'h2', noteId: 'n1', color: 'red', exact: 'staré', prefix: '', suffix: '', start: 0, lost: true, lostIgnored: true, createdAt: 9, updatedAt: 10 },
   ],
   sectionMarks: [{ id: 'm1', noteId: 'n1', slug: '', heading: 'N', index: -1, priority: 'exam', updatedAt: 9 }],
+  mapNodes: [
+    { id: 'a:t:t1', subjectId: 's1', origin: 'auto', x: 120, y: 40, updatedAt: 9 },
+    { id: 'mn1', subjectId: 's1', origin: 'manual', title: 'Energie', description: 'Co buňka spotřebuje.', topicId: 't1', link: { kind: 'note', noteId: 'n1', slug: 'organely' }, linkId: 'n1', updatedAt: 9 },
+  ],
+  mapEdges: [{ id: 'me1', subjectId: 's1', origin: 'manual', from: 'a:t:t1', to: 'mn1', type: 'leadsTo', label: 'potřebuje', updatedAt: 9 }],
+  mapResults: [{ id: 'mr1', subjectId: 's1', mode: 'assemble', score: 0.5, correct: 1, missing: 1, extra: 0, total: 2, finishedAt: 9, studyDay: '2026-01-01' }],
 };
 

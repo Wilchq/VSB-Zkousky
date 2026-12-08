@@ -460,3 +460,69 @@ export interface LessonActivity {
   studyDay: StudyDay;
   readingMs: number;
 }
+
+/* ---------- Myšlenková mapa (DB v6) ---------- */
+
+/** Typ vazby v mapě. Hierarchické (obsahuje, předpoklad) se kreslí plnou čarou, ostatní přerušovaně. */
+export type MapEdgeType = 'contains' | 'leadsTo' | 'prerequisite' | 'example' | 'contrast' | 'related';
+
+/** Odkud uzel nebo vazba pochází: kostra ze struktury, import od Clauda, ruční úprava. */
+export type MapOrigin = 'auto' | 'import' | 'manual';
+
+/** Místo výkladu: lekce (+ stránka), nebo poznámka (+ nadpis ve skriptech). */
+export type MapLink = { kind: 'lesson'; lessonId: string; pageId?: string } | { kind: 'note'; noteId: string; slug?: string };
+
+/**
+ * Uložený uzel mapy. Uzly kostry se počítají ze struktury a ukládají se jen jako úprava
+ * (pozice, text, smazání) pod stejným id; importované a ruční uzly jsou celé.
+ */
+export interface MapNode {
+  /** Kostra: „a:…“ (odvozené z id obsahu), jinak UUID. */
+  id: string;
+  subjectId: string;
+  origin: MapOrigin;
+  title?: string;
+  description?: string;
+  /** Skupina = okruh (barva). */
+  topicId?: string;
+  link?: MapLink;
+  /** Id lekce nebo poznámky z odkazu (index pro mazání obsahu). */
+  linkId?: string;
+  /** Uložená pozice (po přetažení); bez ní platí automatické rozvržení. */
+  x?: number;
+  y?: number;
+  /** Uzel kostry smazaný uživatelem. */
+  deleted?: boolean;
+  /** Id z importu (vazba na uzel od Clauda). */
+  sourceKey?: string;
+  updatedAt: number;
+}
+
+/** Uložená vazba mapy (u kostry jen úprava typu / popisku nebo smazání pod stejným id). */
+export interface MapEdge {
+  id: string;
+  subjectId: string;
+  origin: MapOrigin;
+  from: string;
+  to: string;
+  type: MapEdgeType;
+  label?: string;
+  deleted?: boolean;
+  sourceKey?: string;
+  updatedAt: number;
+}
+
+/** Výsledek cvičení s mapou („Poskládej si sám“, „Vybav si“). */
+export interface MapResult {
+  id: string;
+  subjectId: string;
+  mode: 'assemble' | 'recall';
+  /** 0–1 */
+  score: number;
+  correct: number;
+  missing: number;
+  extra: number;
+  total: number;
+  finishedAt: number;
+  studyDay: StudyDay;
+}

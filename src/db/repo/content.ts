@@ -130,9 +130,35 @@ export async function deleteNote(db: AppDB, id: string): Promise<void> {
   await db.transaction('rw', imageTables(db), async () => {
     const note = await db.notes.get(id);
     await deleteNoteMarks(db, [id]);
+    await unlinkMapContent(db, [id]);
     await db.notes.delete(id);
     await deleteUnusedImages(db, note?.imageRefs ?? []);
   });
+}
+
+/**
+ * Mapa po smazání lekcí nebo poznámek (ve stejné transakci): úpravy uzlů kostry z nich zmizí i s vazbami
+ * (uzel už není), importované a ruční uzly přijdou jen o odkaz na výklad.
+ * Pozor: jen přímé dotazy, žádné další vnořené async funkce – Dexie by v hlubokém řetězci ztratila transakci.
+ */
+async function unlinkMapContent(db: AppDB, contentIds: string[]): Promise<void> {
+  // Úpravy kostry: uzel lekce / poznámky a nadpisů poznámky (id odvozená z id obsahu).
+  const headingIds = (await db.mapNodes
+    .where(':id')
+    .startsWithAnyOf(contentIds.map((id) => `a:h:${id}:`))
+    .primaryKeys()) as string[];
+  const autoIds = [...contentIds.flatMap((id) => [`a:l:${id}`, `a:n:${id}`]), ...headingIds];
+  await db.mapNodes.bulkDelete(autoIds);
+  await db.mapEdges.where('from').anyOf(autoIds).delete();
+  await db.mapEdges.where('to').anyOf(autoIds).delete();
+  await db.mapNodes
+    .where('linkId')
+    .anyOf(contentIds)
+    .filter((n) => n.origin !== 'auto')
+    .modify((n) => {
+      delete n.link;
+      delete n.linkId;
+    });
 }
 
 /** Zvýraznění a priority sekcí smazaných poznámek (volá se ve stejné transakci jako mazání poznámky). */
@@ -276,6 +302,9 @@ const CASCADE_TABLES = (db: AppDB) => [
   db.lessonActivity,
   db.highlights,
   db.sectionMarks,
+  db.mapNodes,
+  db.mapEdges,
+  db.mapResults,
 ];
 
 export async function deleteCard(db: AppDB, id: string): Promise<void> {
@@ -313,6 +342,7 @@ async function deleteLessonsInner(db: AppDB, lessonIds: string[]): Promise<strin
       l.prerequisites = l.prerequisites.filter((id) => !gone.has(id));
       l.followUps = l.followUps.filter((id) => !gone.has(id));
     });
+  await unlinkMapContent(db, lessonIds);
   await db.lessons.bulkDelete(lessonIds);
   return refs;
 }
@@ -333,6 +363,12 @@ async function deleteTopicsInner(db: AppDB, topicIds: string[]): Promise<string[
   const notes = await db.notes.where('topicId').anyOf(topicIds).toArray();
   refs.push(...notes.flatMap((n) => n.imageRefs ?? []));
   await deleteNoteMarks(db, notes.map((n) => n.id));
+  await unlinkMapContent(db, notes.map((n) => n.id));
+  // Mapa okruhu: uzly jeho skupiny, úprava uzlu okruhu v kostře a vazby, které se jich týkají.
+  const mapIds = [...((await db.mapNodes.where('topicId').anyOf(topicIds).primaryKeys()) as string[]), ...topicIds.map((t) => `a:t:${t}`)];
+  await db.mapNodes.bulkDelete(mapIds);
+  await db.mapEdges.where('from').anyOf(mapIds).delete();
+  await db.mapEdges.where('to').anyOf(mapIds).delete();
   await db.notes.bulkDelete(notes.map((n) => n.id));
   const gallery = await db.topicImages.where('topicId').anyOf(topicIds).toArray();
   refs.push(...gallery.map((g) => g.imageId));
@@ -354,6 +390,9 @@ async function deleteSubjectsInner(db: AppDB, subjectIds: string[]): Promise<voi
   // Záznamy a pokusy, které by mohly zůstat (např. bez karty), patří předmětu.
   await db.reviewLogs.where('subjectId').anyOf(subjectIds).delete();
   await db.examAttempts.where('subjectId').anyOf(subjectIds).delete();
+  await db.mapNodes.where('subjectId').anyOf(subjectIds).delete();
+  await db.mapEdges.where('subjectId').anyOf(subjectIds).delete();
+  await db.mapResults.where('subjectId').anyOf(subjectIds).delete();
   await db.subjects.bulkDelete(subjectIds);
 }
 

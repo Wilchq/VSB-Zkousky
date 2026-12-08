@@ -11,6 +11,9 @@ import type {
   Lesson,
   LessonActivity,
   LessonProgress,
+  MapEdge,
+  MapNode,
+  MapResult,
   Note,
   ReviewLog,
   ReviewState,
@@ -50,6 +53,9 @@ export interface BackupData {
   lessonActivity: LessonActivity[];
   highlights: Highlight[];
   sectionMarks: SectionMark[];
+  mapNodes: MapNode[];
+  mapEdges: MapEdge[];
+  mapResults: MapResult[];
 }
 
 export interface BackupFile {
@@ -80,6 +86,9 @@ export const BACKUP_TABLES = [
   'lessonActivity',
   'highlights',
   'sectionMarks',
+  'mapNodes',
+  'mapEdges',
+  'mapResults',
 ] as const satisfies readonly (keyof BackupData)[];
 
 export function createBackup(data: BackupData, now: number): BackupFile {
@@ -354,6 +363,54 @@ const sectionMarkSchema = z.object({
   updatedAt: z.number(),
 });
 
+const mapOriginSchema = z.enum(['auto', 'import', 'manual']);
+const mapLinkSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('lesson'), lessonId: z.string(), pageId: z.string().optional() }),
+  z.object({ kind: z.literal('note'), noteId: z.string(), slug: z.string().optional() }),
+]);
+
+const mapNodeSchema = z.object({
+  id: z.string(),
+  subjectId: z.string(),
+  origin: mapOriginSchema,
+  title: z.string().optional(),
+  description: z.string().optional(),
+  topicId: z.string().optional(),
+  link: mapLinkSchema.optional(),
+  linkId: z.string().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  deleted: z.boolean().optional(),
+  sourceKey: z.string().optional(),
+  updatedAt: z.number(),
+});
+
+const mapEdgeSchema = z.object({
+  id: z.string(),
+  subjectId: z.string(),
+  origin: mapOriginSchema,
+  from: z.string(),
+  to: z.string(),
+  type: z.enum(['contains', 'leadsTo', 'prerequisite', 'example', 'contrast', 'related']),
+  label: z.string().optional(),
+  deleted: z.boolean().optional(),
+  sourceKey: z.string().optional(),
+  updatedAt: z.number(),
+});
+
+const mapResultSchema = z.object({
+  id: z.string(),
+  subjectId: z.string(),
+  mode: z.enum(['assemble', 'recall']),
+  score: z.number(),
+  correct: z.number(),
+  missing: z.number(),
+  extra: z.number(),
+  total: z.number(),
+  finishedAt: z.number(),
+  studyDay: z.string(),
+});
+
 const backupDataSchema = z.object({
   subjects: z.array(subjectSchema),
   topics: z.array(topicSchema),
@@ -374,6 +431,9 @@ const backupDataSchema = z.object({
   lessonActivity: z.array(lessonActivitySchema),
   highlights: z.array(highlightSchema),
   sectionMarks: z.array(sectionMarkSchema),
+  mapNodes: z.array(mapNodeSchema),
+  mapEdges: z.array(mapEdgeSchema),
+  mapResults: z.array(mapResultSchema),
 });
 
 const backupHeaderSchema = z.object({
@@ -420,6 +480,13 @@ export const BACKUP_MIGRATIONS: Record<number, BackupMigration> = {
     subjects: Array.isArray(data.subjects)
       ? data.subjects.map((s) => (typeof s === 'object' && s !== null ? { ...s, kind: 'subject' } : s))
       : data.subjects,
+  }),
+  // 5 → 6: myšlenková mapa – prázdné tabulky, ostatní data se nemění.
+  5: (data) => ({
+    ...data,
+    mapNodes: [],
+    mapEdges: [],
+    mapResults: [],
   }),
 };
 

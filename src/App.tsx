@@ -25,6 +25,7 @@ const NewCoursePage = lazy(() => import('./pages/NewCoursePage'));
 const BookPage = lazy(() => import('./pages/BookPage'));
 const BookSubjectPage = lazy(() => import('./pages/BookSubjectPage'));
 const ScriptPage = lazy(() => import('./pages/ScriptPage'));
+const MapPage = lazy(() => import('./pages/MapPage'));
 const LessonEditorPage = lazy(() => import('./pages/LessonEditorPage'));
 const LessonReaderPage = lazy(() => import('./pages/LessonReaderPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -38,6 +39,7 @@ export function App() {
           <Route path="book" element={<BookPage />} />
           <Route path="book/:subjectId" element={<BookSubjectPage />} />
           <Route path="book/:subjectId/skripta" element={<ScriptPage />} />
+          <Route path="book/:subjectId/mapa" element={<MapPage />} />
           <Route path="book/:subjectId/new-lesson" element={<LessonEditorPage />} />
           <Route path="book/:subjectId/lessons/:lessonId/edit" element={<LessonEditorPage />} />
           <Route path="courses" element={<CoursesPage />} />

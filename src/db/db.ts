@@ -9,6 +9,9 @@ import type {
   Lesson,
   LessonActivity,
   LessonProgress,
+  MapEdge,
+  MapNode,
+  MapResult,
   BlockResponse,
   Highlight,
   SectionMark,
@@ -52,6 +55,9 @@ export type AppDB = Dexie & {
   lessonActivity: EntityTable<LessonActivity, 'id'>;
   highlights: EntityTable<Highlight, 'id'>;
   sectionMarks: EntityTable<SectionMark, 'id'>;
+  mapNodes: EntityTable<MapNode, 'id'>;
+  mapEdges: EntityTable<MapEdge, 'id'>;
+  mapResults: EntityTable<MapResult, 'id'>;
 };
 
 export function createDb(name = DB_NAME): AppDB {
@@ -127,7 +133,15 @@ export function createDb(name = DB_NAME): AppDB {
         });
     });
 
-  // Další verze přidávej sem: db.version(6).stores({ ... }).upgrade(...)
+  // Verze 6 – myšlenková mapa: uzly (úpravy kostry, importované a ruční), vazby a výsledky cvičení.
+  // Nové tabulky, existující data se nemění.
+  db.version(6).stores({
+    mapNodes: 'id, subjectId, topicId, linkId, sourceKey',
+    mapEdges: 'id, subjectId, from, to, sourceKey',
+    mapResults: 'id, subjectId, finishedAt',
+  });
+
+  // Další verze přidávej sem: db.version(7).stores({ ... }).upgrade(...)
 
   return db;
 }
@@ -158,6 +172,9 @@ export function allTables(d: AppDB = db) {
     d.lessonActivity,
     d.highlights,
     d.sectionMarks,
+    d.mapNodes,
+    d.mapEdges,
+    d.mapResults,
   ];
 }
 

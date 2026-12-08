@@ -69,6 +69,24 @@ pod názvem předmětu je souhrn („Na zkoušku: 14 z 40 sekcí · 63 zvýrazn�
 zachová zvýraznění (podbarvení i podtržení rozlišitelné černobíle) a respektuje zvolený filtr. Priority se ukládají
 zvlášť podle nadpisu, takže vydrží i úpravu poznámky nebo přejmenování nadpisu.
 
+## Myšlenková mapa
+
+V Učebnici přepni **Lekce | Skripta | Mapa** (u kurzu tlačítko **Mapa**) a uvidíš, co kam patří a jak co navazuje –
+i napříč okruhy. Kostru mapy aplikace skládá sama ze struktury: předmět → okruhy → lekce a poznámky → pojmy
+z lekcí a nadpisy skript, mezi lekcemi vazby *předpoklad*. Když přibude obsah, kostra se doplní a tvoje úpravy zůstanou.
+
+- **Plátno:** posun tažením, zoom kolečkem nebo dvěma prsty, rozvržení *Strom* (shora dolů) nebo *Radiálně*.
+  Uzly jde přetáhnout (pozice se uloží), **Srovnat znovu** vrátí automatické rozvržení. Větve se sbalují tlačítkem
+  pod uzlem, nahoře je hledání, filtr podle okruhu a **Jen na zkoušku** (uzly navázané na sekce skript označené
+  „Na zkoušku“ mají odznak). Najetí na uzel zvýrazní jeho sousedy a ostatní ztlumí.
+- **Vazby:** *obsahuje* (celek → část), *vede k* (příčina → důsledek), *předpoklad*, *příklad*, *protiklad*, *souvisí*
+  – hierarchické plnou čarou, ostatní přerušovaně s popiskem; legenda je v rohu plátna.
+- **Panel uzlu** (klik): popis, souvislosti s typem vazby, **Otevřít výklad** (lekce na správné stránce, nebo sekce
+  ve skriptech) a karty k pojmu.
+- **Úpravy:** *Přidat uzel*, *Navázat uzel*, propojení tažením z modrého úchytu vybraného uzlu na jiný uzel (zvolíš typ
+  a popisek), úprava názvu, popisu, typu vazby; smazání vždy s **Vrátit**.
+- Mapa je součástí zálohy; smazáním předmětu, kurzu nebo okruhu zmizí i jeho mapa.
+
 ## Kurzy
 
 Kurz je vlastní téma, které ti Claude postaví z kvalitních webových zdrojů (dokumentace, univerzitní kurzy,
