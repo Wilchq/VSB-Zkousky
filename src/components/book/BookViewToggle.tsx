@@ -1,19 +1,26 @@
 import { useNavigate } from 'react-router-dom';
-import { BookOpenText, Route } from 'lucide-react';
+import { BookOpenText, Network, Route } from 'lucide-react';
 import { db } from '../../db/db';
 import { setSubjectBookView } from '../../db/repo/content';
 import type { BookView } from '../../lib/model';
 
-const OPTIONS: { view: BookView; label: string; hint: string; icon: typeof Route }[] = [
+type ToggleView = BookView | 'map';
+
+const OPTIONS: { view: ToggleView; label: string; hint: string; icon: typeof Route }[] = [
   { view: 'lessons', label: 'Lekce', hint: 'Cesta učení po lekcích', icon: Route },
   { view: 'script', label: 'Skripta', hint: 'Všechny poznámky předmětu jako jeden souvislý text', icon: BookOpenText },
+  { view: 'map', label: 'Mapa', hint: 'Myšlenková mapa – co kam patří a jak co navazuje', icon: Network },
 ];
 
-/** Přepínač „Lekce | Skripta“ v Učebnici; volbu si předmět pamatuje. */
-export function BookViewToggle({ subjectId, view, className = '' }: { subjectId: string; view: BookView; className?: string }) {
+/** Přepínač „Lekce | Skripta | Mapa“ v Učebnici; volbu lekce / skripta si předmět pamatuje. */
+export function BookViewToggle({ subjectId, view, className = '' }: { subjectId: string; view: ToggleView; className?: string }) {
   const navigate = useNavigate();
-  async function choose(next: BookView) {
+  async function choose(next: ToggleView) {
     if (next === view) return;
+    if (next === 'map') {
+      navigate(`/book/${subjectId}/mapa`);
+      return;
+    }
     await setSubjectBookView(db, subjectId, next);
     navigate(next === 'script' ? `/book/${subjectId}/skripta` : `/book/${subjectId}?view=lekce`);
   }
