@@ -1,10 +1,18 @@
-import { memo, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, memo, Suspense, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { BookmarkCheck, ChevronDown, ChevronRight, ListTree, Pencil, Printer, Target, Upload } from 'lucide-react';
+import { BookmarkCheck, Brain, ChevronDown, ChevronRight, ListTree, Pencil, Printer, Target, Upload, WandSparkles } from 'lucide-react';
 import { db } from '../db/db';
-import { useNoteHighlights, useSectionMarks, useSubject, useSubjectNotes } from '../db/hooks';
+import { useNoteHighlights, useSectionMarks, useSectionStates, useSubject, useSubjectNotes } from '../db/hooks';
 import { applySectionMarkUpdates } from '../db/repo/sectionMarks';
+import { applySectionStateUpdates } from '../db/repo/sectionStates';
+import { CoverLayer } from '../components/cover/CoverLayer';
+import { CoverToggle } from '../components/cover/CoverToggle';
+import { useCoverShortcut } from '../components/cover/useCoverShortcut';
+import { RecallDecorations } from '../components/script/RecallDecorations';
+import { PreviousContent, PreviousToggle } from '../components/script/PreviousVersion';
+import { useCoverStore } from '../store/cover';
+import { placeSectionStates, recallSummary, recallUnits } from '../lib/recall';
 import { currentTime } from '../components/clock';
 import { scrollToHighlight } from '../components/highlights/jump';
 import { HighlightedList } from '../components/script/HighlightedList';
@@ -20,7 +28,7 @@ import { HighlightLayer } from '../components/highlights/HighlightLayer';
 import { HighlightTools } from '../components/highlights/HighlightTools';
 import { primeImageMeta } from '../components/images/imageUrls';
 import { buttonClass } from '../components/styles';
-import type { Highlight, Note, SectionMark, SectionPriority } from '../lib/model';
+import type { Highlight, Note, SectionMark, SectionPriority, SectionRecall, SectionState } from '../lib/model';
 import { effectivePriorities, examSummary, noteSections, placeSectionMarks, type NoteSectionInfo, type SectionMarkUpdate } from '../lib/sections';
 import { subjectColorStyle } from '../lib/palette';
 import { plural, WORDS } from '../lib/plural';
@@ -46,13 +54,44 @@ const PREFILL_AHEAD = 25;
 const PREFILL_BEHIND = 8;
 const IO_SUPPORTED = typeof IntersectionObserver !== 'undefined';
 const NO_HIGHLIGHTS: readonly Highlight[] = [];
+const ReworkDialog = lazy(() => import('../components/script/ReworkDialog'));
 
-type ScriptFilter = 'all' | 'exam' | 'highlights';
+type ScriptFilter = 'all' | 'exam' | 'notYet' | 'highlights';
 const FILTERS: { value: ScriptFilter; label: string }[] = [
   { value: 'all', label: 'Vše' },
   { value: 'exam', label: 'Jen na zkoušku' },
+  { value: 'notYet', label: 'Jen ještě neumím' },
   { value: 'highlights', label: 'Jen zvýrazněné' },
 ];
+
+/** Stav vybavování sekcí jedné poznámky (režim zakrytí); `sig` pro memo sekce. */
+interface NoteRecall {
+  sig: string;
+  units: NoteSectionInfo[];
+  status: Map<string, SectionRecall>;
+  /** Všechny jednotky poznámky jsou „Umím“ (filtr „Jen ještě neumím“ ji skryje). */
+  allKnown: boolean;
+}
+
+/** Stavy sekcí všech poznámek: ukotvení podle nadpisu, jednotky Umím / Ještě ne, změny k uložení. */
+function computeRecall(perNote: ReadonlyMap<string, NoteMarks>, states: readonly SectionState[]) {
+  const byNote = new Map<string, SectionState[]>();
+  for (const s of states) byNote.set(s.noteId, [...(byNote.get(s.noteId) ?? []), s]);
+  const notes = new Map<string, NoteRecall>();
+  const updates: SectionMarkUpdate[] = [];
+  const allUnits: NoteSectionInfo[] = [];
+  const allStatus = new Map<string, SectionRecall>();
+  for (const [noteId, marks] of perNote) {
+    const placed = placeSectionStates(marks.sections, byNote.get(noteId) ?? []);
+    updates.push(...placed.updates);
+    const units = recallUnits(marks.sections);
+    allUnits.push(...units);
+    placed.status.forEach((v, k) => allStatus.set(k, v));
+    const sig = units.map((u) => `${u.key}:${placed.status.get(u.key) ?? ''}`).join('|');
+    notes.set(noteId, { sig, units, status: placed.status, allKnown: units.length > 0 && units.every((u) => placed.status.get(u.key) === 'known') });
+  }
+  return { notes, updates, allUnits, allStatus };
+}
 
 /** Priority sekcí jedné poznámky; `sig` se mění jen se změnou priorit této poznámky (memo sekcí). */
 interface NoteMarks {
@@ -150,6 +189,9 @@ export default function ScriptPage() {
   const allNotes = useMemo(() => chapters.flatMap((ch) => ch.sections.map((s) => s.note)), [chapters]);
   const noteTitle = useCallback((noteId: string) => allNotes.find((n) => n.id === noteId)?.title ?? '', [allNotes]);
   const topicOfNote = useMemo(() => new Map(allNotes.map((n) => [n.id, n.topicId])), [allNotes]);
+  // „Přepracovat do nové podoby“: okruh, pro který je otevřený dialog s promptem.
+  const [rework, setRework] = useState<ScriptChapter<Note> | null>(null);
+  const reworkNotes = useMemo(() => rework?.sections.map((s) => s.note) ?? [], [rework]);
 
   // Vymezení na zkoušku: priority sekcí, dědění, souhrn.
   const marks = useSectionMarks(noteOrder);
@@ -158,6 +200,15 @@ export default function ScriptPage() {
     if (priorities.updates.length > 0) void applySectionMarkUpdates(db, priorities.updates, currentTime());
   }, [priorities.updates]);
   const summary = useMemo(() => examSummary(priorities.all, priorities.effective), [priorities]);
+  // Režim zakrytí: stavy sekcí Umím / Ještě ne a souhrn.
+  useCoverShortcut();
+  const coverOn = useCoverStore((s) => s.on);
+  const states = useSectionStates(noteOrder);
+  const recall = useMemo(() => computeRecall(priorities.perNote, states ?? []), [priorities.perNote, states]);
+  useEffect(() => {
+    if (recall.updates.length > 0) void applySectionStateUpdates(db, recall.updates, currentTime());
+  }, [recall.updates]);
+  const recallSum = useMemo(() => recallSummary(recall.allUnits, recall.allStatus, priorities.effective), [recall, priorities.effective]);
   const examKeys = useMemo(() => new Set([...priorities.effective].filter(([, p]) => p === 'exam').map(([k]) => k)), [priorities]);
   const activeHighlights = useMemo(() => (highlights?.all ?? NO_HIGHLIGHTS).filter((h) => !h.lost), [highlights]);
   // Počty zvýraznění v obsahu: u poznámky všechna, u nadpisu ta ze sekce s tímto nadpisem.
@@ -358,9 +409,20 @@ export default function ScriptPage() {
               </span>
             </p>
           )}
+          {noteCount > 0 && (coverOn || recallSum.known + recallSum.notYet > 0) && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted print:hidden" data-testid="recall-summary">
+              <Brain size={15} className="text-subject" aria-hidden="true" />
+              <span>
+                Umím {recallSum.known} z {plural(recallSum.total, WORDS.section)}
+                {recallSum.examOnly ? ' na zkoušku' : ''}
+                {recallSum.notYet > 0 && <> · ještě ne {recallSum.notYet}</>}
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <BookViewToggle subjectId={subject.id} view="script" />
+          {noteCount > 0 && <CoverToggle />}
           {noteCount > 0 && (
             <div role="group" aria-label="Co zobrazit" className="inline-flex rounded-xl border border-border bg-surface-2 p-1">
               {FILTERS.map((f) => (
@@ -403,7 +465,9 @@ export default function ScriptPage() {
           <ScrollTracker toc={toc} store={store} subjectId={subject.id} stored={subject.scriptPosition} />
           <DesktopToc chapters={chapters} toc={toc} store={store} onJump={jumpTo} examKeys={examKeys} hlCounts={hlCounts} />
 
-          <article className={`prose-width min-w-0 flex-1 ${filter === 'exam' ? 'script-filter-exam' : ''}`}>
+          <article
+            className={`prose-width min-w-0 flex-1 ${filter === 'exam' ? 'script-filter-exam' : ''} ${filter === 'notYet' ? 'script-filter-notyet' : ''}`}
+          >
             <HighlightTools highlights={highlights?.all ?? NO_HIGHLIGHTS} noteTitle={noteTitle} cardLink={cardLink} />
             {resume && (
               <button
@@ -433,6 +497,11 @@ export default function ScriptPage() {
             </details>
 
             {filter === 'highlights' && <HighlightedList chapters={chapters} highlights={activeHighlights} onJump={jumpToHighlight} />}
+            {filter === 'notYet' && recallSum.known + recallSum.notYet === 0 && (
+              <p className="mb-6 rounded-xl border border-border bg-surface p-3 text-sm text-muted print:hidden">
+                Zatím nemáš nic ohodnoceno. Zapni <strong>Zakrýt</strong> (klávesa Z), vybav si zakrytá slova a na konci sekce dej „Umím“ – ty sekce tady zmizí.
+              </p>
+            )}
             {filter === 'exam' && summary.examSections === 0 && (
               <EmptyState title="Zatím nic není označené „Na zkoušku“.">
                 <p>U poznámky nebo nadpisu klikni na vlaječku na okraji a vyber „Na zkoušku“. Podsekce prioritu zdědí.</p>
@@ -443,11 +512,26 @@ export default function ScriptPage() {
                 key={ch.topic.id}
                 className="script-chapter mb-12"
                 aria-labelledby={ch.anchor}
-                hidden={filter === 'exam' && !ch.sections.some((s) => priorities.perNote.get(s.note.id)?.hasExam)}
+                hidden={
+                  (filter === 'exam' && !ch.sections.some((s) => priorities.perNote.get(s.note.id)?.hasExam)) ||
+                  (filter === 'notYet' && ch.sections.every((s) => recall.notes.get(s.note.id)?.allKnown))
+                }
               >
-                <h2 id={ch.anchor} className="mb-5 scroll-mt-6 border-b-2 border-subject pb-2 text-2xl font-bold tracking-tight">
-                  {ch.topic.name}
-                </h2>
+                <div className="mb-5 flex items-end justify-between gap-3 border-b-2 border-subject pb-2">
+                  <h2 id={ch.anchor} className="scroll-mt-6 text-2xl font-bold tracking-tight">
+                    {ch.topic.name}
+                  </h2>
+                  <button
+                    type="button"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-muted hover:bg-surface-2 hover:text-text print:hidden"
+                    title="Přepracovat do nové podoby (prompt pro Clauda)"
+                    aria-label={`Přepracovat okruh ${ch.topic.name} do nové podoby`}
+                    onClick={() => setRework(ch)}
+                  >
+                    <WandSparkles size={15} aria-hidden="true" />
+                    <span className="hidden sm:inline">Přepracovat do nové podoby</span>
+                  </button>
+                </div>
                 {ch.sections.map((s) => (
                   <NoteSection
                     key={s.note.id}
@@ -456,7 +540,9 @@ export default function ScriptPage() {
                     topicId={ch.topic.id}
                     highlights={highlights?.get(s.note.id) ?? NO_HIGHLIGHTS}
                     marks={priorities.perNote.get(s.note.id)}
+                    recall={recall.notes.get(s.note.id)}
                     examOnly={filter === 'exam'}
+                    notYetOnly={filter === 'notYet'}
                     visible={renderAll || !IO_SUPPORTED || (imagesReady && rendered.has(s.note.id))}
                     observer={observer}
                   />
@@ -465,6 +551,11 @@ export default function ScriptPage() {
             ))}
           </article>
         </div>
+      )}
+      {rework && (
+        <Suspense fallback={null}>
+          <ReworkDialog subjectName={subject.name} topicName={rework.topic.name} notes={reworkNotes} onClose={() => setRework(null)} />
+        </Suspense>
       )}
     </div>
   );
@@ -551,6 +642,7 @@ function ScrollTracker({ toc, store, subjectId, stored }: { toc: ScriptTocEntry[
 }
 
 const NO_MARKS: NoteMarks = { sig: '', sections: [], own: new Map(), effective: new Map(), hasExam: false };
+const NO_RECALL: NoteRecall = { sig: '', units: [], status: new Map(), allKnown: false };
 
 /** Poznámka jako podkapitola; dokud se nevykreslí, drží odhadnutou výšku. */
 const NoteSection = memo(
@@ -560,7 +652,9 @@ const NoteSection = memo(
     topicId,
     highlights,
     marks = NO_MARKS,
+    recall = NO_RECALL,
     examOnly,
+    notYetOnly,
     visible,
     observer,
   }: {
@@ -569,17 +663,21 @@ const NoteSection = memo(
     topicId: string;
     highlights: readonly Highlight[];
     marks?: NoteMarks;
+    recall?: NoteRecall;
     examOnly: boolean;
+    notYetOnly: boolean;
     visible: boolean;
     observer: IntersectionObserver | null;
   }) {
     const { note } = section;
     const ref = useRef<HTMLDivElement>(null);
     const [skippedOpen, setSkippedOpen] = useState(false);
+    const [showPrevious, setShowPrevious] = useState(false);
+    const previous = showPrevious ? note.previousContent : undefined;
     const noteInfo = marks.sections[0];
     const ownNote = noteInfo ? marks.own.get(noteInfo.key) : undefined;
     const collapsed = ownNote === 'skip' && !skippedOpen;
-    const hidden = examOnly && !marks.hasExam;
+    const hidden = (examOnly && !marks.hasExam) || (notYetOnly && recall.allKnown);
     useEffect(() => {
       const el = ref.current;
       if (visible || collapsed || hidden || !el || !observer) return;
@@ -600,6 +698,7 @@ const NoteSection = memo(
             {ownNote === 'exam' && <span className="script-exam-label">Na zkoušku</span>}
           </h3>
           <div className="flex shrink-0 items-center gap-0.5 self-center">
+            {note.previousContent !== undefined && <PreviousToggle note={note} on={showPrevious} onToggle={() => setShowPrevious((v) => !v)} />}
             {noteInfo && <PriorityControl section={noteInfo} own={ownNote} effective={marks.effective.get(noteInfo.key) ?? null} />}
             <Link
               to={`/subjects/${subjectId}/topics/${topicId}/notes/${note.id}`}
@@ -622,20 +721,26 @@ const NoteSection = memo(
             {skippedOpen ? 'Sbalit (nepotřebuju)' : 'Sbaleno – nepotřebuju. Zobrazit'}
           </button>
         )}
+        {previous !== undefined && !collapsed && <PreviousContent note={note} />}
         {!collapsed && (
           <div
             ref={ref}
+            hidden={previous !== undefined}
             data-note={note.id}
             className={visible ? 'script-note-body' : undefined}
             style={visible ? ({ '--script-est': `${estimateSectionHeight(note.content)}px` } as CSSProperties) : { minHeight: estimateSectionHeight(note.content) }}
           >
             {visible && (
               <SectionDecorations sections={marks.sections} own={marks.own} effective={marks.effective}>
-                <HighlightLayer noteId={note.id} content={note.content} highlights={highlights}>
-                  <Markdown className="text-[17px]" headingIdPrefix={section.headingPrefix}>
-                    {note.content}
-                  </Markdown>
-                </HighlightLayer>
+                <RecallDecorations units={recall.units} status={recall.status}>
+                  <CoverLayer content={note.content}>
+                    <HighlightLayer noteId={note.id} content={note.content} highlights={highlights}>
+                      <Markdown className="text-[17px]" headingIdPrefix={section.headingPrefix}>
+                        {note.content}
+                      </Markdown>
+                    </HighlightLayer>
+                  </CoverLayer>
+                </RecallDecorations>
               </SectionDecorations>
             )}
           </div>
@@ -651,7 +756,9 @@ const NoteSection = memo(
     prev.topicId === next.topicId &&
     prev.highlights === next.highlights &&
     (prev.marks?.sig ?? '') === (next.marks?.sig ?? '') &&
+    (prev.recall?.sig ?? '') === (next.recall?.sig ?? '') &&
     prev.examOnly === next.examOnly &&
+    prev.notYetOnly === next.notYetOnly &&
     prev.visible === next.visible &&
     prev.observer === next.observer,
 );

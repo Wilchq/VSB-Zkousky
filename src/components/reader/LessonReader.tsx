@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CoverLayer } from '../cover/CoverLayer';
+import { CoverToggle } from '../cover/CoverToggle';
+import { useCoverShortcut } from '../cover/useCoverShortcut';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, List, Lock, Type, X } from 'lucide-react';
@@ -40,6 +43,7 @@ const isTyping = (t: HTMLElement) => t.isContentEditable || ['INPUT', 'TEXTAREA'
 
 /** Čtečka lekce (zadání v3, sekce 3.5 a 5): stránky, obsah, sazba, interaktivní bloky. */
 export function LessonReader({ view, pageNumber, onGo, mode, onClose }: LessonReaderProps) {
+  useCoverShortcut();
   const { lesson, subject } = view;
   const fontSize = useSettingsStore((s) => s.settings.readerFontSize ?? 18);
   const font = useSettingsStore((s) => s.settings.readerFont ?? 'sans');
@@ -173,6 +177,7 @@ export function LessonReader({ view, pageNumber, onGo, mode, onClose }: LessonRe
             <List size={18} aria-hidden="true" />
             <span className="hidden sm:inline">Obsah</span>
           </button>
+          {page.kind === 'content' && <CoverToggle size="sm" className="shrink-0" />}
           <button type="button" className={buttonClass('ghost', 'sm', 'shrink-0')} onClick={() => setTypeOpen(true)} title="Nastavení písma" aria-label="Nastavení písma">
             <Type size={18} aria-hidden="true" />
             <span aria-hidden="true">Aa</span>
@@ -207,7 +212,7 @@ export function LessonReader({ view, pageNumber, onGo, mode, onClose }: LessonRe
 
           {page.kind === 'intro' && <LessonIntro view={view} style={style} onStart={() => go(2)} />}
           {page.kind === 'content' && (
-            <div key={`${page.index}-${flash}`} className={`reader-blocks ${flash ? 'reader-flash' : ''}`}>
+            <CoverLayer key={`${page.index}-${flash}`} content={JSON.stringify(pages[page.index].blocks)} className={`reader-blocks ${flash ? 'reader-flash' : ''}`}>
               {pages[page.index].blocks.map((block, i) => {
                 const key = blockKey(pages[page.index], i, block);
                 return (
@@ -221,7 +226,7 @@ export function LessonReader({ view, pageNumber, onGo, mode, onClose }: LessonRe
                   />
                 );
               })}
-            </div>
+            </CoverLayer>
           )}
           {page.kind === 'end' && <LessonEnd view={view} style={style} cardCount={cardCount} responses={responses} onGo={go} mode={mode} />}
 

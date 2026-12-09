@@ -87,25 +87,30 @@ export interface SectionMarkUpdate {
   lost: boolean;
 }
 
+/** Uložený řádek ukotvený k sekci podle nadpisu (priorita, stav vybavování). */
+export interface AnchoredSectionRow {
+  id: string;
+  slug: string;
+  heading: string;
+  index: number;
+  lost?: boolean;
+}
+
 /**
- * Přiřadí uložené priority sekcím poznámky. Nadpis se hledá podle slugu (při více stejných nejbližší
- * k původnímu pořadí), přejmenovaný nadpis podle pořadí, pokud na jeho místě není jiný označený nadpis.
- * Nenalezená priorita se nemaže, jen se označí jako ztracená (a vrátí se, když se nadpis vrátí).
+ * Přiřadí uložené řádky sekcím poznámky. Nadpis se hledá podle slugu (při více stejných nejbližší
+ * k původnímu pořadí), přejmenovaný nadpis podle pořadí, pokud na jeho místě není jiný uložený nadpis.
+ * Nenalezený řádek se nemaže, jen se označí jako ztracený (a vrátí se, když se nadpis vrátí).
  */
-export function placeSectionMarks(
-  sections: readonly NoteSectionInfo[],
-  marks: readonly SectionMark[],
-): { own: Map<string, SectionPriority>; updates: SectionMarkUpdate[] } {
-  const own = new Map<string, SectionPriority>();
+export function anchorSectionRows(sections: readonly NoteSectionInfo[], rows: readonly AnchoredSectionRow[]): { matched: Map<string, NoteSectionInfo>; updates: SectionMarkUpdate[] } {
   const updates: SectionMarkUpdate[] = [];
   const headings = sections.filter((s) => s.index >= 0);
   const claimed = new Set<string>();
-  const matched = new Map<string, NoteSectionInfo>();
+  const matchedHeading = new Map<string, NoteSectionInfo>();
   const root = sections.find((s) => s.index < 0);
 
-  const headingMarks = marks.filter((m) => m.slug !== '');
+  const headingRows = rows.filter((m) => m.slug !== '');
   // 1) podle slugu
-  for (const m of headingMarks) {
+  for (const m of headingRows) {
     let best: NoteSectionInfo | undefined;
     for (const s of headings) {
       if (s.slug !== m.slug || claimed.has(s.key)) continue;
@@ -113,30 +118,45 @@ export function placeSectionMarks(
     }
     if (best) {
       claimed.add(best.key);
-      matched.set(m.id, best);
+      matchedHeading.set(m.id, best);
     }
   }
-  // 2) přejmenovaný nadpis: stejné pořadí, pokud ho nezabrala jiná priorita
-  const slugsInUse = new Set(headingMarks.map((m) => m.slug));
-  for (const m of headingMarks) {
-    if (matched.has(m.id)) continue;
+  // 2) přejmenovaný nadpis: stejné pořadí, pokud ho nezabral jiný řádek
+  const slugsInUse = new Set(headingRows.map((m) => m.slug));
+  for (const m of headingRows) {
+    if (matchedHeading.has(m.id)) continue;
     const s = headings[m.index];
     if (s && !claimed.has(s.key) && !slugsInUse.has(s.slug)) {
       claimed.add(s.key);
-      matched.set(m.id, s);
+      matchedHeading.set(m.id, s);
     }
   }
 
-  for (const m of marks) {
-    const s = m.slug === '' ? root : matched.get(m.id);
+  const matched = new Map<string, NoteSectionInfo>();
+  for (const m of rows) {
+    const s = m.slug === '' ? root : matchedHeading.get(m.id);
     if (!s) {
       if (!m.lost) updates.push({ id: m.id, lost: true });
       continue;
     }
-    own.set(s.key, m.priority);
+    matched.set(m.id, s);
     if (m.slug !== '' && (m.slug !== s.slug || m.heading !== s.heading || m.index !== s.index || m.lost)) {
       updates.push({ id: m.id, slug: s.slug, heading: s.heading, index: s.index, lost: false });
     } else if (m.lost) updates.push({ id: m.id, lost: false });
+  }
+  return { matched, updates };
+}
+
+/** Priority sekcí poznámky po ukotvení (anchorSectionRows) a změny k uložení. */
+export function placeSectionMarks(
+  sections: readonly NoteSectionInfo[],
+  marks: readonly SectionMark[],
+): { own: Map<string, SectionPriority>; updates: SectionMarkUpdate[] } {
+  const { matched, updates } = anchorSectionRows(sections, marks);
+  const own = new Map<string, SectionPriority>();
+  for (const m of marks) {
+    const s = matched.get(m.id);
+    if (s) own.set(s.key, m.priority);
   }
   return { own, updates };
 }

@@ -8,6 +8,7 @@ import type {
   BlockResponse,
   Highlight,
   SectionMark,
+  SectionState,
   Lesson,
   LessonActivity,
   LessonProgress,
@@ -53,6 +54,7 @@ export interface BackupData {
   lessonActivity: LessonActivity[];
   highlights: Highlight[];
   sectionMarks: SectionMark[];
+  sectionStates: SectionState[];
   mapNodes: MapNode[];
   mapEdges: MapEdge[];
   mapResults: MapResult[];
@@ -86,6 +88,7 @@ export const BACKUP_TABLES = [
   'lessonActivity',
   'highlights',
   'sectionMarks',
+  'sectionStates',
   'mapNodes',
   'mapEdges',
   'mapResults',
@@ -139,6 +142,8 @@ const noteSchema = z.object({
   source: optStr,
   imageRefs: z.array(z.string()),
   updatedAt: z.number(),
+  previousContent: optStr,
+  previousAt: z.number().optional(),
 });
 
 const cardBase = {
@@ -363,6 +368,17 @@ const sectionMarkSchema = z.object({
   updatedAt: z.number(),
 });
 
+const sectionStateSchema = z.object({
+  id: z.string(),
+  noteId: z.string(),
+  slug: z.string(),
+  heading: z.string(),
+  index: z.number(),
+  status: z.enum(['known', 'notYet']),
+  lost: z.boolean().optional(),
+  updatedAt: z.number(),
+});
+
 const mapOriginSchema = z.enum(['auto', 'import', 'manual']);
 const mapLinkSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('lesson'), lessonId: z.string(), pageId: z.string().optional() }),
@@ -431,6 +447,7 @@ const backupDataSchema = z.object({
   lessonActivity: z.array(lessonActivitySchema),
   highlights: z.array(highlightSchema),
   sectionMarks: z.array(sectionMarkSchema),
+  sectionStates: z.array(sectionStateSchema),
   mapNodes: z.array(mapNodeSchema),
   mapEdges: z.array(mapEdgeSchema),
   mapResults: z.array(mapResultSchema),
@@ -487,6 +504,11 @@ export const BACKUP_MIGRATIONS: Record<number, BackupMigration> = {
     mapNodes: [],
     mapEdges: [],
     mapResults: [],
+  }),
+  // 6 → 7: režim zakrytí – prázdná tabulka stavů sekcí, poznámky se nemění (previousContent je nepovinné).
+  6: (data) => ({
+    ...data,
+    sectionStates: [],
   }),
 };
 

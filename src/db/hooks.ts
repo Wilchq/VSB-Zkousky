@@ -4,7 +4,7 @@ import { db } from './db';
 import { buildSubjectOverviews, type SubjectOverview } from '../lib/overview';
 import { computeStreaks, topicRows, weakestTopics, type TopicRow } from '../lib/stats';
 import { addDays } from '../lib/studyDay';
-import type { BlockResponse, Card, ExamAttempt, Highlight, SectionMark, Lesson, LessonProgress, MapEdge, MapNode, MapResult, Note, ReviewState, Subject, Topic } from '../lib/model';
+import type { BlockResponse, Card, ExamAttempt, Highlight, SectionMark, SectionState, Lesson, LessonProgress, MapEdge, MapNode, MapResult, Note, ReviewState, Subject, Topic } from '../lib/model';
 import { buildSubjectBook, type SubjectBook } from '../lib/lesson/book';
 import type { ExamRunState, QuizRunState } from '../lib/practiceRun';
 import { loadExamRun, loadQuizRun } from './repo/practice';
@@ -286,6 +286,12 @@ export function useNoteHighlights(noteIds: readonly string[]): { get: (noteId: s
     for (const noteId of [...cache.keys()]) if (!grouped.has(noteId)) cache.delete(noteId);
     return { get: (noteId: string) => cache.get(noteId) ?? NO_HIGHLIGHTS, all };
   }, [key, cache]);
+}
+
+/** Stavy vybavování sekcí poznámek (režim zakrytí: Umím / Ještě ne). */
+export function useSectionStates(noteIds: readonly string[]): SectionState[] | undefined {
+  const key = noteIds.join(',');
+  return useLiveQuery(() => db.sectionStates.where('noteId').anyOf(key ? key.split(',') : []).toArray(), [key]);
 }
 
 /** Priority sekcí poznámek (vymezení na zkoušku). */

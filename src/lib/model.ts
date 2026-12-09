@@ -84,6 +84,22 @@ export interface Highlight {
 export type SectionPriority = 'exam' | 'minor' | 'skip';
 
 /** Priorita sekce poznámky (celá poznámka nebo nadpis ## / ### v ní). */
+/** Stav sekce v režimu zakrytí: umím / ještě ne. */
+export type SectionRecall = 'known' | 'notYet';
+
+/** Stav vybavování sekce skript (ukotvení stejně jako SectionMark – podle nadpisu). */
+export interface SectionState {
+  id: string;
+  noteId: string;
+  /** '' = celá poznámka, jinak slug textu nadpisu. */
+  slug: string;
+  heading: string;
+  index: number;
+  status: SectionRecall;
+  lost?: boolean;
+  updatedAt: number;
+}
+
 export interface SectionMark {
   id: string;
   noteId: string;
@@ -118,6 +134,10 @@ export interface Note {
   /** Id obrázků použitých v obsahu (počítá collectImageRefs). */
   imageRefs: string[];
   updatedAt: number;
+  /** Znění před posledním přepracováním importem (přepínač „Původní znění“). */
+  previousContent?: string;
+  /** Kdy se znění změnilo (ms). */
+  previousAt?: number;
 }
 
 /** Obrázek zobrazený u otázky karty. */

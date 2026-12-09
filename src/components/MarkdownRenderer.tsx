@@ -13,6 +13,18 @@ import { StoredImage } from './images/StoredImage';
 import { CodeBlock } from './CodeBlock';
 import { safeLinkUrl } from '../lib/course/url';
 import { languageFromClassName } from '../lib/codeLanguage';
+import { CALLOUT_LABELS, isCalloutType, rehypeCallouts, type CalloutType } from '../lib/markdownCallouts';
+import { rehypeCloze } from '../lib/markdownCloze';
+import { AlertTriangle, Boxes, BookMarked, FlaskConical, Lightbulb, Shuffle, type LucideIcon } from 'lucide-react';
+
+const CALLOUT_ICONS: Record<CalloutType, LucideIcon> = {
+  kostka: Boxes,
+  definice: BookMarked,
+  priklad: FlaskConical,
+  nesplest: Shuffle,
+  pomucka: Lightbulb,
+  pozor: AlertTriangle,
+};
 
 /**
  * Odkazy jen http(s) (jinak se vykreslí jako text); obrázky: interní `obrazek:<id>`,
@@ -90,6 +102,22 @@ const BLOCK_COMPONENTS: Components = {
     const language = languageFromClassName(Array.isArray(className) ? className.map(String) : typeof className === 'string' ? className : undefined);
     return <CodeBlock code={hastText(code).replace(/\n$/, '')} language={language} />;
   },
+  aside: ({ node, children }) => {
+    const type = String(node?.properties?.dataCallout ?? '');
+    if (!isCalloutType(type)) return <aside>{children}</aside>;
+    const Icon = CALLOUT_ICONS[type];
+    const title = typeof node?.properties?.dataTitle === 'string' ? node.properties.dataTitle : CALLOUT_LABELS[type];
+    return (
+      <aside className="md-callout" data-callout={type}>
+        {/* Nadpis boxu nepatří do textu poznámky (ukotvení zvýraznění). */}
+        <p className="md-callout-title" data-hl-ignore="">
+          <Icon size={16} aria-hidden="true" />
+          {title}
+        </p>
+        {children}
+      </aside>
+    );
+  },
   table: ({ children }) => (
     <div className="md-table">
       <table>{children}</table>
@@ -98,7 +126,8 @@ const BLOCK_COMPONENTS: Components = {
 };
 
 const REMARK_PLUGINS: Options['remarkPlugins'] = [remarkGfm, remarkMath];
-const REHYPE_PLUGINS: Options['rehypePlugins'] = [[rehypeKatex, { throwOnError: false, strict: false }]];
+// Boxy a místa k vybavení před KaTeX (vzorce zůstanou beze změny).
+const REHYPE_PLUGINS: Options['rehypePlugins'] = [rehypeCallouts, rehypeCloze, [rehypeKatex, { throwOnError: false, strict: false }]];
 /** S kotvami nadpisů: sekce ## / ### obalené do <section data-sec-line> (priority sekcí ve skriptech). */
 const REHYPE_PLUGINS_SECTIONS: Options['rehypePlugins'] = [...REHYPE_PLUGINS, rehypeSections];
 

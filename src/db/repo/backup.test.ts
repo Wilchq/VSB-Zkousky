@@ -203,6 +203,8 @@ describe('upgrade databáze 4 → 5', () => {
     expect(await upgraded.subjects.where('kind').equals('subject').count()).toBe(2);
     expect(await upgraded.subjects.where('kind').equals('course').count()).toBe(0);
     expect(await upgraded.highlights.count()).toBe(1);
+    // Verze 7: prázdná tabulka stavů sekcí.
+    expect(await upgraded.sectionStates.count()).toBe(0);
     upgraded.close();
     await upgraded.delete();
   });

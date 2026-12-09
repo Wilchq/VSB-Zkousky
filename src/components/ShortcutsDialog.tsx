@@ -9,6 +9,13 @@ interface Group {
 const GROUPS: Group[] = [
   { title: 'Kdekoli', items: [[['?'], 'Tento přehled klávesových zkratek']] },
   {
+    title: 'Čtení (skripta, okruh, lekce)',
+    items: [
+      [['Z'], 'Zakrýt klíčová slova / zobrazit vše'],
+      [['Enter'], 'Odkrýt zakryté místo (nebo klik)'],
+    ],
+  },
+  {
     title: 'Opakování kartiček',
     items: [
       [['Mezerník', 'Enter'], 'Otočit kartu / ukázat odpověď'],
