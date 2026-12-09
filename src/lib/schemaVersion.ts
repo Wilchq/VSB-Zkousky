@@ -7,6 +7,7 @@
  * 3 – Učebnice (lessons, lessonProgress, blockResponses, lessonActivity, Card.lessonId),
  * 4 – zvýrazňování a priority sekcí ve skriptech (highlights, sectionMarks),
  * 5 – Kurzy (Subject.kind = subject | course, Subject.course s údaji kurzu),
- * 6 – myšlenková mapa (mapNodes, mapEdges, mapResults).
+ * 6 – myšlenková mapa (mapNodes, mapEdges, mapResults),
+ * 7 – režim zakrytí ve skriptech (sectionStates, Note.previousContent).
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;

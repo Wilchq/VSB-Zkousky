@@ -138,6 +138,15 @@ export async function applyMergePlan(
           imageRefs: collectImageRefs(np.content),
           updatedAt: now,
         };
+        // Původní znění se při změně obsahu uloží (přepínač „Původní znění“), nic se neztratí.
+        if (existing && existing.content !== np.content) {
+          note.previousContent = existing.content;
+          note.previousAt = now;
+        } else if (existing?.previousContent !== undefined) {
+          note.previousContent = existing.previousContent;
+          note.previousAt = existing.previousAt;
+        }
+        if (note.previousContent) note.imageRefs = collectImageRefs(np.content, note.previousContent);
         await db.notes.put(note);
       }
 

@@ -67,6 +67,24 @@ function ImportPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [plan, setPlan] = useState<MergePlan | null>(null);
+  // Odhad zvýraznění, která po aktualizaci poznámek přestanou sedět (platí jen pro tento plán).
+  const [lostHighlights, setLostHighlights] = useState<{ plan: MergePlan; count: number } | null>(null);
+  useEffect(() => {
+    if (!plan) return;
+    const updated = new Map(plan.topics.flatMap((t) => t.notes.filter((n) => n.action === 'update' && n.existingId).map((n) => [n.existingId as string, n.content] as const)));
+    if (updated.size === 0) return;
+    let alive = true;
+    void (async () => {
+      const [{ estimateLostHighlights }, highlights] = await Promise.all([
+        import('../lib/scriptRework'),
+        db.highlights.where('noteId').anyOf([...updated.keys()]).toArray(),
+      ]);
+      if (alive) setLostHighlights({ plan, count: estimateLostHighlights(highlights, updated) });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [plan]);
   const [done, setDone] = useState<ApplyResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [pkg, setPkg] = useState<PackageState | null>(null);
@@ -526,7 +544,7 @@ function ImportPage() {
           <>
             <MessageList title="Chyby – import nelze provést" items={plan.errors} tone="error" />
             <h2 className="text-lg font-bold">Náhled importu</h2>
-            <ImportPreview plan={plan} />
+            <ImportPreview plan={plan} lostHighlights={lostHighlights?.plan === plan ? lostHighlights.count : undefined} />
             {plan.errors.length > 0 ? null : planHasChanges(plan) ? (
               <button type="button" className={buttonClass('primary', 'lg', 'w-full sm:w-auto')} disabled={busy} onClick={() => void doImport()}>
                 Importovat

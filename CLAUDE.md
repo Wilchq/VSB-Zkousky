@@ -50,7 +50,8 @@ Před každým pushem: `typecheck`, `lint`, `test`, `validate:content`, `build`.
 src/
   lib/          čistá logika bez Reactu a Dexie (srs, queue, import/{schema,parse,merge}, csv,
                 backup, stats, studyDay, grading, plural, normalize, shuffle, format, cloze,
-                toc, script = skripta: obsah přes okruhy a pozice čtení, codeLanguage = jazyk bloku kódu);
+                toc, script = skripta: obsah přes okruhy a pozice čtení, markdownCallouts / markdownCloze = boxy a {{…}},
+                recall = režim Zakrýt a Umím / Ještě ne, scriptRework = Přepracovat do nové podoby, codeLanguage = jazyk bloku kódu);
                 lib/course/ = kurzy (url = odkazy jen http(s), zdroj „Název – URL“; kind = oddělení od předmětů;
                 prompt = Nový kurz a Doplnit modul);
                 lib/lesson/ = cesta učení, stránky čtečky, bloky a odpovědi, odhad času,
@@ -104,7 +105,7 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   stránky (překresluje se jen obsah vlevo), sekce jsou `memo`, aktuální sekce se hledá půlením, rozměry obrázků
   se načtou předem (`primeImageMeta`). `MarkdownRenderer` výstup memoizuje – nikdy v něm nevytvářet komponenty
   při každém renderu (obrázky by se odpojily a ztratily výšku). Prvky, které se nemají tisknout, mají `print:hidden`.
-  Prompt „Skripta z prezentace“ (`SCRIPT_PROMPT`) je text od uživatele – neměnit bez jeho přání.
+  Prompt „Skripta z prezentace“ (`SCRIPT_PROMPT`, pravidla psaní `SCRIPT_WRITING_RULES`) je text od uživatele – neměnit bez jeho přání.
 - **Kurzy**: kurz = `Subject` s `kind: 'course'` (předmět `kind: 'subject'`, index od DB v5) a údaji v `Subject.course`
   (`variant`, `description`, `goals`, `sources`, `inReview`) – neindexované pole předmětu, maže se a zálohuje s ním.
   Import verze 4: objekt `kurz` v kořeni = soubor je kurz (`buildMergePlan` → `plan.subject.kind`, `plan.course`
@@ -170,6 +171,23 @@ balicky/        (mimo git) rozpracované a zabalené balíčky – cesta B
   = `HighlightedList` (nadpis sekce u zvýraznění = `Highlight.heading`, doplní ho `HighlightLayer`), skok na zvýraznění
   přes `scrollToHighlight` (poznámku nejdřív vykreslí). „Udělat kartu“ otevře `cards/new?answer=…&back=…`
   (editor karty bere `question`, `answer`, `source`, `back`, `backLabel`; `back` jen interní cesta).
+- **Boxy a `{{…}}` v Markdownu** (všude, kde je `<Markdown>`): rehype pluginy v `MarkdownRenderer` v pořadí
+  `rehypeCallouts` (`lib/markdownCallouts.ts` – citace začínající `[!typ]` → `aside.md-callout[data-callout]`, typy jen
+  z `CALLOUT_TYPES`: kostka, definice, priklad, nesplest, pomucka, pozor; neznámý typ = citace), `rehypeCloze`
+  (`lib/markdownCloze.ts` – `{{odpověď}}` / `{{odpověď::nápověda}}` → `span.md-cloze[data-hint]`, ne v kódu a vzorcích),
+  KaTeX, sekce. Popisek boxu má `data-hl-ignore`. Barvy boxů jen v `index.css` (`--c` podle typu, světlé i `.dark`, tisk).
+- **Režim Zakrýt** (skripta, čtení okruhu, lekce): stav `store/cover.ts`, klávesa Z `useCoverShortcut`, tlačítko `CoverToggle`.
+  `CoverLayer` jen přidává atributy (`data-cover`, `data-revealed`, `tabindex`, `role`) – Markdown se znovu nevykresluje,
+  zvýraznění zůstanou. Co zakrýt určuje `coverStrategy` (`lib/recall.ts`): `{{…}}`, jinak tučné pojmy a sloupce tabulek
+  kromě prvního (`COVER_SELECTORS`). **Umím / Ještě ne** = tabulka `sectionStates` (DB v7, `db/repo/sectionStates.ts`),
+  jednotky `recallUnits` (## nadpisy, jinak ###, jinak celá poznámka), ukotvení jako priority (`anchorSectionRows`
+  v `lib/sections.ts`, `placeSectionStates`), tlačítka vkládá `RecallDecorations` portálem; souhrn `recallSummary`
+  (jen sekce na zkoušku, pokud nějaké jsou), filtr „Jen ještě neumím“. Mazání poznámky maže i `sectionStates`.
+- **Přepracovat do nové podoby** (okruh ve skriptech): `ReworkDialog` (líně) → `buildReworkPrompt` (`lib/scriptRework.ts`,
+  pravidla `SCRIPT_WRITING_RULES` sdílená se „Skripta z prezentace“, id poznámky = `sourceKey ?? id`). Plán sloučení
+  páruje ruční poznámku i podle vlastního id (zůstane ruční). `applyMergePlan` při změně obsahu uloží `Note.previousContent`
+  / `previousAt` (přepínač „Původní znění“, `components/script/PreviousVersion.tsx`; `imageRefs` počítá i obrázky
+  původního znění). Náhled importu odhadne ztracená zvýraznění (`estimateLostHighlights`).
 - Doplňovačka (`ClozeCard`, `lib/cloze.ts`): `question` = celý text s mezerami, `clozeIndex` = zkoušená mezera (od 1).
   Import ji rozepíše na kartu na mezeru (`importCardToContents`, klíč `id#n`), editor ukládá celou skupinu
   (`saveClozeGroup`), sourozenci (stejný text v okruhu) nejdou ve frontě po sobě (`spreadSiblings`).

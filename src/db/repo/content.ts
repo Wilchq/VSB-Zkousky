@@ -106,7 +106,8 @@ export async function saveNote(
         title: input.title.trim(),
         content: input.content,
         source: input.source?.trim() || undefined,
-        imageRefs,
+        // Obrázky původního znění zůstávají, dokud je přepínač „Původní znění“ může ukázat.
+        imageRefs: before?.previousContent ? collectImageRefs(input.content, before.previousContent) : imageRefs,
         updatedAt: now,
       });
       await deleteUnusedImages(db, before?.imageRefs ?? []);
@@ -161,11 +162,12 @@ async function unlinkMapContent(db: AppDB, contentIds: string[]): Promise<void> 
     });
 }
 
-/** Zvýraznění a priority sekcí smazaných poznámek (volá se ve stejné transakci jako mazání poznámky). */
+/** Zvýraznění, priority a stavy sekcí smazaných poznámek (volá se ve stejné transakci jako mazání poznámky). */
 async function deleteNoteMarks(db: AppDB, noteIds: string[]): Promise<void> {
   if (noteIds.length === 0) return;
   await db.highlights.where('noteId').anyOf(noteIds).delete();
   await db.sectionMarks.where('noteId').anyOf(noteIds).delete();
+  await db.sectionStates.where('noteId').anyOf(noteIds).delete();
 }
 
 /* ---------- Karty ---------- */
@@ -302,6 +304,7 @@ const CASCADE_TABLES = (db: AppDB) => [
   db.lessonActivity,
   db.highlights,
   db.sectionMarks,
+  db.sectionStates,
   db.mapNodes,
   db.mapEdges,
   db.mapResults,

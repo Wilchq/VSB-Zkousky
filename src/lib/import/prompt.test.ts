@@ -70,7 +70,12 @@ describe('prompty pro AI', () => {
     expect(r.errors).toEqual([]);
     expect(r.data?.okruhy[0]).toMatchObject({ nazev: '03 – Vesmír a jeho míry', karty: [] });
     expect(r.data?.okruhy[0].poznamky?.[0]).toMatchObject({ id: 'zgeo-p03-1', zdroj: 'Přednáška 3, snímky 4–6' });
-    expect(r.data?.okruhy[0].poznamky?.[0]?.obsah).toContain('| 1 AU | 150 mil. km |');
+    const obsah = r.data?.okruhy[0].poznamky?.[0]?.obsah ?? '';
+    expect(obsah.startsWith('> [!kostka]\n> ')).toBe(true);
+    expect(obsah).toContain('| AU | {{150 mil. km}} |');
+    for (const rule of ['> [!definice]', '> [!priklad]', '> [!nesplest]', '> [!pomucka]', 'TABULKA', '{{odpověď::nápověda}}', 'nikdy celé věty']) {
+      expect(SCRIPT_PROMPT).toContain(rule);
+    }
   });
   it('„Myšlenková mapa“: pravidla ze zadání, platná ukázka verze 5 a osnova na konci', () => {
     expect(MAP_PROMPT_TEMPLATE).toContain('20–60 uzlů');

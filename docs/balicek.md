@@ -18,7 +18,7 @@ biologie-prednaska-02.zip
 |---|---|---|
 | **Balíček s obrázky** | poznámky, karty a obrázky po okruzích | rychlé opakování, látka na zapamatování |
 | **Učebnice (lekce)** | lekce ke čtení po stránkách s otázkami na porozumění + karty navázané na lekce | výklad, kterému chceš rozumět |
-| **Skripta z prezentace** | jedna přednáška = jeden okruh (`"nazev": "03 – Téma"`) s 3–8 poznámkami souvislého textu, bez karet a lekcí; formát verze 2, s obrázky ZIP, bez nich JSON | rychlé přečtení celé látky (Učebnice → předmět → **Skripta**) |
+| **Skripta z prezentace** | jedna přednáška = jeden okruh (`"nazev": "03 – Téma"`) s 3–8 poznámkami (V kostce, tabulky, boxy, `{{…}}` k zakrytí), bez karet a lekcí; formát verze 2, s obrázky ZIP, bez nich JSON | rychlé přečtení celé látky (Učebnice → předmět → **Skripta**) |
 
 Pro výklad ke čtení použij prompt Učebnice, pro rychlé přečtení celé látky Skripta, pro rychlé karty
 a poznámky Balíček s obrázky. Všechny jsou v `src/lib/import/prompt.ts` (`PACKAGE_PROMPT`, `BOOK_PROMPT`,
@@ -28,6 +28,49 @@ a `#/import/help?tab=skripta`).
 Skripta se skládají z obyčejných poznámek: okruhy v pořadí z detailu předmětu (nové okruhy z importu jdou
 na konec, pořadí jde měnit šipkami), poznámky v okruhu podle `id` s čísly (`zgeo-p03-2` před `zgeo-p03-10`).
 Druhá část dlouhé přednášky se stejným `predmet` a `nazev` okruhu a navazujícími `id` se doplní do stejného okruhu.
+
+### Jak psát skripta, aby se z nich dalo učit
+
+Pravidla jsou v promptu Skripta (`SCRIPT_WRITING_RULES` v `src/lib/import/prompt.ts`) a platí i pro
+ruční poznámky a cestu C:
+
+- Každá poznámka začíná boxem **V kostce** – 1–2 věty, co to je a proč to existuje.
+- Krátké podsekce `###`, odstavce nejvýš ~3 řádky, jedna myšlenka na odstavec, výčty jako odrážky.
+- Srovnání 2+ pojmů = **tabulka** (pojem | podstata / otázka | příklad | další vlastnost; první sloupec = pojem).
+- Přesné definice na zkoušku doslova do boxu **Definice**; definice se společnou kostrou pod sebou ve stejném tvaru.
+- Každý pojem má příklad (box **Příklad** nebo sloupec tabulky) – jen z podkladu, nevymýšlet.
+- Zaměnitelné pojmy do **Nesplést**, oslí můstky do **Pomůcka**, pasti do **Pozor**.
+- Klíčová slova k vybavení do `{{…}}` – 1–3 na odstavec, jen slova nebo krátké fráze, nikdy celé věty;
+  v tabulkách hodnoty, které je potřeba umět. `{{odpověď::nápověda}}` ukáže v režimu Zakrýt nápovědu.
+- Pořád: převzít všechen věcný obsah, nic si nevymýšlet, nic nepřidávat.
+
+Boxy se píšou jako GitHub alerts – první řádek citace je typ, zbytek obsah:
+
+```markdown
+> [!kostka]
+> Mitochondrie je „elektrárna“ buňky – vyrábí ATP, ze kterého buňka bere energii.
+
+> [!nesplest]
+> **Ribozom × Golgiho aparát:** ribozom bílkoviny {{vyrábí}}, Golgiho aparát je jen {{upravuje a třídí}}.
+```
+
+| Typ | Popisek | K čemu |
+|---|---|---|
+| `kostka` | V kostce | co to je a proč (začátek poznámky) |
+| `definice` | Definice | přesné znění na zkoušku |
+| `priklad` | Příklad | konkrétní případ |
+| `nesplest` | Nesplést | rozdíl snadno zaměnitelných pojmů |
+| `pomucka` | Pomůcka | oslí můstek |
+| `pozor` | Pozor | častá chyba, past |
+
+Neznámý typ se zobrazí jako obyčejná citace. Ve skriptech, čtení okruhu i lekcích přepne **Zakrýt** (klávesa Z)
+místa `{{…}}` na rozmazaná (u starého textu bez `{{…}}` tučné pojmy a sloupce tabulek kromě prvního),
+klik nebo Enter je odkryje a na konci sekce jde dát **Umím / Ještě ne**.
+
+**Starší skripta** převede akce **Přepracovat do nové podoby** u okruhu ve Skriptech: zkopíruje prompt s pravidly
+a Markdownem poznámek okruhu (s jejich `id`), Claude text jen přestrukturuje a JSON se importuje – poznámky se
+nahradí podle `id` (i ruční, podle vlastního id), původní znění zůstane u poznámky (přepínač **Původní znění**)
+a náhled importu odhadne, kolik zvýraznění přestane sedět (ta se nesmažou, jsou v panelu „Zvýraznění, která už nesedí“).
 
 Hlavní zásada obou promptů (zadání v3): **vysvětlovat logiku a odvození, ne sepisovat fakta.**
 Poznámky a výklad v pořadí proč → intuice / příklad → přesná definice; Claude zvolí styl předmětu

@@ -15,6 +15,7 @@ import type {
   BlockResponse,
   Highlight,
   SectionMark,
+  SectionState,
   Note,
   ReviewLog,
   ReviewState,
@@ -55,6 +56,7 @@ export type AppDB = Dexie & {
   lessonActivity: EntityTable<LessonActivity, 'id'>;
   highlights: EntityTable<Highlight, 'id'>;
   sectionMarks: EntityTable<SectionMark, 'id'>;
+  sectionStates: EntityTable<SectionState, 'id'>;
   mapNodes: EntityTable<MapNode, 'id'>;
   mapEdges: EntityTable<MapEdge, 'id'>;
   mapResults: EntityTable<MapResult, 'id'>;
@@ -141,7 +143,13 @@ export function createDb(name = DB_NAME): AppDB {
     mapResults: 'id, subjectId, finishedAt',
   });
 
-  // Další verze přidávej sem: db.version(7).stores({ ... }).upgrade(...)
+  // Verze 7 – režim zakrytí ve skriptech: stav sekcí (umím / ještě ne). Nová tabulka; poznámky dostávají
+  // nepovinná neindexovaná pole previousContent / previousAt (bez migrace dat).
+  db.version(7).stores({
+    sectionStates: 'id, noteId',
+  });
+
+  // Další verze přidávej sem: db.version(8).stores({ ... }).upgrade(...)
 
   return db;
 }
@@ -172,6 +180,7 @@ export function allTables(d: AppDB = db) {
     d.lessonActivity,
     d.highlights,
     d.sectionMarks,
+    d.sectionStates,
     d.mapNodes,
     d.mapEdges,
     d.mapResults,

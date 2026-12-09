@@ -63,11 +63,31 @@ se vrátíš na stejné místo ve skriptech.
 
 Ve skriptech má každá poznámka i každý nadpis na okraji vlaječku s prioritou: **Na zkoušku** (výrazný pruh a štítek),
 **Okrajově** (bez označení) a **Nepotřebuju** (sekce se ztlumí a sbalí, jde rozbalit). Podsekce bez vlastní priority
-ji zdědí. Nahoře je filtr **Vše / Jen na zkoušku / Jen zvýrazněné** – poslední ukáže jen zvýrazněné úryvky s okolím
+ji zdědí. Nahoře je filtr **Vše / Jen na zkoušku / Jen ještě neumím / Jen zvýrazněné** – poslední ukáže jen zvýrazněné úryvky s okolím
 a nadpisem sekce, kliknutím skočíš na místo v textu. Obsah vlevo ukazuje tečkou sekce na zkoušku a počet zvýraznění,
 pod názvem předmětu je souhrn („Na zkoušku: 14 z 40 sekcí · 63 zvýraznění“) s odhadem času čtení. Tisk / PDF
 zachová zvýraznění (podbarvení i podtržení rozlišitelné černobíle) a respektuje zvolený filtr. Priority se ukládají
 zvlášť podle nadpisu, takže vydrží i úpravu poznámky nebo přejmenování nadpisu.
+
+## Skripta, ze kterých se učí: boxy a režim Zakrýt
+
+Poznámky můžou obsahovat barevné boxy ve stylu GitHub alerts – řádek `> [!kostka]` a pod ním citovaný text:
+**V kostce** (`kostka`), **Definice** (`definice`), **Příklad** (`priklad`), **Nesplést** (`nesplest`), **Pomůcka**
+(`pomucka`) a **Pozor** (`pozor`). Každý má ikonu a barvu, čte se ve světlém i tmavém režimu a tiskne se. Neznámý typ
+zůstane obyčejnou citací. Tabulky mají zvýrazněné záhlaví, tučný první sloupec, pruhované řádky a na úzké obrazovce
+se posouvají do strany.
+
+Slova v `{{…}}` se zobrazí normálně (jen jemně podtržená). Tlačítko **Zakrýt** (klávesa `Z`) ve skriptech, při čtení
+okruhu i v lekci je rozmaže – vybav si je a kliknutím (nebo Enterem) je odkryj; `{{odpověď::nápověda}}` místo rozmazání
+ukáže nápovědu. U starších poznámek bez `{{…}}` se zakryjí tučné pojmy a všechny sloupce tabulek kromě prvního.
+Zvýraznění zůstávají vidět. Na konci každé sekce je v režimu Zakrýt **Umím / Ještě ne**; stav se ukládá, filtr
+**Jen ještě neumím** ukáže jen to, co ještě nejde, a pod názvem předmětu je souhrn („Umím 40 z 106 sekcí na zkoušku“).
+
+Prompt **Skripta z prezentace** už píše skripta takhle (V kostce na začátku, krátké podsekce, srovnání v tabulkách,
+definice doslova, příklady, `{{…}}` u klíčových slov). Starší skripta převede u okruhu akce **Přepracovat do nové
+podoby**: zkopíruje prompt s textem poznámek, Claude ho jen přestrukturuje a JSON vložíš zpátky – poznámky se nahradí
+podle id, původní znění zůstane (přepínač **Původní znění** u poznámky) a náhled importu předem odhadne, kolik
+zvýraznění přestane sedět.
 
 ## Myšlenková mapa
 

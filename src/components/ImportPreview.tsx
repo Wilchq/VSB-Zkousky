@@ -58,7 +58,7 @@ function StatusBadge({ isNew, newLabel, oldLabel }: { isNew: boolean; newLabel: 
  * Náhled importu: vlevo předmět a strom okruhů s počty, vpravo detail vybraného okruhu.
  * Na úzké obrazovce pod sebou.
  */
-export function ImportPreview({ plan }: { plan: MergePlan }) {
+export function ImportPreview({ plan, lostHighlights }: { plan: MergePlan; lostHighlights?: number }) {
   const [selected, setSelected] = useState(0);
   const t = plan.totals;
   const topic = plan.topics[Math.min(selected, plan.topics.length - 1)];
@@ -104,6 +104,17 @@ export function ImportPreview({ plan }: { plan: MergePlan }) {
           {t.newNotes + t.updatedNotes + t.unchangedNotes > 0 && (
             <p className="text-sm font-medium">
               Poznámky: nové {t.newNotes} · aktualizované {t.updatedNotes} · beze změny {t.unchangedNotes}
+            </p>
+          )}
+          {t.updatedNotes > 0 && (
+            <p className="text-xs text-muted" data-testid="notes-previous">
+              Původní znění aktualizovaných poznámek se uloží (přepínač „Původní znění“ ve skriptech).
+              {lostHighlights !== undefined && lostHighlights > 0 && (
+                <span className="font-medium text-warning" data-testid="lost-highlights">
+                  {' '}
+                  Zvýraznění, která nejspíš přestanou sedět: {lostHighlights} (nesmažou se, ukážou se v panelu „Zvýraznění, která už nesedí“).
+                </span>
+              )}
             </p>
           )}
           {t.newGallery + t.updatedGallery + t.unchangedGallery > 0 && (

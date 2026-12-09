@@ -244,6 +244,9 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
   const subjectTopics = subject ? existing.topics.filter((t) => t.subjectId === subject.id) : [];
   const cardsBySourceKey = new Map(existing.cards.filter((c) => c.sourceKey).map((c) => [c.sourceKey as string, c]));
   const notesBySourceKey = new Map(existing.notes.filter((n) => n.sourceKey).map((n) => [n.sourceKey as string, n]));
+  // Ruční poznámky předmětu podle vlastního id („Přepracovat do nové podoby“ posílá id = sourceKey ?? id).
+  const subjectTopicIds = new Set(subjectTopics.map((t) => t.id));
+  const notesById = new Map(existing.notes.filter((n) => subjectTopicIds.has(n.topicId)).map((n) => [n.id, n]));
   const usedCards = new Set<string>();
   const usedNotes = new Set<string>();
   const usedGallery = new Set<string>();
@@ -348,9 +351,17 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
       const noteContent = rewrite(n.obsah);
       const noteSource = n.zdroj?.trim() || undefined;
       let match: Note | undefined;
+      let byOwnId = false;
       if (n.id) {
         const byKey = notesBySourceKey.get(n.id);
         if (byKey && !usedNotes.has(byKey.id)) match = byKey;
+        else {
+          const byId = notesById.get(n.id);
+          if (byId && !byId.sourceKey && !usedNotes.has(byId.id)) {
+            match = byId;
+            byOwnId = true;
+          }
+        }
       }
       if (!match) {
         const title = normalizeName(n.nadpis);
@@ -364,13 +375,14 @@ export function buildMergePlan(file: ImportFile, existing: ExistingData, options
           match.content === noteContent &&
           (match.source ?? '') === (effectiveSource ?? '') &&
           match.topicId === topicId &&
-          (!n.id || match.sourceKey === n.id);
+          (!n.id || byOwnId || match.sourceKey === n.id);
         plan.notes.push({
           action: unchanged ? 'unchanged' : 'update',
           existingId: match.id,
           title: n.nadpis.trim(),
           content: noteContent,
-          sourceKey: n.id ?? match.sourceKey,
+          // Ruční poznámka spárovaná podle vlastního id zůstane ruční (řazení ve skriptech podle názvu).
+          sourceKey: byOwnId ? match.sourceKey : (n.id ?? match.sourceKey),
           source: effectiveSource,
         });
         if (unchanged) plan.counts.unchangedNotes++;

@@ -14,7 +14,7 @@ export const SAMPLE_BACKUP_DATA: BackupData = {
     },
   ],
   topics: [{ id: 't1', subjectId: 's1', name: 'Buňka', order: 0 }],
-  notes: [{ id: 'n1', topicId: 't1', title: 'N', content: `![Schéma](obrazek:${'a'.repeat(64)})`, imageRefs: ['a'.repeat(64)], updatedAt: 2 }],
+  notes: [{ id: 'n1', topicId: 't1', title: 'N', content: `![Schéma](obrazek:${'a'.repeat(64)})`, imageRefs: ['a'.repeat(64)], updatedAt: 2, previousContent: 'Starší znění', previousAt: 1 }],
   cards: [
     { id: 'c1', topicId: 't1', type: 'flashcard', question: 'Q', answer: 'A', tags: ['a'], starred: true, imageRefs: [], lessonId: 'les1', lessonPageId: 'uvod', createdAt: 3, updatedAt: 3 },
     { id: 'c2', topicId: 't1', type: 'mcq', question: 'Q2', options: ['a', 'b'], correctIndex: 1, tags: [], starred: false, imageRefs: [], sourceKey: 'bio-1', createdAt: 4, updatedAt: 4 },
@@ -88,6 +88,7 @@ export const SAMPLE_BACKUP_DATA: BackupData = {
     { id: 'h2', noteId: 'n1', color: 'red', exact: 'staré', prefix: '', suffix: '', start: 0, lost: true, lostIgnored: true, createdAt: 9, updatedAt: 10 },
   ],
   sectionMarks: [{ id: 'm1', noteId: 'n1', slug: '', heading: 'N', index: -1, priority: 'exam', updatedAt: 9 }],
+  sectionStates: [{ id: 'ss1', noteId: 'n1', slug: 'organely', heading: 'Organely', index: 0, status: 'known', updatedAt: 9 }],
   mapNodes: [
     { id: 'a:t:t1', subjectId: 's1', origin: 'auto', x: 120, y: 40, updatedAt: 9 },
     { id: 'mn1', subjectId: 's1', origin: 'manual', title: 'Energie', description: 'Co buňka spotřebuje.', topicId: 't1', link: { kind: 'note', noteId: 'n1', slug: 'organely' }, linkId: 'n1', updatedAt: 9 },

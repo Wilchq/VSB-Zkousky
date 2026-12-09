@@ -131,8 +131,32 @@ export const PACKAGE_PROMPT = PACKAGE_PROMPT_TEMPLATE.replace('[UKÁZKOVÝ JSON]
 export const BOOK_PROMPT = BOOK_PROMPT_TEMPLATE.replace('[UKÁZKOVÝ JSON]', LESSON_SAMPLE_JSON);
 export const TEXT_PROMPT = TEXT_PROMPT_TEMPLATE.replace('[UKÁZKOVÝ JSON]', TEXT_SAMPLE_JSON);
 /**
+ * Pravidla psaní skript (boxy, tabulky, {{…}} pro režim Zakrýt) – sdílí je „Skripta z prezentace“
+ * i „Přepracovat do nové podoby“ (lib/script/rework).
+ */
+export const SCRIPT_WRITING_RULES = `PSANÍ (skripta se mají dát učit, ne jen číst)
+- Každá poznámka začíná boxem „V kostce“: řádek "> [!kostka]" a pod ním "> " + 1–2 věty,
+  co to je a proč to existuje.
+- Krátké podsekce ###, odstavce nejvýš ~3 řádky, jedna myšlenka na odstavec.
+- Výčty piš jako odrážky.
+- Srovnání 2 a více pojmů = TABULKA se sloupci jako pojem | podstata / otázka | příklad |
+  další vlastnost (první sloupec = pojem).
+- Přesné definice na zkoušku doslova do boxu "> [!definice]". Definice se společnou kostrou
+  dej pod sebe ve stejném tvaru, ať je vidět, čím se liší.
+- Každý pojem má příklad – box "> [!priklad]" nebo sloupec tabulky (z podkladu; když tam
+  žádný není, nevymýšlej ho).
+- Snadno zaměnitelné pojmy do boxu "> [!nesplest]", oslí můstky a pomůcky do "> [!pomucka]",
+  časté chyby a pasti do "> [!pozor]".
+- Box = řádek "> [!typ]", další řádky boxu začínají "> ". Jiné typy boxů nepoužívej.
+- Klíčová slova k vybavení obal do {{…}} (režim Zakrýt je skryje): 1–3 na odstavec, jen slova
+  nebo krátké fráze, nikdy celé věty; v tabulkách hodnoty, které je potřeba umět (ne první
+  sloupec). Nápověda místo zakrytí: {{odpověď::nápověda}}. Pojem, který se definuje, nech
+  **tučně** mimo {{…}}.
+- Vzorce v $…$, do {{…}} je nedávej.`;
+
+/**
  * Prompt „Skripta z prezentace“: jedna přednáška = jeden okruh s poznámkami (formát verze 2, žádné lekce ani karty).
- * Text převzatý od uživatele beze změny.
+ * Text převzatý od uživatele; pravidla psaní (SCRIPT_WRITING_RULES) doplněna na jeho přání.
  */
 export const SCRIPT_PROMPT = `Z přiložené prezentace udělej skripta do mé aplikace VŠB Zkoušky: všechen obsah jako souvislý
 text, logicky seřazený. Žádné lekce, karty ani otázky.
@@ -144,9 +168,8 @@ OBSAH
   nepřidávej z vlastní hlavy. Vynech jen titulní snímek, osnovu, organizační info a opakování.
 - Seřaď to logicky (od základních pojmů k tomu, co na nich staví), ne nutně podle pořadí snímků.
   Duplicity slouč.
-- Piš souvislý text v krátkých odstavcích, ne přepis odrážek. Klíčové pojmy **tučně** při prvním
-  výskytu, hodnoty a srovnání do tabulek, vzorce v $…$.
-- Kde to jde, jednou větou souvislost nebo proč – ale nerozepisuj se, jsou to skripta.
+
+${SCRIPT_WRITING_RULES}
 
 STRUKTURA
 - "verze": 2, "predmet": "[NÁZEV PŘEDMĚTU]" – vždy přesně stejně, podle toho se přednášky
@@ -178,7 +201,7 @@ VÝSTUP
 UKÁZKA
 { "verze": 2, "predmet": "Základy geografie", "okruhy": [ { "nazev": "03 – Vesmír a jeho míry",
   "poznamky": [ { "id": "zgeo-p03-1", "nadpis": "Jednotky vzdálenosti",
-    "obsah": "### Astronomická jednotka\\nPrůměrná vzdálenost Země od Slunce, **1 AU ≈ 150 mil. km**. Hodí se pro vzdálenosti uvnitř sluneční soustavy.\\n\\n| Jednotka | Přibližná hodnota |\\n|---|---|\\n| 1 AU | 150 mil. km |",
+    "obsah": "> [!kostka]\\n> Vesmírné vzdálenosti jsou v km nepraktické, proto se měří vlastními jednotkami.\\n\\n### Astronomická jednotka\\nPrůměrná vzdálenost {{Země od Slunce}}, **1 AU ≈ {{150 mil. km}}**.\\n\\n| Jednotka | Hodnota | Kdy se hodí |\\n|---|---|---|\\n| AU | {{150 mil. km}} | {{uvnitř sluneční soustavy}} |",
     "zdroj": "Přednáška 3, snímky 4–6" } ] } ] }`;
 
 /** Zpětná kompatibilita. */

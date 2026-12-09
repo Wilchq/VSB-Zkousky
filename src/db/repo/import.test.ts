@@ -5,7 +5,7 @@ import { buildMergePlan } from '../../lib/import/merge';
 import { parseImportText } from '../../lib/import/parse';
 import { TEXT_SAMPLE_JSON as SAMPLE_IMPORT_JSON } from '../../lib/import/sampleJson';
 import { applyMergePlan, loadExistingForMerge } from './import';
-import { createCard, createSubject, createTopic } from './content';
+import { createCard, createSubject, createTopic, saveNote } from './content';
 
 let db: AppDB;
 let n = 0;
@@ -95,5 +95,39 @@ describe('skripta – pokračování přednášky', () => {
     await importText(part([{ id: 'zgeo-p01-1', nadpis: 'Úvod' }], '01 – Úvod'), NOW + 1000);
     const topics = (await db.topics.toArray()).sort((a, b) => a.order - b.order);
     expect(topics.map((t) => t.name)).toEqual(['03 – Vesmír a jeho míry', '01 – Úvod']);
+  });
+});
+
+describe('Přepracovat do nové podoby', () => {
+  it('poznámky se spárují podle id (i ruční podle vlastního id), původní znění se uloží', async () => {
+    await importText(JSON.stringify({ verze: 2, predmet: 'Bio', okruhy: [{ nazev: 'Buňka', poznamky: [{ id: 'bio-p01-1', nadpis: 'Jádro', obsah: 'Staré jádro.' }] }] }));
+    const topic = (await db.topics.toArray())[0];
+    const manualId = await saveNote(db, { topicId: topic.id, title: 'Moje', content: 'Můj starý text.' }, NOW);
+    const file = {
+      verze: 2,
+      predmet: 'Bio',
+      okruhy: [
+        {
+          nazev: 'Buňka',
+          poznamky: [
+            { id: 'bio-p01-1', nadpis: 'Jádro', obsah: '> [!kostka]\n> Nové jádro.' },
+            { id: manualId, nadpis: 'Moje', obsah: '> [!kostka]\n> Můj {{nový}} text.' },
+          ],
+        },
+      ],
+    };
+    const { plan } = await importText(JSON.stringify(file), NOW + 1000);
+    expect(plan.totals).toMatchObject({ newNotes: 0, updatedNotes: 2 });
+    expect(await db.notes.count()).toBe(2);
+    const manual = await db.notes.get(manualId);
+    expect(manual).toMatchObject({ content: '> [!kostka]\n> Můj {{nový}} text.', previousContent: 'Můj starý text.', previousAt: NOW + 1000 });
+    expect(manual?.sourceKey).toBeUndefined();
+    const imported = (await db.notes.toArray()).find((n) => n.sourceKey === 'bio-p01-1');
+    expect(imported?.previousContent).toBe('Staré jádro.');
+
+    // Opakovaný import beze změny původní znění zachová.
+    const again = await importText(JSON.stringify(file), NOW + 2000);
+    expect(again.plan.totals).toMatchObject({ unchangedNotes: 2 });
+    expect((await db.notes.get(manualId))?.previousContent).toBe('Můj starý text.');
   });
 });
